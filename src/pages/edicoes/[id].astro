@@ -1,0 +1,52 @@
+---
+import type { GetStaticPaths } from "astro";
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import AvisoIA from "../../components/AvisoIA.astro";
+import Base from "../../layouts/Base.astro";
+import { formatarData, linkSeguro } from "../../lib/format";
+
+// Only published editions get a page; F2-07 adds the withdrawn-edition page.
+export const getStaticPaths = (async () => {
+  const edicoes = await getCollection("posts", ({ data }) => data.status === "publicado");
+  return edicoes.map((edicao) => ({ params: { id: edicao.id }, props: { edicao } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  edicao: CollectionEntry<"posts">;
+}
+
+const { edicao } = Astro.props;
+const { Content } = await render(edicao);
+const { titulo, data, artigos } = edicao.data;
+---
+
+<Base title={titulo}>
+  <article>
+    <h1>{titulo}</h1>
+    <p class="data">{formatarData(data)}</p>
+    <AvisoIA />
+    <div class="corpo">
+      <Content />
+    </div>
+    <section aria-labelledby="fontes">
+      <h2 id="fontes">Fontes</h2>
+      <ul class="fontes">
+        {
+          artigos.map((a) => {
+            const href = linkSeguro(a.url);
+            return (
+              <li>
+                {href ? <a href={href}>{a.titulo}</a> : <span>{a.titulo}</span>}
+                <br />
+                <span class="meta">
+                  {a.fonte} · {a.tipo} · {a.acesso}
+                  {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
+                </span>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </section>
+  </article>
+</Base>

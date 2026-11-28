@@ -1,0 +1,7 @@
+{
+  "_comment": "Dose patterns (F1-04). The site marks each match in an edition body with \"confira no artigo\" (src/markdown/mark-doses.ts); F2-13's dose screen reuses this file from Python. Each pattern must be valid in both JavaScript and Python re: no named groups, no inline flags, fixed-width lookbehind only. flags is the only flag both sides apply (case-insensitive). A concentration such as 10 g/dL or 140 mmol/L is not a dose: a match cannot end before a letter, %, / or ². Seeded from the F0-08 trial screen without its word-only hits. Cases: tests/test_dose_patterns.py.",
+  "flags": "i",
+  "patterns": [
+    "(?<![\\w.,])(?:\\d+(?:[.,]\\d+)*\\s*(?:-|–|a|até)\\s*)?\\d+(?:[.,]\\d+)*\\s*(?:mg|mcg|µg|μg|g|mL|UI|mEq|mmol)(?:\\s*/\\s*(?:kg|m²|m2))?(?:\\s*/\\s*(?:dia|d|h|dose))?(?![\\w%/²])"
+  ]
+}

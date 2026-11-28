@@ -1,0 +1,18 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../config/site";
+---
+
+<Base title="Sobre">
+  <h1>Sobre</h1>
+  <p>
+    O PedsLetter é um projeto de curadoria automatizada. Três vezes por semana, um script seleciona publicações
+    recentes de pediatria, e de medicina geral que afeta a pediatria (artigos, diretrizes, alertas e notícias), e
+    um modelo de IA escreve um resumo de cada uma, com link para a fonte original.
+  </p>
+  <p>Nenhum profissional de saúde revisa as edições antes da publicação.</p>
+  <p>
+    O código e o histórico de cada edição estão no repositório público:
+    <a href={site.repositorio}>{site.repositorio.replace("https://", "")}</a>.
+  </p>
+</Base>
