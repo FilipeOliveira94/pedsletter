@@ -27,8 +27,8 @@ lint: ## Type-check the project (astro check; a type error fails)
 site-check: ## Walk dist/ for noindex, notices, scripts, sitemap, robots.txt and _headers (F1-03; needs make build)
 	python3 scripts/site_check.py dist
 
-fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ and check it (F1-04: edition page, escaped HTML, dose marks)
-	npm run build -- --mode fixtures --outDir dist-fixtures
+fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cache) and check it (F1-04)
+	npm run build -- --mode fixtures --outDir dist-fixtures --force
 	python3 scripts/site_check.py dist-fixtures
 	python3 tests/check_fixture_site.py dist-fixtures
 

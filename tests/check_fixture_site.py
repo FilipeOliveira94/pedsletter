@@ -7,7 +7,8 @@ output that:
 - the published edition has a page, with the AI notice before the body, the
   date as written in the frontmatter and the list of sources (link, source,
   type, access); an item URL that is not https renders no link;
-- raw HTML in the body is escaped, not rendered;
+- raw HTML in the body is escaped, not rendered; a body link that is not
+  https keeps its text and loses its link; footnotes stay off; ids are unique;
 - a dose in the body carries the "confira no artigo" mark and a plain number,
   a percentage and a lab value do not;
 - the withdrawn edition has no page and no home entry;
@@ -24,6 +25,7 @@ CLI (exit 0 clean, 1 findings, 2 setup error):
 from __future__ import annotations
 
 import json
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -100,6 +102,19 @@ def check(dist: Path) -> list[str]:
     for text in ("&lt;script&gt;alert(1)&lt;/script&gt;", '&lt;img src="x" onerror="alert(2)"&gt;',
                  "&lt;b&gt;em linha&lt;/b&gt;", "&lt;!-- oculto --&gt;"):
         need(text in page, f"edition: escaped text {text!r} missing")
+
+    # Body links: only https survives; the link text stays as plain text.
+    corpo = page[body:page.find("</div>", body)] if body != -1 else ""
+    need('href="https://doi.org/10.0000/ficticio-a">seguro</a>' in corpo, "edition: https body link missing")
+    for bad in ("javascript:", "data:text", "http://exemplo.invalid"):
+        need(f'href="{bad}' not in page, f"edition: body link to {bad} rendered")
+    for text in ("js", "dados", "http"):
+        need(f", {text}," in corpo or f" {text}," in corpo, f"edition: link text {text!r} lost")
+    need("[referência][r1]" in corpo or "referência" in corpo, "edition: reference link text lost")
+    # Footnotes off: no English footnote section; ids unique.
+    need("Footnotes" not in page and "Back to" not in page, "edition: footnote section rendered")
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    need(len(ids) == len(set(ids)), f"edition: duplicate ids {sorted(i for i in set(ids) if ids.count(i) > 1)}")
 
     # Dose marks: exactly the two doses, each titled and followed by the mark.
     parser = DoseParser()
