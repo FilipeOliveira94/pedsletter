@@ -45,6 +45,9 @@ jobs:
       - run: make build
       # F1-03: noindex, notices, no <script>, no sitemap, robots.txt, _headers.
       - run: make site-check
+      # F1-04: the fixture editions, built apart into dist-fixtures/ (never
+      # deployed), pass the same site check plus the edition-page checks.
+      - run: make fixture-check
 
   docs-lint:
     name: docs-lint

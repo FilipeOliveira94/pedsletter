@@ -1,12 +1,34 @@
 ---
+import { getCollection } from "astro:content";
+import AvisoIA from "../components/AvisoIA.astro";
 import Base from "../layouts/Base.astro";
-import { avisos, site } from "../config/site";
+import { site } from "../config/site";
+import { formatarData } from "../lib/format";
+
+// Only published editions; a withdrawn one leaves the home page (F2-07 adds its page).
+const edicoes = (await getCollection("posts", ({ data }) => data.status === "publicado")).sort(
+  (a, b) => b.data.data.getTime() - a.data.data.getTime(),
+);
 ---
 
 <Base>
-  <main>
-    <h1>{site.title}</h1>
-    <p>{avisos.curadoriaIA}</p>
-    <p>Em construção.</p>
-  </main>
+  <h1>{site.title}</h1>
+  <AvisoIA />
+  {
+    edicoes.length === 0 ? (
+      <p>Nenhuma edição publicada ainda.</p>
+    ) : (
+      <ul class="edicoes">
+        {edicoes.map((e) => (
+          <li>
+            <p class="data">{formatarData(e.data.data)}</p>
+            <h2>
+              <a href={`/edicoes/${e.id}/`}>{e.data.titulo}</a>
+            </h2>
+            <p>{e.data.resumo}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
 </Base>

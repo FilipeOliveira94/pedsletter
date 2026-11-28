@@ -1,5 +1,5 @@
 ---
-import { avisos, indexavel, site } from "../config/site";
+import { avisos, indexavel, nav, site } from "../config/site";
 
 interface Props {
   title?: string;
@@ -18,9 +18,127 @@ const pageTitle = title ? `${title} · ${site.title}` : site.title;
     <title>{pageTitle}</title>
   </head>
   <body>
-    <slot />
+    <header>
+      <a class="marca" href="/">{site.title}</a>
+      <nav aria-label="Principal">
+        <ul>
+          {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <slot />
+    </main>
     <footer>
       <p>{avisos.publico}</p>
     </footer>
   </body>
 </html>
+
+<style is:global>
+  :root {
+    --texto: #1f2328;
+    --suave: #57606a;
+    --fundo: #ffffff;
+    --destaque: #fff8e1;
+    --borda: #d0d7de;
+    --link: #0b57d0;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --texto: #e6edf3;
+      --suave: #9ea7b3;
+      --fundo: #0d1117;
+      --destaque: #2b2410;
+      --borda: #30363d;
+      --link: #7cb4ff;
+    }
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0 auto;
+    max-width: 44rem;
+    padding: 0 1rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+    color: var(--texto);
+    background: var(--fundo);
+  }
+  a {
+    color: var(--link);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--borda);
+  }
+  .marca {
+    font-weight: 700;
+    font-size: 1.25rem;
+    text-decoration: none;
+    color: var(--texto);
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  main {
+    padding: 1rem 0 2rem;
+  }
+  footer {
+    padding: 1rem 0 2rem;
+    border-top: 1px solid var(--borda);
+    color: var(--suave);
+    font-size: 0.9rem;
+  }
+  .aviso-ia {
+    padding: 0.75rem 1rem;
+    border-left: 4px solid #b58100;
+    background: var(--destaque);
+  }
+  .data,
+  .meta {
+    color: var(--suave);
+    font-size: 0.9rem;
+  }
+  .edicoes {
+    padding: 0;
+    list-style: none;
+  }
+  .edicoes li {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--borda);
+  }
+  .edicoes h2 {
+    margin: 0.25rem 0;
+    font-size: 1.15rem;
+  }
+  .fontes li {
+    margin-bottom: 0.75rem;
+  }
+  .dose {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+  .dose-aviso {
+    font-size: 0.8em;
+    color: var(--suave);
+  }
+  .dose-aviso::before {
+    content: "(";
+  }
+  .dose-aviso::after {
+    content: ")";
+  }
+</style>

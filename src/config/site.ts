@@ -7,7 +7,24 @@ export const indexavel: boolean = false;
 export const site = {
   title: "PedsLetter",
   lang: "pt-BR",
+  repositorio: "https://github.com/FilipeOliveira94/pedsletter",
 } as const;
+
+// Header navigation, in order.
+export const nav = [
+  { href: "/sobre/", label: "Sobre" },
+  { href: "/aviso/", label: "Aviso" },
+  { href: "/privacidade/", label: "Privacidade" },
+] as const;
+
+// Editions (ADR-003). Only `astro build --mode fixtures` (make fixture-check)
+// reads the fixture editions; every other build reads postsDir.
+export const postsDir = "./src/content/posts";
+export const fixtureMode = "fixtures";
+export const fixturePostsDir = "./tests/fixtures/posts";
+
+// Mark and hover text beside each dose in an edition body (F1-04, F0-11).
+export const doseAviso = "confira no artigo";
 
 // Mandatory notices (AGENTS.md §4). Exact wording; do not edit. The text lives
 // in avisos.json so that scripts/site_check.py checks the same copy (F1-03).
