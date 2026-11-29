@@ -21,7 +21,7 @@ Checks:
 | Mixes weighed | All four run once (call c: Sonnet writing on Haiku's notes, US$0.142); the Haiku mixes cost US$1.95 to US$3.61 a month at the script's prices, against US$4.52 for Sonnet |
 | Portuguese quality | Pending Filipe's read |
 
-`spikes/F0-08/.venv/bin/python -m unittest discover -s spikes/F0-08`: 82 tests pass. F2-16 spent US$0.303 by the script; the Console figure is pending. The key file was deleted after the runs.
+`spikes/F0-08/.venv/bin/python -m unittest discover -s spikes/F0-08`: 83 tests pass. F2-16 spent US$0.303 by the script; the Console figure is pending. The key file was deleted after the runs.
 
 ### 2026-11-28 — F3-08: free-tier model survey
 
