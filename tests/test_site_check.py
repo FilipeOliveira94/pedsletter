@@ -29,6 +29,22 @@ HEADERS = """# comment
   Content-Security-Policy: script-src 'none'
 """
 ROBOTS = "User-agent: *\nAllow: /\n"
+SITE = RULES.feed.site_url
+FEED = RULES.feed.path
+
+
+def item(n, link=None, notice=True, title=None, guid=None, resumo=None):
+    link = link or f"{SITE}/edicoes/e{n}/"
+    resumo = resumo or f"Resumo {n}."
+    desc = f"{resumo} {CURADORIA}" if notice else resumo
+    return (f"<item><title>{f'Edição {n}' if title is None else title}</title><link>{link}</link>"
+            f"<guid isPermaLink=\"true\">{guid or link}</guid><description>{desc}</description></item>")
+
+
+def rss(*items, channel_desc=None):
+    desc = f"{CURADORIA} {PUBLICO}" if channel_desc is None else channel_desc
+    return (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>P</title>'
+            f"<link>{SITE}/</link><description>{desc}</description>{''.join(items)}</channel></rss>")
 
 
 def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=False):
@@ -47,6 +63,12 @@ class SiteCheckTest(unittest.TestCase):
         self.write("sobre/index.html", page("<p>Sobre</p>"))
         self.write("_headers", HEADERS)
         self.write("robots.txt", ROBOTS)
+        self.write(FEED, rss(item(1), item(2)))
+        self.pages(1, 2)
+
+    def pages(self, *ns):
+        for n in ns:
+            self.write(f"edicoes/e{n}/index.html", page(ai=True))
 
     def write(self, rel, text):
         path = self.dist / rel
@@ -247,6 +269,72 @@ class SiteCheckTest(unittest.TestCase):
             self.assertEqual(sc.main([str(self.dist)]), 1)
         self.assertIn("sobre/index.html", out.getvalue())
 
+    # Feed (F1-08).
+    def test_missing_feed(self):
+        (self.dist / FEED).unlink()
+        self.assertFails(FEED, "feed missing")
+
+    def test_empty_feed_passes(self):
+        self.write(FEED, rss())
+        self.assertEqual(self.findings(), [])
+
+    def test_malformed_feed(self):
+        self.write(FEED, rss(item(1)).replace("</channel>", ""))
+        self.assertFails(FEED, "well-formed")
+
+    def test_feed_doctype_fails(self):
+        self.write(FEED, rss(item(1)).replace("<rss", "<!DOCTYPE rss [<!ENTITY a 'b'>]><rss", 1))
+        self.assertFails(FEED, "DOCTYPE")
+
+    def test_feed_wrong_root(self):
+        self.write(FEED, rss(item(1)).replace('version="2.0"', 'version="0.91"'))
+        self.assertFails(FEED, "root")
+
+    def test_feed_item_without_ai_notice(self):
+        self.write(FEED, rss(item(1), item(2, notice=False)))
+        self.assertFails(FEED, "item 2: AI notice")
+
+    def test_feed_channel_without_audience_notice(self):
+        self.write(FEED, rss(item(1), channel_desc=CURADORIA))
+        self.assertFails(FEED, "channel description")
+
+    def test_feed_over_limit(self):
+        self.pages(*range(RULES.feed.limit + 1))
+        self.write(FEED, rss(*(item(n) for n in range(RULES.feed.limit + 1))))
+        self.assertFails(FEED, "more than")
+
+    def test_feed_at_limit_passes(self):
+        self.pages(*range(RULES.feed.limit))
+        self.write(FEED, rss(*(item(n) for n in range(RULES.feed.limit))))
+        self.assertEqual(self.findings(), [])
+
+    def test_feed_link_off_site(self):
+        for link in ("https://outro.example/x/", "http://pedsletter.pages.dev/x/", f"{SITE}.evil.example/x/"):
+            with self.subTest(link=link):
+                self.write(FEED, rss(item(1, link=link)))
+                self.assertFails(FEED, "item 1: link outside")
+
+    def test_feed_link_without_page(self):
+        self.write(FEED, rss(item(1), item(3)))
+        self.assertFails(FEED, "item 2: link has no page")
+
+    def test_feed_item_without_title_or_matching_guid(self):
+        self.write(FEED, rss(item(1, title=""), item(2, guid=f"{SITE}/outro/")))
+        self.assertFails(FEED, "item 1: no title")
+        self.assertFails(FEED, "item 2: guid")
+
+    def test_feed_dose_without_mark(self):
+        self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia e 10 mg/kg (confira no artigo).")))
+        self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
+
+    def test_feed_dose_with_mark_passes(self):
+        self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia (confira no artigo); 10 g/dL.")))
+        self.assertEqual(self.findings(), [])
+
+    def test_feed_header_detach_fails(self):
+        self.write("_headers", HEADERS + f"/{FEED}\n  ! X-Robots-Tag\n")
+        self.assertFails("_headers", "detaches x-robots-tag")
+
 
 class RealConfigTest(unittest.TestCase):
     def test_notices_load_from_shared_json(self):
@@ -255,6 +343,11 @@ class RealConfigTest(unittest.TestCase):
 
     def test_home_needs_ai_notice(self):
         self.assertIn("index.html", RULES.ai_notice_paths)
+
+    def test_feed_config(self):
+        self.assertTrue(SITE.startswith("https://"))
+        self.assertEqual((FEED, RULES.feed.limit), ("rss.xml", 20))
+        self.assertEqual(RULES.dose_mark, "confira no artigo")
 
 
 if __name__ == "__main__":

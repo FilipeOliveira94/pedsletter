@@ -4,8 +4,8 @@
 // pattern list that F2-13's dose screen reuses. escape-html runs first, in the
 // mdast phase, so escaped text is never turned back into markup; a `raw` node
 // that still reaches this phase is turned into text too. Local types only.
-import dosePatterns from "../config/dose-patterns.json";
 import { doseAviso } from "../config/site";
+import { DOSE } from "../lib/dose";
 
 interface TextNode {
   type: "text" | "raw";
@@ -15,8 +15,6 @@ interface TextNode {
 interface HastContext {
   replaceNode(node: TextNode, newNode: unknown): void;
 }
-
-const DOSE = new RegExp(dosePatterns.patterns.map((p) => `(?:${p})`).join("|"), `g${dosePatterns.flags}`);
 
 function span(className: string, value: string, title?: string) {
   const properties: Record<string, unknown> = { className: [className] };
