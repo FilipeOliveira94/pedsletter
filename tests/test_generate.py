@@ -437,6 +437,11 @@ class MarkdownSafetyTest(RunCase):
         text = re.sub(r"^Fonte: <https://\S+>$", "", body, flags=re.MULTILINE)
         self.assertNotRegex(text, r"(?<!\\)[\[<`]")  # ...are the only unescaped link, HTML or code opener
 
+    def test_line_start_markers_are_escaped(self):
+        for raw, want in (("# Título", "\\# Título"), ("- a", "\\- a"), ("+ a", "\\+ a"),
+                          ("12. a", "12\\. a"), ("3) a", "3\\) a"), ("> a", "\\> a"), ("2026 foi", "2026 foi")):
+            self.assertEqual(edition.md(raw), want)
+
     def test_urls_that_could_break_the_autolink_are_dropped_and_not_logged(self):
         bad = item("alerta", 6, url="https://www.who.int/a><img/src=x>[c](https://evil.example)")
         code, log = self.run_items(good_items() + [bad])

@@ -31,8 +31,8 @@ Usage (from the repository root, after make install):
       [--out DIR] [--key-file FILE] [--keep-notes] [--extra-candidates FILE]
   .venv/bin/python pipeline/generate.py --replies DIR   # offline, recorded replies, no API call
 
-Exit codes: 0 edition written; 1 setup error; 2 no edition; 3 search stopped the
-run; 4 per-run cap reached; 5 API error.
+Exit codes: 0 edition written; 1 setup or internal error; 2 no edition; 3 search
+stopped the run; 4 per-run cap reached; 5 API error.
 """
 
 from __future__ import annotations

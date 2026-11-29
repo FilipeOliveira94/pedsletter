@@ -51,6 +51,7 @@ SAFE_URL = re.compile(r"[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
 # item carries is its source, so text with one is dropped.
 LINK_IN_TEXT = re.compile(r"://|\bwww\.|[\w.+-]+@[\w-]+\.[\w.]+", re.IGNORECASE)
 MD_SPECIAL = re.compile(r"([\\`*_\[\]<>~])")
+LINE_START = re.compile(r"^([#+=|-]|\d+(?=[.)]))")  # a heading, list item, setext rule or table at line start
 TEXT_FIELDS = ("titulo", "fonte", "tipo", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
 
 
@@ -92,7 +93,11 @@ def one_line(value: str) -> str:
 def md(value: str) -> str:
     """Model text for the Markdown body: one line, with every character that could start a link,
     an autolink, emphasis or code escaped. Raw HTML is shown as text by the site (F1-04) anyway."""
-    return MD_SPECIAL.sub(r"\\\1", one_line(value))
+    text = MD_SPECIAL.sub(r"\\\1", one_line(value))
+    m = LINE_START.match(text)
+    if m and m.group(1).isdigit():
+        return text[:m.end()] + "\\" + text[m.end():]  # "1." -> "1\."
+    return LINE_START.sub(r"\\\1", text)
 
 
 def parse_output(text: str) -> dict:
