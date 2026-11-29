@@ -33,7 +33,7 @@ Checks:
 
 Live run on 2026-11-29, authorized by Filipe (US$1.00 at most), local with the branch code: 40 PubMed candidates plus the injected one. The search call made 5 searches and returned 48 results, and its notes had a heading for each category. Cost estimates: search US$0.1067 (bound US$0.3494), write US$0.1689 (bound US$0.4700), run US$0.2756. The search estimate is high: the API returned no per-step usage (`usage.iterations`), so the loop's 173,754 prompt tokens were priced on Haiku's dearest card, where F2-16 found each step billed on the lower one. The model ranked 9 items and the script placed 6 (3 articles, 1 alert, 2 news). The file passes `validate_post`, carries no person's name and was not committed.
 
-`make test`: 207 Python tests and 6 Node tests pass. `make generate-dry` writes an edition from fictional recorded replies, with no API call.
+`make test`: 208 Python tests and 6 Node tests pass. `make generate-dry` writes an edition from fictional recorded replies, with no API call.
 
 Not verified yet: the workflow, which GitHub can dispatch only once it is on `main`. The issue closes after Filipe's first dispatch.
 
