@@ -34,7 +34,7 @@ Keep the scope to this issue. Do not implement future phases or change the archi
 Follow AGENTS.md.
 
 Implement only the plan we just agreed on.
-- Work on the issue's feature branch, never on main.
+- Work in the issue's own worktree and feature branch, never on main or in the main checkout.
 - Keep the diff focused. Explain any deviation before making it.
 - Add or update the tests for the changed behavior.
 - Do not implement tasks from future phases.

@@ -17,7 +17,7 @@ PedsLetter's plan by issue. This file is the source of **scope, dependencies, is
 - No issue, PR or commit names a health professional. The text uses only the generic "médico".
 - A merged issue is `withdrawn`, and its row names the issue that took its acceptance. A deferred issue stays `not started`, with a "Deferred until" line.
 
-**Expected/Seen Risk and Size:** each cell is `expected/seen`. Risk is `Lo`, `Med` or `Hi`; Size is `Sm`, `Md` or `Lg` (scale in `~/.agents/claude/workflow.md`, repository `FilipeOliveira94/agent-config`; `Hi risk here` is in `AGENTS.md` §3). An open issue has only the expected half (`Med/-`, `Md/-`); the seen half is filled when it closes. Replaces the old Est. column (P/M/G).
+**Expected/Seen Risk and Size:** each cell is `expected/seen`. Risk is `Lo`, `Med` or `Hi`; Size is `Sm`, `Md` or `Lg` (scale in `~/.agents/claude/workflow.md`, repository `FilipeOliveira94/agent-config`; `Hi risk here` is in `AGENTS.md` §3). An open issue has only the expected half (`Med/-`, `Md/-`). The roadmap changes twice per phase: the phase's first issue writes the expected halves, and its last open issue fills the seen halves and the Status from the change ledger (`change-ledger roadmap --write`, AGENTS.md §3). Other issue PRs leave the rows alone. Replaces the old Est. column (P/M/G).
 
 **Acceptance format:** the criteria are those of the final plan, in "given … then …" form where it applies. An issue has one or more criteria; all are required.
 
