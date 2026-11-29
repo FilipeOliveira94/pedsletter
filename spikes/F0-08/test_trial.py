@@ -634,6 +634,11 @@ class MiscTest(unittest.TestCase):
         h = trial._NoRedirect()
         self.assertIsNone(h.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/"))
 
+    def test_cap_must_be_positive_and_finite(self):
+        for bad in ("nan", "0", "-1", "inf"):
+            with self.assertRaises(SystemExit):
+                trial.main(["--cap-usd", bad])
+
     def test_key_file_inside_repo_refused(self):
         with self.assertRaises(SystemExit):
             trial.read_key(str(HERE / "sources.json"))

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -1187,6 +1188,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--spend-file", type=Path, default=SPEND_FILE, help="the trial's spend ledger")
     ap.add_argument("--cap-usd", type=float, default=TRIAL_CAP_USD, help="the trial's total spend cap")
     args = ap.parse_args(argv)
+    if not math.isfinite(args.cap_usd) or args.cap_usd <= 0:
+        ap.error("--cap-usd must be a positive number")
 
     sources = json.loads((HERE / "sources.json").read_text())
     today_d = date.today()

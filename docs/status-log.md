@@ -18,7 +18,7 @@ Checks:
 | Replay on run 3's inputs | Call a: the rebuilt write request had run 3's 98,584 characters and 37,206 tokens; Haiku wrote a valid 6-item edition for US$0.011 |
 | One live two-call run | Call b, on run 3's 37 candidates: 6 searches, a valid 6-item edition, US$0.150 |
 | Compared with run 3 | Ranking and slots alike on the same notes; no pre-check problem added by Haiku; Haiku's search notes named a physician, absent from every edition |
-| Mixes weighed | All four run once (call c: Sonnet writing on Haiku's notes, US$0.142); US$1.95 to US$4.52 a month at the script's prices |
+| Mixes weighed | All four run once (call c: Sonnet writing on Haiku's notes, US$0.142); the Haiku mixes cost US$1.95 to US$3.61 a month at the script's prices, against US$4.52 for Sonnet |
 | Portuguese quality | Pending Filipe's read |
 
 `spikes/F0-08/.venv/bin/python -m unittest discover -s spikes/F0-08`: 82 tests pass. F2-16 spent US$0.303 by the script; the Console figure is pending. The key file was deleted after the runs.
