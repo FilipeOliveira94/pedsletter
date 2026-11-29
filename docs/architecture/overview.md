@@ -12,7 +12,7 @@ Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-000
 | Hosting | Cloudflare Pages | Publishes `main`; builds a preview per branch | F1-01 |
 | Repository and CI | Public GitHub, GitHub Actions | Build, tests and content validation. The `main` ruleset requires a PR and names the checks that GitHub's auto-merge waits for | F0-01, F1-01, F2-05 |
 | Collection | Python script in GitHub Actions | Fetches candidates from the ADR-001 sources and drops those already seen | F2-11 |
-| Generation | Claude API (Sonnet 5.5), called by the same script | Triages the candidates and writes the summaries as structured output, Monday, Wednesday and Friday mornings; up to US$30 a month | F2-12, F2-09 |
+| Generation | Claude API (Haiku 5.5 searches, Sonnet 5.5 writes; ADR-004), called by the same script | Triages the candidates and writes the summaries as structured output, Monday, Wednesday and Friday mornings; up to US$30 a month | F2-12, F2-09 |
 | Pre-push gate | Python, in the generation job | Checks each item before any push and drops the ones that fail | F2-13 |
 | Bot | GitHub App installed only on this repository | Opens the edition PR with a token created on each run and turns on auto-merge | F2-05 |
 | Domain | `pedsletter.com.br` | Final address; until phase 9 the site lives on `*.pages.dev` | F4-01, F4-02 |
