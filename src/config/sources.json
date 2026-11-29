@@ -1,7 +1,21 @@
 {
-  "_comment": "Where an edition item may link (F2-01). ADR-001 is the source of truth: change it first, then this file. ADR-001 names journals, not hosts; the tier 1 hosts are this project's reading of it, the two URL shapes the F0-08 collector builds (https://doi.org/<DOI>, or the PubMed page when there is no DOI). A tier 1 host matches exactly. A tier 2 domain matches the host or any subdomain; a domain with a path (gov.br/saude) matches only `host` and that path.",
+  "_comment": "Where an edition item may link (F2-01). ADR-001 is the source of truth: change it first, then this file. ADR-001 names journals, not hosts; the tier 1 hosts are this project's reading of it, the two URL shapes the F0-08 collector builds (https://doi.org/<DOI>, or the PubMed page when there is no DOI). tier1.journals: the ADR-001 journals, which the collector reads through PubMed by title abbreviation (`ta`, the [ta] field); a `general` journal gets the pediatric filter in collection.json (F2-11). A tier 1 host matches exactly. A tier 2 domain matches the host or any subdomain; a domain with a path (gov.br/saude) matches only `host` and that path.",
   "tier1": {
-    "hosts": ["doi.org", "pubmed.ncbi.nlm.nih.gov"]
+    "hosts": ["doi.org", "pubmed.ncbi.nlm.nih.gov"],
+    "journals": [
+      {"name": "Pediatrics", "ta": "Pediatrics", "general": false},
+      {"name": "JAMA Pediatrics", "ta": "JAMA Pediatr", "general": false},
+      {"name": "The Lancet Child & Adolescent Health", "ta": "Lancet Child Adolesc Health", "general": false},
+      {"name": "Archives of Disease in Childhood", "ta": "Arch Dis Child", "general": false},
+      {"name": "The Journal of Pediatrics", "ta": "J Pediatr", "general": false},
+      {"name": "Jornal de Pediatria", "ta": "J Pediatr (Rio J)", "general": false},
+      {"name": "Revista Paulista de Pediatria", "ta": "Rev Paul Pediatr", "general": false},
+      {"name": "NEJM", "ta": "N Engl J Med", "general": true},
+      {"name": "JAMA", "ta": "JAMA", "general": true},
+      {"name": "The Lancet", "ta": "Lancet", "general": true},
+      {"name": "BMJ", "ta": "BMJ", "general": true},
+      {"name": "Cochrane Database of Systematic Reviews", "ta": "Cochrane Database Syst Rev", "general": true}
+    ]
   },
   "tier2": [
     { "domain": "sbp.com.br" },

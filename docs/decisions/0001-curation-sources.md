@@ -21,7 +21,7 @@ The list does not decide who writes the summary; it decides where the pipeline m
 
 Initial list proposed on 2026-11-25. On 2026-11-26 Filipe approved it as the list for now; he reviews it again before the MVP closes (F3-06).
 
-**Tier 1 — journals (collected by feed and PubMed, no open search)**
+**Tier 1 — journals (collected through PubMed, no open search; feeds dropped on 2026-11-29, F2-11)**
 
 | Source | Scope |
 | --- | --- |
@@ -73,7 +73,7 @@ Initial list proposed on 2026-11-25. On 2026-11-26 Filipe approved it as the lis
 
 ## Evidence
 
-Initial list proposed in the F0-07 plan and accepted by Filipe on 2026-11-25 to start. Approved by Filipe on 2026-11-26 (F0-03), with the full review moved to F3-06, one of the last issues before the MVP closes. The domains and feed access have not been checked yet; F2-11 checks them.
+Initial list proposed in the F0-07 plan and accepted by Filipe on 2026-11-25 to start. Approved by Filipe on 2026-11-26 (F0-03), with the full review moved to F3-06, one of the last issues before the MVP closes. F2-11 checked them on 2026-11-29 (`make check-sources`): every journal has PubMed records in the last 90 days; every tier 2 domain answers except `publications.aap.org` and `cdc.gov`, which answer 403 to a script (`sbp.com.br` answers on `www.sbp.com.br`). The journal feeds are not used: on 2026-11-26 the ones that answered carried no abstracts and four refused a script (F0-08), so Filipe chose PubMed alone on 2026-11-29.
 
 ## Review when
 

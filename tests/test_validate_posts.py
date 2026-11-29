@@ -5,6 +5,7 @@ Needs PyYAML from requirements.txt (make install). Run: make test
 
 import contextlib
 import copy
+import datetime as dt
 import io
 import sys
 import tempfile
@@ -258,6 +259,84 @@ class TopLevel(unittest.TestCase):
         self.assertEqual(len(out), 3, out)
 
 
+def edition(day, status="publicado", urls=("https://doi.org/10.0000/a",)):
+    """A frontmatter dict dated 2026-12-<day>, with one item per URL."""
+    data = fm(data=dt.date(2026, 12, day), status=status,
+              motivoRetirada="Erro no resumo." if status == "retirado" else None)
+    data["artigos"] = [dict(data["artigos"][0], url=u) for u in urls]
+    return data
+
+
+def name(day):
+    return f"2026-12-{day:02d}-resumo.md"
+
+
+class UrlKeys(unittest.TestCase):
+    def test_doi_url_gives_the_doi_in_lowercase(self):
+        self.assertIn("doi:10.1001/jama.2026.1", vp.url_keys("https://doi.org/10.1001/JAMA.2026.1"))
+
+    def test_dx_doi_and_trailing_slash_match_doi_org(self):
+        self.assertTrue(vp.url_keys("https://dx.doi.org/10.1/x/") & vp.url_keys("https://doi.org/10.1/x"))
+
+    def test_pubmed_url_gives_the_pmid(self):
+        self.assertIn("pmid:41000001", vp.url_keys("https://pubmed.ncbi.nlm.nih.gov/41000001/"))
+        self.assertIn("pmid:12", vp.url_keys("https://pubmed.ncbi.nlm.nih.gov/0012/"))
+        self.assertFalse([k for k in vp.url_keys("https://pubmed.ncbi.nlm.nih.gov/12/x") if k.startswith("pmid:")])
+
+    def test_tier2_url_matches_on_the_normalised_url_only(self):
+        a = vp.url_keys("https://WWW.gov.br/anvisa/alerta-b/#topo")
+        self.assertEqual(a, vp.url_keys("https://www.gov.br/anvisa/alerta-b"))
+        self.assertFalse(a & vp.url_keys("https://www.gov.br/anvisa/alerta-b?v=2"))
+
+
+class Reuse(unittest.TestCase):
+    """F2-11: a URL already published warns; a URL from a withdrawn edition fails."""
+
+    def check(self, day, data, others):
+        return vp.check_reuse(name(day), data, {name(d): e for d, e in others.items()})
+
+    def test_url_from_an_earlier_withdrawn_edition_fails(self):
+        warnings, errs = self.check(5, edition(5), {1: edition(1, "retirado")})
+        self.assertEqual(warnings, [])
+        self.assertEqual(len(errs), 1)
+        self.assertIn(f"{name(5)}: artigos[0].url:", errs[0])
+        self.assertIn(name(1), errs[0])
+
+    def test_withdrawn_match_by_pmid_or_doi_form_fails(self):
+        withdrawn = edition(1, "retirado", ("https://pubmed.ncbi.nlm.nih.gov/41000001/",
+                                            "https://dx.doi.org/10.0000/B"))
+        new = edition(5, urls=("https://pubmed.ncbi.nlm.nih.gov/41000001", "https://doi.org/10.0000/b"))
+        self.assertEqual(len(self.check(5, new, {1: withdrawn})[1]), 2)
+
+    def test_url_from_an_earlier_published_edition_warns_only(self):
+        warnings, errs = self.check(5, edition(5), {1: edition(1)})
+        self.assertEqual(errs, [])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(name(1), warnings[0])
+
+    def test_a_later_edition_is_not_reused_from(self):
+        # Withdrawing a later edition that reused a URL must not break the earlier one.
+        self.assertEqual(self.check(1, edition(1), {5: edition(5, "retirado"), 7: edition(7)}), ([], []))
+
+    def test_withdrawn_edition_is_not_checked(self):
+        self.assertEqual(self.check(5, edition(5, "retirado"), {1: edition(1, "retirado")}), ([], []))
+
+    def test_repeated_item_inside_one_edition_is_not_reuse(self):
+        data = edition(5, urls=("https://doi.org/10.0000/a", "https://doi.org/10.0000/a"))
+        self.assertEqual(self.check(5, data, {}), ([], []))
+
+    def test_the_file_itself_is_not_counted(self):
+        self.assertEqual(vp.check_reuse(name(5), edition(5), {name(5): edition(5, "retirado")}), ([], []))
+
+    def test_new_file_alone_is_checked_against_the_folder(self):
+        # The generation job's case: one new file, not yet in the folder.
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / name(1)).write_text(
+                "---\n" + yaml.safe_dump(edition(1, "retirado"), allow_unicode=True) + "---\n", encoding="utf-8")
+            editions = vp.read_editions(Path(d))
+        self.assertEqual(len(vp.check_reuse(name(5), edition(5), editions)[1]), 1)
+
+
 def run_cli(folder):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -299,6 +378,23 @@ class Cli(unittest.TestCase):
         code, out = run_cli(self.dir)
         self.assertEqual(code, 1)
         self.assertIn("not valid YAML", out)
+
+    def write_edition(self, day, status="publicado"):
+        self.write(name(day), yaml.safe_dump(edition(day, status), allow_unicode=True))
+
+    def test_reused_published_url_warns_and_passes(self):
+        self.write_edition(1)
+        self.write_edition(5)
+        code, out = run_cli(self.dir)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"warning: {name(5)}: artigos[0].url:", out)
+
+    def test_url_from_withdrawn_edition_fails(self):
+        self.write_edition(1, "retirado")
+        self.write_edition(5)
+        code, out = run_cli(self.dir)
+        self.assertEqual(code, 1)
+        self.assertIn(f"{name(5)}: artigos[0].url:", out)
 
     def test_yaml_tags_are_not_executed(self):
         self.write(NAME, "titulo: !!python/object/apply:os.system ['true']\n")

@@ -11,7 +11,7 @@ Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-000
 | Site | Astro + Markdown, strict TypeScript | Builds static HTML; a `.md` file in the folder is already an edition | F1-01, F1-04 |
 | Hosting | Cloudflare Pages | Publishes `main`; builds a preview per branch | F1-01 |
 | Repository and CI | Public GitHub, GitHub Actions | Build, tests and content validation. The `main` ruleset requires a PR and names the checks that GitHub's auto-merge waits for | F0-01, F1-01, F2-05 |
-| Collection | Python script in GitHub Actions | Fetches candidates from the ADR-001 sources and drops those already seen | F2-11 |
+| Collection | Python script (`pipeline/collect.py`) in GitHub Actions | Fetches tier 1 candidates from PubMed for the ADR-001 journals (`src/config/sources.json`, `src/config/collection.json`) and drops those seen earlier in the run or used by any edition | F2-11 |
 | Generation | Claude API (Haiku 5.5 searches, Sonnet 5.5 writes; ADR-004), called by the same script | Triages the candidates and writes the summaries as structured output, Monday, Wednesday and Friday mornings; up to US$30 a month | F2-12, F2-09 |
 | Pre-push gate | Python, in the generation job | Checks each item before any push and drops the ones that fail | F2-13 |
 | Bot | GitHub App installed only on this repository | Opens the edition PR with a token created on each run and turns on auto-merge | F2-05 |
@@ -104,7 +104,7 @@ The generation job checks each item before any push (F2-13), and the format, lin
 | --- | --- | --- |
 | Schema | Required fields; `motivoRetirada` required when `status: retirado`; every `url` is `https://` on an ADR-001 host | F2-01 |
 | Links | The DOI is registered at doi.org, the PMID resolves, an allow-listed tier 2 page responds; one retry | F2-13 |
-| Duplicates | An already published URL raises a warning; a URL from a withdrawn edition fails validation | F2-11 |
+| Duplicates | An item already used by an earlier published edition raises a warning; one from an earlier withdrawn edition fails validation. Items match by URL, DOI or PMID | F2-11 |
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
 | Grounding | Every URL and title match a candidate or search result of the same run, from an ADR-001 source; every number in a tier 1 summary appears in the abstract or fetched text; tier 2 items carry no numbers except dates | F2-13 |
 | Dose | A dose screen on every field; a dose not attributed to the article drops the item; the site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |

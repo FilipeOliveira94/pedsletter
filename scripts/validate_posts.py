@@ -14,12 +14,20 @@ Rules, from ADR-003 and the F2-01 acceptance:
   path segment (raw or percent-encoded), on a plain DNS host that
   `src/config/sources.json` allows (ADR-001).
 
+Reuse (F2-11), against every other edition in the folder with an earlier
+`data`: an item already used by a `publicado` edition is a warning; an item
+from a `retirado` edition is an error. A `retirado` edition is not checked.
+Items match by `url_keys`: the normalised URL, plus the DOI of a doi.org URL
+and the PMID of a PubMed URL. The collector (`pipeline/collect.py`) drops a
+candidate that matches any edition, published or withdrawn.
+
 Every error names the file and the field, for example
 `2026-12-01-resumo.md: artigos[2].url: missing`. The generation job (F2-12,
 F2-13) calls `validate_post` on its own output before any push; CI runs this
 script on the PR.
 
-Run: make validate-posts  (exit 0 when every file passes, 1 otherwise)
+Run: make validate-posts  (exit 0 when every file passes, warnings included;
+1 otherwise)
 """
 
 from __future__ import annotations
@@ -29,7 +37,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 import yaml
 
@@ -44,6 +52,9 @@ ITEM_TEXT_FIELDS = ("titulo", "fonte", "url", "tipo", "acesso")
 # no trailing dot. Rejects `\`, `%` and anything else a browser could read as
 # a different host (`https://evil.com\.who.int/` opens evil.com).
 HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$")
+DOI_HOSTS = ("doi.org", "dx.doi.org")
+PUBMED_HOST = "pubmed.ncbi.nlm.nih.gov"
+PUBMED_PATH = re.compile(r"/0*(\d+)/?")  # fullmatch; leading zeros dropped
 
 
 def load_config(path: Path) -> dict:
@@ -107,6 +118,70 @@ def check_url(url: str, sources: dict) -> str | None:
     if not host_allowed(host, parts.path, sources):
         return f"host {host or '(none)'} is not an ADR-001 source (src/config/sources.json)"
     return None
+
+
+def url_keys(url: str) -> set[str]:
+    """What identifies an item's source: the URL with a lowercase scheme and host,
+    `dx.doi.org` read as `doi.org`, no fragment and no trailing slash (the query
+    stays); plus `doi:<lowercase DOI>` for a doi.org URL and `pmid:<n>` for a
+    PubMed page. Two items are the same source when their keys meet."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return {url}
+    host = (parts.hostname or "").lower()
+    if host in DOI_HOSTS:
+        host = "doi.org"
+    path = parts.path.rstrip("/")
+    keys = {urlunsplit((parts.scheme.lower(), host, path, parts.query, ""))}
+    if host == "doi.org" and path.startswith("/10."):
+        keys.add("doi:" + unquote(path[1:]).lower())
+    pmid = PUBMED_PATH.fullmatch(parts.path) if host == PUBMED_HOST else None
+    if pmid:
+        keys.add("pmid:" + pmid.group(1))
+    return keys
+
+
+def edition_keys(fm: object) -> set[str]:
+    """Every source key of an edition's items; empty for a malformed one."""
+    items = fm.get("artigos") if isinstance(fm, dict) else None
+    if not isinstance(items, list):
+        return set()
+    return {k for it in items if isinstance(it, dict) and _is_text(it.get("url")) for k in url_keys(it["url"])}
+
+
+def check_reuse(name: str, fm: object, editions: dict[str, object]) -> tuple[list[str], list[str]]:
+    """Warnings and errors for an edition's items already used by the other
+    editions (`editions` maps file name to frontmatter; `name` itself is
+    skipped). Only editions with an earlier `data` count, so withdrawing a
+    later edition never breaks an earlier one."""
+    warnings: list[str] = []
+    errors: list[str] = []
+    if not isinstance(fm, dict) or fm.get("status") != "publicado":
+        return warnings, errors
+    when = _as_date(fm.get("data"))
+    items = fm.get("artigos")
+    if when is None or not isinstance(items, list):
+        return warnings, errors
+    earlier = []
+    for other, ofm in sorted(editions.items()):
+        if other == name or not isinstance(ofm, dict):
+            continue
+        odate = _as_date(ofm.get("data"))
+        if odate is not None and odate < when:
+            earlier.append((other, ofm.get("status"), edition_keys(ofm)))
+    for i, item in enumerate(items):
+        if not isinstance(item, dict) or not _is_text(item.get("url")):
+            continue
+        keys = url_keys(item["url"])
+        for other, status, okeys in earlier:
+            if not keys & okeys:
+                continue
+            if status == "retirado":
+                errors.append(f"{name}: artigos[{i}].url: from the withdrawn edition {other}")
+            else:
+                warnings.append(f"{name}: artigos[{i}].url: already used in {other}")
+    return warnings, errors
 
 
 def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str]:
@@ -184,19 +259,37 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
     return errors
 
 
-def validate_file(path: Path, posts: dict, sources: dict) -> list[str]:
+def read_frontmatter(path: Path) -> tuple[object, str | None]:
+    """The parsed frontmatter, or None and the reason it cannot be read."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return [f"{path.name}: cannot read: {exc}"]
+        return None, f"{path.name}: cannot read: {exc}"
     block = FRONTMATTER.match(text)
     if not block:
-        return [f"{path.name}: no frontmatter between --- lines at the top"]
+        return None, f"{path.name}: no frontmatter between --- lines at the top"
     try:
-        fm = yaml.safe_load(block.group(1))
+        return yaml.safe_load(block.group(1)), None
     except yaml.YAMLError as exc:
-        return [f"{path.name}: frontmatter is not valid YAML: {exc}"]
+        return None, f"{path.name}: frontmatter is not valid YAML: {exc}"
+
+
+def validate_file(path: Path, posts: dict, sources: dict) -> list[str]:
+    fm, problem = read_frontmatter(path)
+    if problem:
+        return [problem]
     return validate_post(path.name, fm, posts, sources)
+
+
+def read_editions(folder: Path) -> dict[str, object]:
+    """File name to frontmatter for every readable edition in the folder."""
+    files = sorted(folder.glob("*.md")) if folder.is_dir() else []
+    out = {}
+    for f in files:
+        fm, problem = read_frontmatter(f)
+        if problem is None:
+            out[f.name] = fm
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -205,6 +298,15 @@ def main(argv: list[str]) -> int:
     folder = Path(argv[0]) if argv else ROOT / posts["dir"]
     files = sorted(folder.glob("*.md")) if folder.is_dir() else []
     errors = [e for f in files for e in validate_file(f, posts, sources)]
+    editions = read_editions(folder)
+    warnings = []
+    for f in files:
+        if f.name in editions:
+            w, e = check_reuse(f.name, editions[f.name], editions)
+            warnings += w
+            errors += e
+    for line in warnings:
+        print(f"warning: {line}", file=sys.stderr)
     for line in errors:
         print(line, file=sys.stderr)
     if errors:

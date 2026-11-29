@@ -1,0 +1,17 @@
+{
+  "_comment": "Tier 1 collection through PubMed E-utilities (F2-11, pipeline/collect.py). The windows are the edition slot windows of G0 (2026-11-27), counted back from the run date by Entrez date. The caps come from F0-08 run 3 and only bound collection: F2-12's slots may change them here. `fetchExtra` asks each search for that many more IDs than its cap, so an article already used or already seen does not take a journal's place. No e-mail goes to NCBI (AGENTS.md §8).",
+  "eutils": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
+  "tool": "pedsletter",
+  "userAgent": "pedsletter-collector/1.0",
+  "requestIntervalSeconds": 0.4,
+  "timeoutSeconds": 60,
+  "maxResponseBytes": 20000000,
+  "windows": [
+    { "janela": "30d", "fromDaysAgo": 30, "toDaysAgo": 0, "perJournal": { "pediatric": 3, "general": 2 } },
+    { "janela": "90d", "fromDaysAgo": 90, "toDaysAgo": 31, "perJournal": { "pediatric": 1, "general": 1 } }
+  ],
+  "fetchExtra": 10,
+  "maxCandidates": 45,
+  "query": "hasabstract NOT (letter[pt] OR comment[pt] OR editorial[pt] OR news[pt] OR erratum[pt])",
+  "pediatricFilter": "(\"child\"[MeSH] OR \"infant\"[MeSH] OR \"adolescent\"[MeSH] OR child*[tiab] OR infant*[tiab] OR pediatric*[tiab] OR paediatric*[tiab] OR neonat*[tiab] OR adolescen*[tiab])"
+}
