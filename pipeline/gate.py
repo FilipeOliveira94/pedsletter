@@ -16,7 +16,11 @@ on the PR (`scripts/check_content.py`).
   must each share a reading with a number of its abstract or title. A guideline,
   alert or news item carries no number except dates (D3). Digits glued to a
   letter or to "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a
-  number (Filipe's decision of 2026-11-29).
+  number (Filipe's decision of 2026-11-29). A shortened year range in the
+  source ("2000-21", "2000–21", "2000/21") also gives its end year, 2021, when
+  the first year is from 1900 to the run's year and the two digits give a
+  later year in the same century (F2-18); "5-12", "2021-19" and a date
+  ("2001-11-30") give nothing, while a year and month ("2005-12") read as a range.
 - Doses: the patterns of `src/config/dose-patterns.json` (F1-04). A sentence
   with a dose passes only with an attribution phrase of
   `src/config/content-gate.json` in the same sentence; any dose in a guideline,
@@ -66,6 +70,13 @@ DATE = re.compile(
 )
 YEAR_AFTER = re.compile(r"\b(?:em|de|desde|até|ate)\s+([0-9]{4})(?![0-9])", re.IGNORECASE)
 FIRST_YEAR = 2000
+# A four-digit year, a hyphen, en dash or slash, and two digits; not part of a longer number, a name
+# or a date ("2001-11-30", "2003/04/15", "15/2000-21"). A year and month alone ("2005-12", "2000/12")
+# still read as a range: an abstract rarely writes a month that way, and "2005/06" is a season.
+_RANGE_SEP = r"\-‐‑–/"  # escaped hyphen: the class is joined with others
+YEAR_RANGE = re.compile(rf"(?<![^\W_])(?<![0-9][.,·{_RANGE_SEP}])([0-9]{{4}})[{_RANGE_SEP}]([0-9]{{2}})"
+                        rf"(?![0-9]|[.,·{_RANGE_SEP}][0-9])")
+RANGE_FIRST_YEAR = 1900
 SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 RAW_HTML = re.compile(r"<[A-Za-z/!?]")
 # Cyrillic letters look like Latin ones (а, е, о, м) and could hide a unit from the dose screen.
@@ -120,9 +131,21 @@ def numbers(text: str) -> list[set[str]]:
     return out
 
 
-def ungrounded(text: str, source: str) -> int:
-    """How many numbers of the text share no reading with a number of the source."""
-    known = set().union(*numbers(source)) if source else set()
+def range_end_years(source: str, max_year: int) -> set[str]:
+    """The end year of each shortened year range of the source: "2000-21" gives "2021"."""
+    out = set()
+    for m in YEAR_RANGE.finditer(clean(source)):
+        first = int(m.group(1))
+        end = first // 100 * 100 + int(m.group(2))
+        if RANGE_FIRST_YEAR <= first <= max_year and end > first:
+            out.add(str(end))
+    return out
+
+
+def ungrounded(text: str, source: str, max_year: int) -> int:
+    """How many numbers of the text share no reading with a number of the source, counting the end
+    year of a shortened year range of the source as one of its numbers."""
+    known = set().union(*numbers(source), range_end_years(source, max_year)) if source else set()
     return sum(1 for r in numbers(text) if not r & known)
 
 
@@ -206,7 +229,7 @@ class Gate:
             if tier1 and self.unattributed_dose(item[f]):
                 return f"unattributed dose in {f}"
         for f in ITEM_TEXT:
-            if tier1 and source is not None and (n := ungrounded(item[f], source)):
+            if tier1 and source is not None and (n := ungrounded(item[f], source, self.max_year)):
                 return f"{n} number(s) in {f} not in the abstract"
             if not tier1 and (n := non_date_numbers(item[f], self.max_year)):
                 return f"{n} number(s) other than a date in {f}"
@@ -228,7 +251,7 @@ class Gate:
                 return why
             if self.has_dose(text):
                 return f"dose in {f}"
-            if sources is not None and (n := ungrounded(without_dates(text, self.max_year), joined)):
+            if sources is not None and (n := ungrounded(without_dates(text, self.max_year), joined, self.max_year)):
                 return f"{n} number(s) in {f} neither a date nor in a placed article"
         return None
 

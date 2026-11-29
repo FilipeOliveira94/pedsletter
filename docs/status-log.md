@@ -6,6 +6,16 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-18: shortened year ranges in the number check
+
+The tier 1 number check now counts the end year of a shortened year range in the abstract or title as one of the source's numbers: "born in 2000-21" grounds "entre 2000 e 2021". The range is a four-digit year, a hyphen, en dash or slash, and two digits, read after the same Unicode cleanup as every other number. It expands only when the first year is from 1900 to the gate's `max_year` (the run's year + 1 in the job and in CI, the bound the date check uses) and the two digits give a later year in the same century. "5-12", "2021-19", "1998-03", "1850-75" and a date such as "2001-11-30" or "2003/04/15" give nothing. A year and month alone ("2005-12", "2000/12") still read as a range: an abstract rarely writes a month that way, and "2005/06" is a common way to write a season. The end year has no cap, so a plan period like "2021-30" grounds 2030. `gate.ungrounded` takes `max_year` as a required argument. The job and the CI `content` check both reach it through `Gate.content_reason`, and the edition summary check reads the placed articles the same way.
+
+Checks:
+
+- `make test`: 264 Python tests and 6 Node tests pass. New fixtures in `tests/test_gate.py`: the F2-17 BMJ item passes; "2000 e 2031" against "2000-21", the rounded "3,6 milhões" for 3 643 376 and "6 a 11 anos" for "6 to <12" still fail. Each of the job, the CI check and the edition summary has one passing and one failing case. No API call.
+- `make lint`, `make content-check` and `make docs-lint` pass.
+- A local re-gate of the BMJ item from the three saved F2-17 outputs (git-ignored), with no API call: before the change, all three windows dropped it. After it, F2-12 live and the new window pass, and F0-08 run 3 still drops it, now for the "3,6" alone. The F2-17 thread re-gates the whole saved outputs with `make batch-windows BATCH_ARGS=gate` after this merges.
+
 ### 2026-11-29 — F2-13: pre-push gate (code)
 
 The generation job now checks each item before the slots, with no model call, in `pipeline/gate.py` and `pipeline/links.py`, called from `pipeline/edition.py`:
