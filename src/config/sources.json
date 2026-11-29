@@ -1,0 +1,17 @@
+{
+  "_comment": "Where an edition item may link (F2-01). ADR-001 is the source of truth: change it first, then this file. ADR-001 names journals, not hosts; the tier 1 hosts are this project's reading of it, the two URL shapes the F0-08 collector builds (https://doi.org/<DOI>, or the PubMed page when there is no DOI). A tier 1 host matches exactly. A tier 2 domain matches the host or any subdomain; a domain with a path (gov.br/saude) matches only `host` and that path.",
+  "tier1": {
+    "hosts": ["doi.org", "pubmed.ncbi.nlm.nih.gov"]
+  },
+  "tier2": [
+    { "domain": "sbp.com.br" },
+    { "domain": "gov.br/saude", "host": "www.gov.br" },
+    { "domain": "gov.br/anvisa", "host": "www.gov.br" },
+    { "domain": "aap.org" },
+    { "domain": "publications.aap.org" },
+    { "domain": "who.int" },
+    { "domain": "paho.org" },
+    { "domain": "cdc.gov" },
+    { "domain": "fda.gov" }
+  ]
+}

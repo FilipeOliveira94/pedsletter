@@ -41,6 +41,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: make install
+      # F2-01: edition frontmatter (fields, categoria, status, ADR-001 hosts),
+      # outside the Astro build.
+      - run: make validate-posts
       - run: make lint
       - run: make build
       # F1-03: noindex, notices, no <script>, no sitemap, robots.txt, _headers.

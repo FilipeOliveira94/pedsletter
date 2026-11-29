@@ -1,0 +1,6 @@
+{
+  "_comment": "Edition files (ADR-003). Read by site.ts and scripts/validate_posts.py (F2-01). Field names and values are identifiers and stay in Portuguese (AGENTS.md §2).",
+  "dir": "src/content/posts",
+  "categorias": ["artigo", "diretriz", "alerta", "noticia"],
+  "status": ["publicado", "retirado"]
+}
