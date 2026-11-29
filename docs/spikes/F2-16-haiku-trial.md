@@ -2,11 +2,11 @@
 
 | F2-16 | Detail |
 | --- | --- |
-| State | Paid calls run on 2026-11-29 (UTC); Portuguese quality waits on Filipe's read |
+| State | Done on 2026-11-29: Filipe read the editions and chose Haiku search with Sonnet writing; a switch waits on his ADR-004 amendment |
 | Rating | Risk Hi, Size Sm |
 | Script | [`spikes/F0-08/trial.py`](../../spikes/F0-08/trial.py), with the model as a flag per call (`--search-model`, `--write-model`), `--replay-write`, `--candidates-from`, and its own spend file and cap (`--spend-file`, `--cap-usd`) |
 | Baseline | F0-08 run 3 (`out/20261127T221301Z`), Sonnet 5.5 for both calls ([`F0-08-api-trial.md`](F0-08-api-trial.md)) |
-| Spend | Filipe authorized a US$1.25 cap for the three calls on 2026-11-28; spent US$0.303 (computed), in `out/f2-16-spend.json`. F0-08's ledger stays at US$0.494 |
+| Spend | Filipe authorized a US$1.25 cap for the three calls on 2026-11-28; the script counted US$0.303 (`out/f2-16-spend.json`), the Console billed about US$0.25. F0-08's ledger stays at US$0.494 |
 
 ## Checked before any paid call
 
@@ -46,7 +46,7 @@ Every call ended with `end_turn` and gave a valid 6-item edition. No call was re
 | c. write | Sonnet | 37,110 | 6,775 | 0 | US$0.142 | 39.5 s |
 
 - Haiku's write calls bill about twice Sonnet's output tokens (thinking included) and still cost a tenth as much.
-- **The search call's rate card is open.** Its usage sums the server-side search loop: 182,878 input tokens, above 100K, so the script priced the whole call at the higher card (US$0.136). If each loop step is billed as its own request, every step stays under 100K and the call costs about US$0.075. The Console's billed figure for 2026-11-29 settles it: about US$0.30 for the three calls means the higher card, about US$0.24 the lower.
+- **The search loop is billed at Haiku's lower card.** The call's usage sums the server-side search loop: 182,878 input tokens, above 100K, so the script priced it at the higher card (US$0.136). The Console's month-to-date total went from US$0.49 to US$0.74 across the three calls, about US$0.25, which matches the lower card (about US$0.24 for the three calls; about US$0.075 for the search call). Each loop step is priced as its own request. The Console showed no per-call split, so this rests on the difference of two totals; F2-12's per-run cost estimate should price each loop step, and its bound can keep the dearest card.
 - Haiku's search loop re-read more context than Sonnet's (183K against 96K input tokens) with fewer searches; at Haiku's rates the searches themselves (US$0.06) are most of the call.
 
 ## Monthly cost by mix (one run × 13)
@@ -55,8 +55,8 @@ Every call ended with `end_turn` and gave a valid 6-item edition. No call was re
 | --- | --- | --- | --- |
 | Sonnet search, Sonnet write | US$0.348 | US$4.52 | Run 3 |
 | Sonnet search, Haiku write | US$0.209 | US$2.72 | Run 3's search + call a |
-| Haiku search, Sonnet write | US$0.278 (US$0.217 at the lower card) | US$3.61 (US$2.82) | b's search + call c |
-| Haiku search, Haiku write | US$0.150 (US$0.089 at the lower card) | US$1.95 (US$1.16) | Call b |
+| Haiku search, Sonnet write | US$0.217 | US$2.82 | b's search at the lower card + call c |
+| Haiku search, Haiku write | US$0.089 | US$1.16 | Call b at the lower card |
 
 Every mix stays well inside the G0 band (≤ US$10) and the US$30 monthly limit. All four were run end to end, each once.
 
@@ -91,25 +91,27 @@ Every mix stays well inside the G0 band (≤ US$10) and the US$30 monthly limit.
 
 ## Portuguese quality
 
-Waits on Filipe's read of the three new editions (`edition.md` in the a, b and c out dirs) beside run 3's. This report quotes no edition text.
+Filipe read the three new editions beside run 3's on 2026-11-29. This report quotes no edition text.
 
 | Edition | Filipe's read |
 | --- | --- |
-| a. Haiku write, run 3's notes | Pending |
-| b. Haiku, both calls | Pending |
-| c. Sonnet write, Haiku's notes | Pending |
+| c. Sonnet write, Haiku's notes | The best writing of the trial |
+| b. Haiku, both calls | Close behind c, not quite as good |
+| a. Haiku write, run 3's notes | Read with b; Haiku writes a step below Sonnet |
+| Search, run 3 and b | Both fine |
 
-## Recommendation (pending the read)
+Sonnet writes more thoroughly and stays closer to the data: Filipe values its numbers from quantitative studies. Those are the numbers F2-13's check must ground, middle-dot decimals included (run 3 and c each flagged six).
 
-- On cost, Haiku for both calls is cheapest (US$1.95 a month, or US$1.16 at the lower card), and Haiku writing is the bigger saving: the write call drops from US$0.150 to about US$0.012 on the same input.
-- On ranking and pre-checks, one run each shows no loss. Haiku's search found the only alert of the four editions, and also put a named physician into its notes.
-- If Filipe's read finds Haiku's Portuguese as good as Sonnet's, the trial supports Haiku for both calls. If only the search holds up, Haiku search with Sonnet writing is next. If neither holds up, Sonnet stays.
-- Every option is a saving of US$0.9 to US$3.4 a month against a US$30 limit. Quality decides it, not cost.
-- A switch follows ADR-004: Filipe amends it, and F2-12 sets the model in `src/config/`. F3-02 measures two weeks of runs on the chosen model.
+## Result
+
+- **Haiku for search, Sonnet for writing** (Filipe, 2026-11-29): about US$0.22 a run, US$2.82 a month, against US$4.52 with Sonnet for both.
+- Haiku writing would save about US$0.13 a run more (US$1.70 a month), and Filipe judged Sonnet's writing better. Haiku's search did as well as Sonnet's, for US$0.075 against US$0.198.
+- Haiku's search notes named a physician, which Sonnet's did not. Sonnet's write call did not copy it into c's edition; F2-13's names check on every field of the edition stays the gate.
+- A switch follows ADR-004: Filipe amends it, and F2-12 sets the two models in `src/config/`. F3-02 measures two weeks of runs on the chosen mix.
 
 ## Limitations
 
 - One call per mix is one data point.
 - b's search ran two days after run 3's, so its tier 2 results differ for two reasons: the model and the web.
-- The search call's rate card rests on the Console's billed figure (see above).
+- The search call's rate card rests on the difference of two Console totals (see above).
 - The blocked names did not run; the term list did.
