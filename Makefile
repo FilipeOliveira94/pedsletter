@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship docs-lint fixture-check help hooks install dev build lint site-check test validate-posts
+.PHONY: authorship check-sources collect docs-lint fixture-check help hooks install dev build lint site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -46,6 +46,12 @@ fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cac
 
 validate-posts: ## Check the frontmatter of every edition in src/content/posts/ (F2-01; needs make install)
 	$(PY) scripts/validate_posts.py
+
+collect: ## Collect the tier 1 candidates of today's windows into pipeline/out/candidates.json (F2-11; network, free)
+	$(PY) pipeline/collect.py
+
+check-sources: ## Check that each ADR-001 journal has PubMed records and each tier 2 domain answers (F2-11; network, free)
+	$(PY) pipeline/collect.py --check-sources
 
 test: ## Run the unit tests (Python, and Node's runner for the feed builder)
 	$(PY) -m unittest discover -s tests

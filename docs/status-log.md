@@ -6,6 +6,31 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-11: collection and deduplication
+
+`pipeline/collect.py` collects the tier 1 candidates through PubMed E-utilities, starting from the F0-08 trial collector. Filipe chose PubMed alone on 2026-11-29: on 2026-11-26 the journal feeds that answered carried no abstracts, and four refused a script (F0-08). The F2-11 acceptance, ADR-001 and ADR-004 now say "through PubMed". The 12 ADR-001 journals sit in `src/config/sources.json` (`tier1.journals`), and the windows, caps and PubMed filters in `src/config/collection.json`. Per journal, the collector searches each slot window by Entrez date, with explicit dates (last 30 days, and 31 to 90 days ago), and keeps the newest records up to the cap (3 and 1 per pediatric journal, 2 and 1 per general journal; 45 in all, round-robin across journals). Each candidate carries `pmid`, `doi`, `url` (doi.org, else the PubMed page, always one that `check_url` allows), `title`, `date`, `journal`, `janela` and `abstract`. Authors and affiliations are never read.
+
+Deduplication, before the cap: a URL, DOI or PMID already seen in the run does not come back, and one used by any edition in `src/content/posts/` (published or withdrawn) is not sent to the model. Records are fetched in batches the size of the places left, so a dropped one frees its place. A candidate the model saw but did not place may come back in a later run (Filipe, 2026-11-29). `scripts/validate_posts.py` now checks reuse against every edition with an earlier `data`: an item from a published edition gives a warning, one from a withdrawn edition an error. Items match by `url_keys` (the normalised URL, plus the DOI of a doi.org URL and the PMID of a PubMed URL), and the collector uses the same function. A later withdrawal never breaks an earlier edition.
+
+A failing journal is logged and skipped, and the run exits 1 when every journal fails. Requests are https only, with no redirects, a size cap and 0.4 s between them; no e-mail goes to NCBI. No new dependency.
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| Python from the F0-08 collector, hash-locked dependencies | Standard library and PyYAML 6.0.3, already hash-locked; nothing added to `requirements.txt` |
+| Sources from a config that mirrors ADR-001; scoped tier 2 domains pinned to one host | `tier1.journals` copied from the F0-08 list; `gov.br/saude` and `gov.br/anvisa` stay pinned to `www.gov.br` (F2-01) |
+| Journals through PubMed over the slot windows; URL, DOI, date and text per candidate | `make collect` on 2026-11-29: 40 candidates from 12 journals, 0 failed, every field present. Unit tests check the fields, the explicit window dates, the pediatric filter on general journals and the fallback to the PubMed URL for a malformed DOI |
+| A URL or DOI already seen does not come back; a used URL is not sent to the model | Unit tests: the same PMID in both windows, the same DOI (any case) from two journals, a used doi.org URL, a used PubMed URL matching the PMID, a folder with published and withdrawn editions, and dedup before the cap. End to end, `collect.py --posts` with a temporary folder that used two of the day's URLs returned 40 candidates without them (`droppedUsed` 2) |
+| Validation warns on a URL already published and fails on one from a withdrawn edition | Unit and CLI tests. The same temporary folder gave `warning: …artigos[0].url: already used in 2026-11-20-resumo.md` and `…artigos[1].url: from the withdrawn edition 2026-11-22-resumo.md`, exit 1. A new file checked alone is still checked against the folder |
+| Recorded responses, no network; the F0-08 windows are fixtures | `tests/fixtures/pubmed/`: 56 responses for the run 3 windows (run date 2026-11-27), recorded on 2026-11-29 by `tests/record_pubmed.py` and trimmed to PMID, title, abstract, DOI and Entrez date (no authors or affiliations; a test checks it). The replay gives 40 candidates with no repeated source |
+
+Also tested: an entity bomb and an external entity are refused by the XML parser; an esearch error, a non-numeric ID, an efetch error body or an efetch with no record fails only that journal; a record without an abstract, a title or a valid date is skipped; an edition that cannot be read stops `collect.py` with exit 1.
+
+`make check-sources` on 2026-11-29: every journal has PubMed records in the last 90 days (BMJ 7, NEJM 8, the others 13 to 123). Tier 2: `www.sbp.com.br` 200 (the bare `sbp.com.br` has no address), the two `www.gov.br` paths, `aap.org`, `who.int`, `paho.org` and `fda.gov` redirect within their domains, and `publications.aap.org` and `cdc.gov` answer 403 to a script. Archives of Disease in Childhood had no record in the last 30 days, but 13 from 31 to 90 days ago.
+
+`make test`: 162 Python tests and 6 Node tests pass. `make validate-posts`, `make lint` and `make docs-lint` pass, and so does the F1-06 check over the tracked files, the fixtures included.
+
 ### 2026-11-28 — F2-01: post schema, and ADR-004 amended for the F2-16 models
 
 `scripts/validate_posts.py` checks the frontmatter of every file in `src/content/posts/`, outside the Astro build: `artigos` is a non-empty list and each item has `url`, `titulo`, `fonte`, `tipo` and `acesso`; `categoria` is one of `artigo`, `diretriz`, `alerta` and `noticia` (`src/config/posts.json`); `status: retirado` needs `motivoRetirada`; the file name date matches `data`. Each `url` must be `https://`, with no user, password, port, backslash or `.`/`..` path segment, on a plain DNS host from `src/config/sources.json`: `doi.org` and `pubmed.ncbi.nlm.nih.gov` for tier 1 (ADR-001 names journals, not hosts; these are the URLs the F0-08 collector builds), the ADR-001 tier 2 domains and their subdomains, and `gov.br/saude` and `gov.br/anvisa` only on `www.gov.br` under that path. Every error names the file and the field (`2026-12-01-resumo.md: artigos[2].url: missing`). CI runs `make validate-posts` in the required `build` job, so the ruleset did not change. PyYAML 6.0.3 is hash-locked in `requirements.txt`; `make install` puts it in `.venv` (uv when installed, else `python3 -m venv`).

@@ -46,5 +46,8 @@ spikes/F0-08/.venv/
 spikes/F0-08/out/
 __pycache__/
 
+# F2-11 collector output (make collect)
+pipeline/out/
+
 # F1-04 fixture build (make fixture-check)
 dist-fixtures/
