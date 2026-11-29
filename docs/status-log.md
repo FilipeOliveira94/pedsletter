@@ -6,6 +6,23 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-16: Haiku 5.5 trial
+
+The F0-08 trial script now takes the model per call, replays a recorded write call (`--replay-write`), reruns both calls on a recorded run's candidates (`--candidates-from`), and keeps F2-16's spend in its own file under the cap Filipe authorized (US$1.25). Before any paid call, the docs, the Models API and the free `count_tokens` endpoint confirmed that `claude-haiku-5-5` takes structured output, `effort` `high` and `web_search_20260209` with the same `allowed_domains`, and gave its two rate cards. Result in [`docs/spikes/F2-16-haiku-trial.md`](spikes/F2-16-haiku-trial.md).
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| Docs and Models API before any call | Models API capabilities and the pricing, effort, web search and structured outputs pages, read 2026-11-28; the bound uses Haiku's dearest card |
+| Replay on run 3's inputs | Call a: the rebuilt write request had run 3's 98,584 characters and 37,206 tokens; Haiku wrote a valid 6-item edition for US$0.011 |
+| One live two-call run | Call b, on run 3's 37 candidates: 6 searches, a valid 6-item edition, US$0.150 |
+| Compared with run 3 | Ranking and slots alike on the same notes; no pre-check problem added by Haiku; Haiku's search notes named a physician, absent from every edition |
+| Mixes weighed | All four run once (call c: Sonnet writing on Haiku's notes, US$0.142). At the billed rates: Haiku search with Sonnet writing US$2.82 a month, Haiku for both US$1.16, Sonnet for both US$4.52 |
+| Portuguese quality | Filipe, 2026-11-29: c (Sonnet writing) best, b (Haiku for both) close behind; both searches fine. He chose Haiku search with Sonnet writing; ADR-004 is amended separately |
+
+`spikes/F0-08/.venv/bin/python -m unittest discover -s spikes/F0-08`: 83 tests pass. F2-16 spent US$0.303 by the script and about US$0.25 by the Console (month-to-date US$0.49 before, US$0.74 after), which shows the search loop billed at Haiku's lower card. The key file was deleted after the runs and Filipe revoked the key.
+
 ### 2026-11-28 — F3-08: free-tier model survey
 
 A check of the docs under waiver W2, with no code and no API call: Google AI Studio and Groq, from their own pages, against the F0-08 run 3 shape (search call about 96,000 input tokens, write call about 37,000). Result in [`docs/spikes/F3-08-free-tier-models.md`](spikes/F3-08-free-tier-models.md).
