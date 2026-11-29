@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -54,6 +54,9 @@ collect: ## Collect the tier 1 candidates of today's windows into pipeline/out/c
 
 generate: ## Generate an edition from pipeline/out/candidates.json through the Claude API (F2-12; PAID, needs ANTHROPIC_API_KEY; GENERATE_ARGS passes flags)
 	$(PY) pipeline/generate.py $(GENERATE_ARGS)
+
+batch-windows: ## Recorded windows through the gate as one Message Batch (F2-17; window and submit are PAID; BATCH_ARGS passes the subcommand)
+	$(PY) pipeline/batch_windows.py $(BATCH_ARGS)
 
 generate-dry: ## Run the generator offline on recorded fictional replies into pipeline/out/dry-run (F2-12; free, no API call)
 	@# The inputs are fictional, so a fictional name stands in for the blocked-names secret (F2-13).

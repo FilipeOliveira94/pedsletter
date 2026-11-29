@@ -1,5 +1,5 @@
 {
-  "_comment": "Edition generation through the Claude API (F2-12, ADR-004), read by pipeline/generate.py. Changing a model, effort or max_tokens is a config change measured against the eval set (F3-05) once it exists. Prices are USD per million tokens (5-minute cache write) and per 1,000 searches, from the pricing page on `checkedOn`; a model with `upTo` is priced on `above` when one request's prompt (input plus cache reads and writes) passes it. The bound before each request prices every input token as a cache write on the dearest card, re-read once per search plus once, with `searchResultTokens` added per search; output at the full max_tokens (F0-08, F2-16). perRunCapUsd x (runsPerMonth + rerunsPerMonth) must stay under monthlyLimitUsd, leaving the rest for development and eval (ADR-004 D7); a unit test checks it.",
+  "_comment": "Edition generation through the Claude API (F2-12, ADR-004), read by pipeline/generate.py. Changing a model, effort or max_tokens is a config change measured against the eval set (F3-05) once it exists. Prices are USD per million tokens (5-minute cache write) and per 1,000 searches, from the pricing page on `checkedOn`; a model with `upTo` is priced on `above` when one request's prompt (input plus cache reads and writes) passes it. The bound before each request prices every input token as a cache write on the dearest card, re-read once per search plus once, with `searchResultTokens` added per search; output at the full max_tokens (F0-08, F2-16). perRunCapUsd x (runsPerMonth + rerunsPerMonth) must stay under monthlyLimitUsd, leaving the rest for development and eval (ADR-004 D7); a unit test checks it. batchDiscount is the Message Batches discount on every token rate (F2-17); searches are not discounted.",
   "calls": {
     "search": {
       "model": "claude-haiku-5-5",
@@ -20,6 +20,7 @@
     "checkedOn": "2026-11-28",
     "source": "https://platform.claude.com/docs/en/about-claude/pricing",
     "searchPer1k": 10.0,
+    "batchDiscount": 0.5,
     "models": {
       "claude-sonnet-5-5": { "rates": { "input": 2.0, "output": 10.0, "cacheWrite": 2.5, "cacheRead": 0.1 } },
       "claude-haiku-5-5": {
