@@ -10,7 +10,8 @@ Rules, from ADR-003 and the F2-01 acceptance:
 - `artigos` is a non-empty list; each item has non-empty text `titulo`,
   `fonte`, `url`, `tipo` and `acesso`, a `categoria` from
   `src/config/posts.json`, and an optional date `publicadoEm`;
-- each `url` is `https://`, with no user, password or port, on a host that
+- each `url` is `https://`, with no user, password, port, backslash or `.`/`..`
+  path segment (raw or percent-encoded), on a plain DNS host that
   `src/config/sources.json` allows (ADR-001).
 
 Every error names the file and the field, for example
@@ -28,7 +29,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
@@ -39,6 +40,10 @@ SOURCES_CONFIG = ROOT / "src/config/sources.json"
 FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-resumo\.md$")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.DOTALL)
 ITEM_TEXT_FIELDS = ("titulo", "fonte", "url", "tipo", "acesso")
+# A plain DNS name: lowercase labels of letters, digits and inner hyphens, with
+# no trailing dot. Rejects `\\`, `%` and anything else a browser could read as
+# a different host (`https://evil.com\\.who.int/` opens evil.com).
+HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$")
 
 
 def load_config(path: Path) -> dict:
@@ -82,6 +87,8 @@ def check_url(url: str, sources: dict) -> str | None:
     """The reason a URL is refused, or None when it is allowed."""
     if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
         return "has whitespace or a control character"
+    if "\\" in url:
+        return "has a backslash"
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -92,6 +99,11 @@ def check_url(url: str, sources: dict) -> str | None:
     if parts.username is not None or parts.password is not None or port is not None:
         return "must have no user, password or port"
     host = parts.hostname or ""
+    if not HOST.match(host):
+        return f"host {host or '(none)'} is not a plain DNS name"
+    # A browser collapses . and .. segments, so /saude/../x leaves the scope.
+    if any(seg in (".", "..") for seg in unquote(parts.path).split("/")):
+        return "has a . or .. path segment"
     if not host_allowed(host, parts.path, sources):
         return f"host {host or '(none)'} is not an ADR-001 source (src/config/sources.json)"
     return None
