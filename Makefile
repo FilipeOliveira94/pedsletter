@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship check-sources collect docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
+.PHONY: authorship check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -56,7 +56,11 @@ generate: ## Generate an edition from pipeline/out/candidates.json through the C
 	$(PY) pipeline/generate.py $(GENERATE_ARGS)
 
 generate-dry: ## Run the generator offline on recorded fictional replies into pipeline/out/dry-run (F2-12; free, no API call)
-	$(PY) pipeline/generate.py --replies tests/fixtures/generation --candidates tests/fixtures/generation/candidates.json --posts tests/fixtures/generation --out pipeline/out/dry-run
+	@# The inputs are fictional, so a fictional name stands in for the blocked-names secret (F2-13).
+	AUTHORSHIP_BLOCKED_NAMES=Fulano-Ficticio-Dry-Run $(PY) pipeline/generate.py --replies tests/fixtures/generation --candidates tests/fixtures/generation/candidates.json --posts tests/fixtures/generation --out pipeline/out/dry-run
+
+content-check: ## Run the F2-13 content checks on every edition; CONTENT_ARGS="--online-since REF" adds links and abstracts for editions changed since REF (network)
+	$(PY) scripts/check_content.py $(CONTENT_ARGS)
 
 check-sources: ## Check that each ADR-001 journal has PubMed records and each tier 2 domain answers (F2-11; network, free)
 	$(PY) pipeline/collect.py --check-sources

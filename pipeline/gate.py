@@ -1,0 +1,260 @@
+"""Pre-push content gate (F2-13): grounding, numbers, doses, names and raw HTML.
+
+Deterministic and offline: no model call and no network (the link checks are in
+`pipeline/links.py`). The generation job runs it on each item before the slots
+(`pipeline/edition.py`); CI runs the checks the edition file alone supports again
+on the PR (`scripts/check_content.py`).
+
+- Grounding: a journal article names a collected candidate, and the model's copy
+  of the source title (`tituloOriginal`, never published) matches that
+  candidate's title. A guideline, alert or news item has a URL that equals one
+  search result of the same run, and `tituloOriginal` matches that result's
+  title. Titles match ignoring case, accents, punctuation and whitespace.
+- Numbers: a number is digits joined by single separators (comma, dot, middle
+  dot, or a space before a group of three digits), read every way the separators
+  allow ("1·4" = "1,4", "3 643 376" = "3.643.376"). A journal article's numbers
+  must each share a reading with a number of its abstract or title. A guideline,
+  alert or news item carries no number except dates (D3). Digits glued to a
+  letter or to "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a
+  number (Filipe's decision of 2026-11-29).
+- Doses: the patterns of `src/config/dose-patterns.json` (F1-04). A sentence
+  with a dose passes only with an attribution phrase of
+  `src/config/content-gate.json` in the same sentence; any dose in a guideline,
+  alert or news item drops it (D8, amended in F0-11). An attributed dose still
+  goes through the number check.
+- Names and terms: `authorship_check.scan_text` (F1-06) on every published field.
+- Raw HTML: a `<` that could open a tag, a comment or a declaration.
+
+Every reason names the check and the field, never the text that failed it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, Mapping
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import authorship_check as ac  # noqa: E402
+
+CONTENT_GATE = ROOT / "src/config/content-gate.json"
+DOSE_PATTERNS = ROOT / "src/config/dose-patterns.json"
+
+# The published text fields of an item, in the order they are checked.
+ITEM_TEXT = ("titulo", "tipo", "fonte", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
+EDITION_TEXT = ("titulo", "resumo")
+
+SPACES = "    "
+_SEP = rf"(?:[.,·]|[{SPACES}](?=[0-9]{{3}}(?![0-9])))"
+# No letter or digit right before (H5N1, β2), and no capital letter and hyphen either (COVID-19,
+# IL-6): those are names. "pós-37" stays a number.
+NUMBER = re.compile(rf"(?<![^\W_])(?<![A-ZÀ-ÖØ-Þ][-‐‑])[0-9]+(?:{_SEP}[0-9]+)*")
+_SPLIT = re.compile(rf"[.,·{SPACES}]")
+MONTHS = "janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
+DATE = re.compile(
+    r"(?<![0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![0-9])"
+    r"|(?<![0-9])[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{4}|[0-9]{2})(?![0-9])"
+    rf"|(?<![0-9])(?:[12][0-9]|3[01]|0?[1-9])[º°o]?\s+de\s+(?:{MONTHS})(?:\s+de\s+[0-9]{{4}})?(?![0-9])"
+    rf"|\b(?:{MONTHS})\s+de\s+[0-9]{{4}}(?![0-9])",
+    re.IGNORECASE,
+)
+YEAR_AFTER = re.compile(r"\b(?:em|de|desde|até|ate)\s+([0-9]{4})(?![0-9])", re.IGNORECASE)
+FIRST_YEAR = 2000
+SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
+RAW_HTML = re.compile(r"<[A-Za-z/!?]")
+# Cyrillic letters look like Latin ones (а, е, о, м) and could hide a unit from the dose screen.
+CYRILLIC = re.compile(r"[Ѐ-ԯᲀ-᲏ⷠ-ⷿꙀ-ꚟ]")
+
+
+def clean(text: str) -> str:
+    """NFKC (full-width letters and digits, ½, m² read as plain ones), invisible format characters
+    (zero-width space, soft hyphen) dropped, and every other decimal digit (Arabic-Indic) written
+    as an ASCII one, so no number or unit slips past."""
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(c if c.isascii() else str(unicodedata.decimal(c)) if unicodedata.category(c) == "Nd" else c
+                   for c in text if unicodedata.category(c) != "Cf")
+
+
+def norm_title(text: str) -> str:
+    bare = "".join(c for c in unicodedata.normalize("NFKD", clean(text)) if unicodedata.category(c) != "Mn")
+    return " ".join(re.sub(r"[\W_]+", " ", bare.casefold()).split())
+
+
+# ---------------------------------------------------------------- numbers
+
+
+def _plain(whole: str, frac: str = "") -> str:
+    """A number written one way: no leading zeros, a dot as decimal mark, its decimals as written
+    (so 1.500 stays apart from 1.5: in Portuguese 1.500 may be fifteen hundred)."""
+    return (whole.lstrip("0") or "0") + ("." + frac if frac else "")  # no int(): any length is fine
+
+
+def readings(token: str) -> set[str]:
+    """Every number the token's separators allow: all of them as thousands separators (groups of
+    three after a first group of one to three digits), or the last one as the decimal mark (never
+    a space) with the others as thousands separators. Empty when no reading fits."""
+    parts, seps = _SPLIT.split(token), _SPLIT.findall(token)
+    if not seps:
+        return {_plain(token)}
+    vals: set[str] = set()
+    lead = 1 <= len(parts[0]) <= 3
+    if lead and all(len(p) == 3 for p in parts[1:]):
+        vals.add(_plain("".join(parts)))
+    if seps[-1] not in SPACES and (len(parts) == 2 or (lead and all(len(p) == 3 for p in parts[1:-1]))):
+        vals.add(_plain("".join(parts[:-1]), parts[-1]))
+    return vals
+
+
+def numbers(text: str) -> list[set[str]]:
+    """The readings of each number in the text; a token no reading fits counts as its separate groups."""
+    out = []
+    for m in NUMBER.finditer(clean(text)):
+        r = readings(m.group(0))
+        out += [r] if r else [{_plain(p)} for p in _SPLIT.split(m.group(0))]
+    return out
+
+
+def ungrounded(text: str, source: str) -> int:
+    """How many numbers of the text share no reading with a number of the source."""
+    known = set().union(*numbers(source)) if source else set()
+    return sum(1 for r in numbers(text) if not r & known)
+
+
+def without_dates(text: str, max_year: int) -> str:
+    text = DATE.sub(" ", clean(text))
+    return YEAR_AFTER.sub(lambda m: " " if FIRST_YEAR <= int(m.group(1)) <= max_year else m.group(0), text)
+
+
+def non_date_numbers(text: str, max_year: int) -> int:
+    return len(numbers(without_dates(text, max_year)))
+
+
+# ---------------------------------------------------------------- doses
+
+
+def load_dose(path: Path = DOSE_PATTERNS) -> re.Pattern[str]:
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    flags = re.IGNORECASE if "i" in cfg["flags"] else 0
+    return re.compile("|".join(f"(?:{p})" for p in cfg["patterns"]), flags)
+
+
+def attribution_pattern(phrases: Iterable[str]) -> re.Pattern[str]:
+    alts = [r"\s+".join(re.escape(w) for w in p.split()) for p in phrases if p.split()]
+    if not alts:
+        raise ValueError("the attribution list is empty")
+    return re.compile(rf"(?<![^\W_])(?:{'|'.join(alts)})(?![^\W_])", re.IGNORECASE)
+
+
+def sentences(text: str) -> list[str]:
+    return [s for s in SENTENCE_END.split(" ".join(clean(text).split())) if s]
+
+
+# ---------------------------------------------------------------- the gate
+
+
+@dataclass(frozen=True)
+class Gate:
+    dose: re.Pattern[str]
+    attribution: re.Pattern[str]
+    rules: ac.Rules
+    max_year: int
+
+    @classmethod
+    def load(cls, max_year: int, rules: ac.Rules | None = None,
+             environ: Mapping[str, str] | None = None) -> "Gate":
+        """The gate with the names from the environment (raises `authorship_check.SetupError`
+        when they are missing), unless `rules` is given."""
+        cfg = json.loads(CONTENT_GATE.read_text(encoding="utf-8"))
+        return cls(load_dose(), attribution_pattern(cfg["attribution"]),
+                   rules if rules is not None else ac.load_rules(environ), max_year)
+
+    def has_dose(self, text: str) -> bool:
+        return bool(self.dose.search(clean(text)))
+
+    def unattributed_dose(self, text: str) -> bool:
+        return any(self.dose.search(s) and not self.attribution.search(s) for s in sentences(text))
+
+    def _names(self, field: str, text: str) -> str | None:
+        found = ac.scan_text(text, field, self.rules)
+        return f"names check: {field} {found[0].kind} #{found[0].index}" if found else None
+
+    def url_reason(self, url: str) -> str | None:
+        """The names check on a URL alone, before the URL is logged."""
+        return self._names("url", url)
+
+    def content_reason(self, item: Mapping[str, str], source: str | None) -> str | None:
+        """Why the item's published text breaks a content rule, or None. `source` is a journal
+        article's abstract and title; None skips the number check of an article (CI offline)."""
+        tier1 = item["categoria"] == "artigo"
+        for f in ITEM_TEXT:
+            if RAW_HTML.search(item[f]):
+                return f"raw HTML in {f}"
+            if CYRILLIC.search(item[f]):
+                return f"Cyrillic letter in {f}"
+        for f in (*ITEM_TEXT, "url"):
+            if why := self._names(f, item[f]):
+                return why
+        for f in ITEM_TEXT:
+            if not tier1 and self.has_dose(item[f]):
+                return f"dose in a tier 2 item ({f})"
+            if tier1 and self.unattributed_dose(item[f]):
+                return f"unattributed dose in {f}"
+        for f in ITEM_TEXT:
+            if tier1 and source is not None and (n := ungrounded(item[f], source)):
+                return f"{n} number(s) in {f} not in the abstract"
+            if not tier1 and (n := non_date_numbers(item[f], self.max_year)):
+                return f"{n} number(s) other than a date in {f}"
+        return None
+
+    def edition_reason(self, fields: Mapping[str, object], sources: list[str] | None) -> str | None:
+        """Why the edition title, summary or tags break a content rule, or None. Any dose there
+        stops the edition (no item to drop); a number must be a date or appear in `sources`, the
+        placed articles' abstracts and titles (None skips the number check: CI offline)."""
+        texts = [(f, str(fields[f])) for f in EDITION_TEXT]
+        texts += [(f"tags[{i}]", str(t)) for i, t in enumerate(fields.get("tags") or [])]
+        joined = " ".join(sources or [])
+        for f, text in texts:
+            if RAW_HTML.search(text):
+                return f"raw HTML in {f}"
+            if CYRILLIC.search(text):
+                return f"Cyrillic letter in {f}"
+            if why := self._names(f, text):
+                return why
+            if self.has_dose(text):
+                return f"dose in {f}"
+            if sources is not None and (n := ungrounded(without_dates(text, self.max_year), joined)):
+                return f"{n} number(s) in {f} neither a date nor in a placed article"
+        return None
+
+
+def grounding_reason(item: Mapping[str, str], candidate: Mapping[str, str] | None,
+                     results: Mapping[str, set[str]]) -> str | None:
+    """Why the item is not one of this run's candidates or search results, or None."""
+    title = norm_title(item["tituloOriginal"])
+    if item["categoria"] == "artigo":
+        if candidate is None:
+            return "not a collected candidate"
+        return None if title == norm_title(candidate["title"]) else "tituloOriginal differs from the candidate's title"
+    titles = results.get(item["url"])
+    if titles is None:
+        return "URL not among this run's search results"
+    return None if title in titles else "tituloOriginal differs from the search result's title"
+
+
+def results_by_url(found: Iterable[Mapping[str, object]]) -> dict[str, set[str]]:
+    """Search results as URL -> normalized titles (one URL may come back under several titles)."""
+    out: dict[str, set[str]] = {}
+    for r in found:
+        if isinstance(r.get("url"), str):
+            out.setdefault(r["url"], set()).add(norm_title(str(r.get("title") or "")))
+    return out
+
+
+def article_source(candidate: Mapping[str, str]) -> str:
+    return f"{candidate['title']} {candidate['abstract']}"

@@ -6,6 +6,36 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-13: pre-push gate (code)
+
+The generation job now checks each item before the slots, with no model call, in `pipeline/gate.py` and `pipeline/links.py`, called from `pipeline/edition.py`:
+
+- **Grounding.** A journal article names a collected candidate, and a tier 2 URL equals one of the run's search results exactly. The model copies the source title into a new output field, `tituloOriginal`, which is never published. It must match the candidate's or the search result's title, ignoring case, accents and punctuation. The write call now gets the search results' URLs and titles as escaped JSON.
+- **Numbers.** Comma, dot, space and middle dot are read as separators. Tier 1 numbers must appear in the abstract or the title. Tier 2 items carry dates only, and a bare year counts as a date only after "em", "de", "desde" or "até". Digits glued to a letter (COVID-19, H5N1) are names, not numbers (Filipe's decision).
+- **Doses.** The screen uses the F1-04 pattern list. A dose needs an attribution phrase from `src/config/content-gate.json` in the same sentence: the F0-08 list plus "segundo o relato" and "segundo o documento". Any dose drops a tier 2 item.
+- **Names, terms and raw HTML** are checked on every published field. The names come from `AUTHORSHIP_BLOCKED_NAMES`, which the generate step now receives; without it the run stops before any paid call.
+- **Links.** A DOI is checked at doi.org's handle API, a PMID through E-utilities `efetch`, a tier 2 page by a GET that follows no redirect; each failure gets one retry. A 401 or 403 from `publications.aap.org` or `cdc.gov` passes and is named (Filipe's decision).
+- **Edition fields.** A dose, a name or raw HTML in the edition title, summary or tags means no edition. A number there must be a date or appear in a placed article.
+
+Each dropped item is listed in the run summary and the selection log by rank, category, URL and reason. A URL is left out when it failed the names check. Fewer than 3 items left means no edition, as before.
+
+CI has a new `content` job (`scripts/check_content.py`, `make content-check`). On every edition it repeats the raw HTML, dose and tier 2 number checks. On the editions a PR adds or changes, it also runs the link checks and the tier 1 number check against the abstract fetched again from PubMed. Grounding against the run's inputs runs only in the job, since those inputs are not in the PR (Filipe's decision). The Message Batch check of three recorded windows moved to F2-17.
+
+Checks:
+
+- `make test`: 259 Python tests and 6 Node tests pass. `tests/test_gate.py` blocks each acceptance fixture: an off-list URL, a tier 2 URL not in the search results, a wrong `tituloOriginal`, an unattributed dose, a dose in the title or type, a dose in a tier 2 item, an attributed dose with a number not in the abstract, a name (also inside a URL), raw HTML, an unsupported number, and a tier 2 number that is not a date. An attributed dose whose numbers are in the abstract passes. None of these makes an API call. The tests also cover the retry count, the 403 rule, no request when the names secret is missing, and no model text in any report.
+- `make generate-dry` writes an edition, and `make docs-lint`, `make validate-posts` and `make content-check` pass.
+- A free replay of the F2-12 live run's edition (local, git-ignored) through `scripts/check_content.py --online`: 6 items. The 3 DOIs are registered, the 3 PMIDs were found by DOI and their abstracts fetched again, the 21 numbers in the article items were all found in them, the 3 tier 2 pages answered, and no dose appeared. That output predates `tituloOriginal`, so the title check did not run on it.
+- Live link behavior: `www.cdc.gov` and `publications.aap.org` answered 403 and passed as refused, a missing `who.int` page answered 404 twice and was dropped, and a made-up DOI answered 404 at the handle API.
+
+After code review, the gate also reads text with NFKC, so full-width letters, ½ and m² are read as plain ones, and it drops any field with a Cyrillic letter. Decimals are compared as written, so "1.500" does not match "1,5". The dose patterns gained the units written out (miligramas, microgramas, gramas, mililitros), with cases in `tests/test_dose_patterns.py` run in Python and in Node. On the PR, the opening paragraph and each heading must equal the frontmatter `resumo` and `titulo`, and a repeated label line fails.
+
+Known limits: numbers written as words ("cem", "metade") are not checked. A year after "em" or "de" counts as a date, so "em 2025 casos" passes in a tier 2 item. Attribution is per sentence, as the acceptance says, so a sentence that attributes one dose and recommends another passes; the prompt forbids wording a dose as a recommendation. A transient doi.org or NCBI failure fails the `content` check until it is re-run.
+
+Not yet verified: the gate on a paid run (the next `Generate edition` dispatch) and the `content` job's network step on a real content PR.
+
+---
+
 ### 2026-11-29 — F2-12: first `Generate edition` dispatch
 
 Filipe created the `generation` environment, added the `ANTHROPIC_API_KEY` secret from the `pedsletter` workspace and dispatched `Generate edition` once on `main` (run 46299860050, commit `c2fd5ad`). The GitHub API shows the environment with one deployment branch rule, `main`, and that one secret. Every step succeeded in 2m10s, and the run folder was uploaded as the 7-day artifact; nothing was pushed.

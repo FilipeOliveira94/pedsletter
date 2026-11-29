@@ -100,16 +100,17 @@ It is not MDX because a stray `<` or `{` in AI-generated text breaks the build. 
 
 ### Checks before the push and on the PR
 
-The generation job checks each item before any push (F2-13), and the format, link and duplicate checks run again on the PR as required checks. Only valid files reach `main`, so a bad file does not block later deploys.
+The generation job checks each item before any push (F2-13: `pipeline/gate.py` and `pipeline/links.py`, called from `pipeline/edition.py`), and the format, link and duplicate checks run again on the PR as required checks. The `content` CI job (`scripts/check_content.py`, `make content-check`) repeats the raw HTML, dose and tier 2 number checks on every edition and, for the editions a PR adds or changes, the links and the tier 1 number check against the abstract fetched again from PubMed. Grounding against the run's candidates and search results runs only in the job: those inputs are not in the PR. Only valid files reach `main`, so a bad file does not block later deploys.
 
 | Check | Rule | Issue |
 | --- | --- | --- |
 | Schema | Required fields; `motivoRetirada` required when `status: retirado`; every `url` is `https://` on an ADR-001 host | F2-01 |
-| Links | The DOI is registered at doi.org, the PMID resolves, an allow-listed tier 2 page responds; one retry | F2-13 |
+| Links | The DOI is registered at doi.org's handle API, the PMID resolves through E-utilities, an allow-listed tier 2 page answers 2xx or 3xx (redirects not followed); one retry. A 401 or 403 from a host on `links.refusesScripts` in `src/config/content-gate.json` (`publications.aap.org`, `cdc.gov`) passes and is named in the run summary | F2-13 |
 | Duplicates | An item already used by an earlier published edition raises a warning; one from an earlier withdrawn edition fails validation. Items match by URL, DOI or PMID | F2-11 |
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
-| Grounding | Every URL and title match a candidate or search result of the same run, from an ADR-001 source; every number in a tier 1 summary appears in the abstract or fetched text; tier 2 items carry no numbers except dates | F2-13 |
-| Dose | A dose screen on every field; a dose not attributed to the article drops the item; the site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
+| Grounding | A journal article names a collected candidate; a tier 2 URL equals a search result of the same run. The model copies the source title into `tituloOriginal` (never published), which must match the candidate's or the search result's title, ignoring case, accents and punctuation; the write call gets the search results' URLs and titles for that. Every number in a tier 1 item's text appears in its abstract or title, read with comma, dot, space and middle dot as separators; tier 2 items carry no numbers except dates. Digits glued to a letter (COVID-19, H5N1) are names, not numbers | F2-13 |
+| Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title, summary or tags means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
+| Raw HTML | A `<` that could open a tag, comment or declaration in any field drops the item (the site shows raw HTML as text anyway, F1-04) | F2-13 |
 
 ### Auto-merge
 

@@ -3,7 +3,9 @@
 # Manual dispatch only until F2-09 adds the schedule; nothing else triggers it.
 # GitHub runs `workflow_dispatch` only for workflow files on the default branch.
 # The job collects the tier 1 candidates (free), then makes the two paid calls
-# within the per-run cap of src/config/generation.json, and uploads the run
+# within the per-run cap of src/config/generation.json, runs the pre-push gate
+# on each item (F2-13: grounding, numbers, doses, names, raw HTML, links; the
+# links are checked from the runner), and uploads the run
 # folder as an artifact: the inputs, the selection log, metrics and the
 # validated edition, kept 7 days. It opens no PR and pushes nothing (F2-05):
 # until then Filipe uploads the edition by hand (waiver W1).
@@ -40,6 +42,9 @@ jobs:
       - name: Generate (paid, within the per-run cap)
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # F2-13: the names check of the pre-push gate (a repository secret, as for CI's
+          # authorship job); without it the run stops before any paid call.
+          AUTHORSHIP_BLOCKED_NAMES: ${{ secrets.AUTHORSHIP_BLOCKED_NAMES }}
         run: make generate GENERATE_ARGS="--out pipeline/out/run"
       - name: Upload the run folder
         if: always()

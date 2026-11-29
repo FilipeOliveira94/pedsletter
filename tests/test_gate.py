@@ -1,0 +1,519 @@
+"""F2-13: the pre-push gate (grounding, numbers, doses, names, raw HTML), its links and its CI rerun.
+
+Offline: a fake client, fake links and fake fetches; no API call and no network.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline"))
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import authorship_check as ac  # noqa: E402
+import check_content as cc  # noqa: E402
+import collect  # noqa: E402
+import edition  # noqa: E402
+import gate as gt  # noqa: E402
+import generate  # noqa: E402
+import links as lk  # noqa: E402
+import test_generate as tg  # noqa: E402  (helpers only: its test classes are not re-exported)
+import validate_posts as vp  # noqa: E402
+
+TODAY = tg.TODAY
+NAME = tg.NAMES_ENV["AUTHORSHIP_BLOCKED_NAMES"]
+SOURCES = tg.SOURCES
+
+
+def gate(rules: ac.Rules | None = None) -> gt.Gate:
+    return gt.Gate.load(TODAY.year + 1, rules=rules, environ=tg.NAMES_ENV)
+
+
+class NumbersTest(unittest.TestCase):
+    def test_every_separator_is_read(self):
+        for summary, abstract in (("1,4", "1·4"), ("3.643.376", "3 643 376"), ("12,5%", "12.5%"),
+                                  ("1.234", "1,234"), ("3 643 376", "3 643 376"),
+                                  ("2 500", "2,500"), ("0,05", "0.05")):
+            with self.subTest(summary=summary):
+                self.assertEqual(gt.ungrounded(summary, abstract), 0)
+
+    def test_a_number_not_in_the_source_is_counted(self):
+        self.assertEqual(gt.ungrounded("1,4 e 7", "1·4 e 3"), 1)
+        self.assertEqual(gt.ungrounded("14", "1·4"), 1)  # 1·4 is never fourteen
+        self.assertEqual(gt.ungrounded("3", "3 643 376"), 1)  # a group alone is not a number of the source
+
+    def test_hidden_or_foreign_digits_are_still_numbers(self):
+        self.assertEqual(gt.ungrounded("1​2 crianças", "Abstract with 7."), 1)
+        self.assertEqual(gt.ungrounded("１２ crianças", "12 children"), 0)
+        self.assertEqual(gt.ungrounded("١٢ crianças", "7 children"), 1)
+
+    def test_names_with_digits_are_not_numbers(self):
+        for text in ("COVID-19", "H5N1", "IL-6", "SARS-CoV-2"):
+            with self.subTest(text=text):
+                self.assertEqual(gt.numbers(text), [])
+        self.assertEqual(len(gt.numbers("5 mg e fase 3")), 2)
+
+    def test_decimals_are_compared_as_written(self):
+        self.assertEqual(gt.ungrounded("1.500 crianças", "a dose of 1.5"), 1)  # 1.500 may be 1500 in Portuguese
+        self.assertEqual(gt.ungrounded("1.500 crianças", "1,500 children"), 0)
+        self.assertEqual(gt.ungrounded("pós-37 semanas", "after 36 weeks"), 1)  # a lowercase word and hyphen
+        self.assertEqual(gt.ungrounded("½ dose", "one dose"), 2)  # NFKC: 1⁄2
+        self.assertEqual(gt.ungrounded("9" * 5000, "7"), 1)  # a huge digit run is a finding, not a crash
+        self.assertEqual(len(gt.numbers("×-5")), 1)
+
+    def test_tier2_keeps_dates_only(self):
+        for text in ("Publicado em 2026-11-27.", "Em 27/11/2026.", "Desde 1º de março de 2026.",
+                     "Atualizado em março de 2026.", "Recomendação de 2025.", "Até 2027.", "Surto de COVID-19."):
+            with self.subTest(text=text):
+                self.assertEqual(gt.non_date_numbers(text, 2027), 0)
+        for text in ("2000 casos", "em 1999", "3 crianças", "em 2030", "1ª vice-presidente", "99 de março"):
+            with self.subTest(text=text):
+                self.assertEqual(gt.non_date_numbers(text, 2027), 1)
+
+
+class DoseTest(unittest.TestCase):
+    def setUp(self):
+        self.g = gate()
+
+    def test_attribution_in_the_same_sentence_only(self):
+        self.assertTrue(self.g.unattributed_dose("O grupo recebeu 50 mg/kg/dia."))
+        self.assertFalse(self.g.unattributed_dose("Segundo o artigo, o grupo recebeu 50 mg/kg/dia."))
+        self.assertFalse(self.g.unattributed_dose("O grupo recebeu 10–15 mg/kg/dose, segundo o relato."))
+        self.assertTrue(self.g.unattributed_dose("Segundo o artigo, houve melhora. O grupo recebeu 50 mg/kg."))
+        self.assertFalse(self.g.unattributed_dose("A hemoglobina foi 10 g/dL."))  # a concentration
+
+    def test_disguised_units_are_still_doses(self):
+        for text in ("Usou 10 ｍｇ/kg.", "Usou 12 miligramas por quilo.", "Usou 5 mililitros."):
+            with self.subTest(text=text):
+                self.assertTrue(self.g.unattributed_dose(text))
+        item = dict(tg.item("artigo", 1), resultado="Usou 10 мg/kg.")  # Cyrillic м
+        self.assertEqual(self.g.content_reason(item, "10"), "Cyrillic letter in resultado")
+
+    def test_the_attribution_list_lives_in_config(self):
+        cfg = json.loads(gt.CONTENT_GATE.read_text(encoding="utf-8"))
+        for phrase in ("segundo o artigo", "segundo o relato", "segundo o documento", "os autores"):
+            self.assertIn(phrase, cfg["attribution"])
+
+    def test_a_word_part_is_not_an_attribution(self):
+        self.assertTrue(self.g.unattributed_dose("Ninguém disse segundo o artigox; o grupo recebeu 5 mg."))
+
+
+class TitleTest(unittest.TestCase):
+    def test_titles_match_ignoring_case_accents_and_punctuation(self):
+        self.assertEqual(gt.norm_title("Medical Imaging and Pediatric Brain-Tumor Risk."),
+                         gt.norm_title("medical imaging and pediatric brain tumor risk"))
+        self.assertEqual(gt.norm_title("Atualização  da SBP"), gt.norm_title("atualizacao da sbp"))
+        self.assertNotEqual(gt.norm_title("Title 1"), gt.norm_title("Title 2"))
+
+
+class RunGateTest(tg.RunCase):
+    """The F2-13 fixtures through a whole run: each blocked case, named in the log and the summary."""
+
+    def setUp(self):
+        super().setUp()
+        self.cands[0]["abstract"] = "Segundo o protocolo, 120 crianças receberam 50 mg/kg/dia; 95% completaram."
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+
+    def run_items(self, ranked: list[dict], **kw) -> tuple[int, list[dict], str]:
+        code, _ = self.run_gen([self.search_ok(), tg.msg(tg.output(ranked, **kw))])
+        log = json.loads((self.out / "selection.json").read_text()) if (self.out / "selection.json").exists() else []
+        summary = (self.out / "summary.md").read_text()
+        return code, log, summary
+
+    def base(self) -> list[dict]:
+        return [tg.item("artigo", 2), tg.item("diretriz", 3), tg.item("alerta", 4)]
+
+    def assert_blocked(self, bad: dict, reason: str) -> None:
+        code, log, summary = self.run_items(self.base() + [bad])
+        self.assertEqual(code, 0)
+        self.assertEqual(log[3]["dropped"], reason)
+        self.assertNotIn("placed", log[3])
+        self.assertIn(f"| 4 | {bad['categoria']} |", summary)
+        self.assertIn(reason, summary)
+        self.assertNotIn(tg.MARKER, summary)
+
+    def test_off_list_url(self):
+        self.assert_blocked(tg.item("noticia", 5, url="https://evil.example/x"),
+                            "url: host evil.example is not an ADR-001 source (src/config/sources.json)")
+
+    def test_tier2_url_not_in_the_search_results(self):
+        self.assert_blocked(tg.item("noticia", 5, url="https://www.who.int/news/item/not-searched"),
+                            "grounding: URL not among this run's search results")
+        self.assert_blocked(tg.item("noticia", 5, url=tg.tier2_url("noticia", 5) + "/"),
+                            "grounding: URL not among this run's search results")  # exact match only
+        log = json.loads((self.out / "selection.json").read_text())
+        self.assertNotIn("url", log[3])  # an ungrounded URL is model text: never logged
+
+    def test_title_that_is_not_the_source_title(self):
+        self.assert_blocked(tg.item("artigo", 1, tituloOriginal="Title 3"),
+                            "grounding: tituloOriginal differs from the candidate's title")
+        self.assert_blocked(tg.item("noticia", 5, tituloOriginal="Source noticia 6"),
+                            "grounding: tituloOriginal differs from the search result's title")
+
+    def test_unattributed_dose(self):
+        self.assert_blocked(tg.item("artigo", 1, resultado="O grupo recebeu 50 mg/kg/dia."),
+                            "content: unattributed dose in resultado")
+
+    def test_dose_in_title_or_type(self):
+        self.assert_blocked(tg.item("artigo", 1, titulo="Amoxicilina 50 mg/kg/dia"),
+                            "content: unattributed dose in titulo")
+        self.assert_blocked(tg.item("artigo", 1, tipo="ensaio com 50 mg/kg"),
+                            "content: unattributed dose in tipo")
+
+    def test_dose_in_a_tier2_item(self):
+        self.assert_blocked(tg.item("noticia", 5, resultado="Segundo o documento, use 50 mg/kg/dia."),
+                            "content: dose in a tier 2 item (resultado)")
+
+    def test_attributed_dose_with_a_number_not_in_the_abstract(self):
+        self.assert_blocked(tg.item("artigo", 1, resultado="Segundo o artigo, o grupo recebeu 80 mg/kg/dia."),
+                            "content: 1 number(s) in resultado not in the abstract")
+
+    def test_name(self):
+        self.assert_blocked(tg.item("artigo", 1, limitacoes=f"Texto com {NAME}."),
+                            "content: names check: limitacoes name #1")
+
+    def test_name_in_a_url_keeps_the_url_out_of_the_log(self):
+        url = tg.tier2_url("noticia", 5).replace("noticia-5", "fulano-ficticio")
+        self.search_ok = lambda **kw: tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5",
+                                             results=tg.RESULTS + [(url, "Source noticia 5")])
+        self.assert_blocked(tg.item("noticia", 5, url=url), "content: names check: url name #1")
+        self.assertNotIn("fulano", (self.out / "selection.json").read_text())
+        self.assertNotIn("fulano", (self.out / "summary.md").read_text())
+
+    def test_raw_html(self):
+        self.assert_blocked(tg.item("artigo", 1, oQueFoiFeito="Coorte <b>grande</b>."),
+                            "content: raw HTML in oQueFoiFeito")
+
+    def test_unsupported_number(self):
+        self.assert_blocked(tg.item("artigo", 1, resultado="Participaram 130 crianças."),
+                            "content: 1 number(s) in resultado not in the abstract")
+
+    def test_tier2_number_other_than_a_date(self):
+        self.assert_blocked(tg.item("alerta", 5, resultado="Foram 12 casos em 2026-11-20."),
+                            "content: 1 number(s) other than a date in resultado")
+
+    def test_attributed_dose_with_numbers_in_the_abstract_passes(self):
+        ok = tg.item("artigo", 1, resultado="Segundo o artigo, 120 crianças receberam 50 mg/kg/dia; 95% completaram.")
+        code, log, _ = self.run_items(self.base() + [ok])
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", log[3])
+        self.assertIn("50 mg/kg/dia", (self.out / "2026-11-30-resumo.md").read_text())
+
+    def test_fewer_than_the_minimum_left_gives_no_edition(self):
+        bad = [tg.item("artigo", 1, resultado="Recebeu 50 mg/kg."), tg.item("noticia", 5, resultado="12 casos.")]
+        code, log, summary = self.run_items([tg.item("artigo", 2), tg.item("diretriz", 3)] + bad)
+        self.assertEqual(code, generate.EXIT_NO_EDITION)
+        self.assertFalse(any(f.endswith("-resumo.md") for f in self.files()))
+        self.assertNotIn("pr-body.md", self.files())
+        self.assertEqual(sum("dropped" in r for r in log), 2)
+        self.assertIn("| Dropped rank | Category | URL | Reason |", summary)
+
+    def test_edition_fields_go_through_the_gate(self):
+        for kw, reason in ((dict(resumo="Inclui 50 mg/kg/dia."), "dose in resumo"),
+                           (dict(titulo=f"Edição de {NAME}"), "names check: titulo name #1"),
+                           (dict(resumo="Sete itens com 42 crianças."), "number(s) in resumo"),
+                           (dict(tags=["<i>x</i>"]), "raw HTML in tags[0]")):
+            with self.subTest(reason=reason):
+                code, _, summary = self.run_items(self.base() + [tg.item("artigo", 1)], **kw)
+                self.assertEqual(code, generate.EXIT_NO_EDITION)
+                self.assertIn(reason, summary)
+                self.assertFalse(any(f.endswith("-resumo.md") for f in self.files()))
+        code, _, _ = self.run_items(self.base() + [tg.item("artigo", 1)], resumo="Edição de 30/11/2026 com 120 crianças.")
+        self.assertEqual(code, 0)  # a date, and a number of a placed article
+
+    def test_failing_link_drops_the_item(self):
+        self.links = tg.FakeLinks({tg.tier2_url("noticia", 5): "page answered 404"})
+        code, log, summary = self.run_items(self.base() + [tg.item("noticia", 5)])
+        self.assertEqual(code, 0)
+        self.assertEqual(log[3]["dropped"], "link: page answered 404")
+        self.assertIn("link: page answered 404", summary)
+        self.assertEqual(len(self.links.checked), 4)  # links are checked on items that passed the gate
+
+    def test_missing_names_stops_before_any_request(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            code, fake = self.run_gen([self.search_ok(), tg.msg(tg.output(self.base()))])
+        self.assertEqual((code, fake.requests), (generate.EXIT_SETUP, []))
+        self.assertIn("names check", json.loads((self.out / "metrics.json").read_text())["outcome"])
+
+    def test_write_request_carries_the_search_results_and_its_bound_grows(self):
+        found = [{"url": u, "title": t} for u, t in tg.RESULTS]
+        bare = generate.build_write_request(tg.GEN, tg.POSTS, self.cands, tg.NOTES, TODAY, [])
+        full = generate.build_write_request(tg.GEN, tg.POSTS, self.cands, tg.NOTES, TODAY, found)
+        block = full["messages"][0]["content"].split("<search_results>\n", 1)[1].split("\n</search_results>", 1)[0]
+        self.assertEqual(json.loads(block), found)
+        self.assertGreater(generate.request_chars(full), generate.request_chars(bare) + 1000)
+        self.assertIn("tituloOriginal", generate.write_prompt(tg.GEN))
+
+    def test_no_model_text_in_any_report_when_items_drop(self):
+        bad = [tg.item("artigo", 1, resultado=f"Recebeu 50 mg/kg {tg.MARKER}."),
+               tg.item("noticia", 5, resultado=f"12 casos {tg.MARKER}.", tituloOriginal=f"x {tg.MARKER}")]
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code, _ = self.run_gen([self.search_ok(), tg.msg(tg.output(self.base() + bad))])
+        self.assertEqual(code, 0)
+        for name in ("metrics.json", "summary.md", "pr-body.md", "selection.json"):
+            self.assertNotIn(tg.MARKER, (self.out / name).read_text(), name)
+        self.assertNotIn(tg.MARKER, buf.getvalue())
+
+
+XML = """<?xml version="1.0"?><PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>{pmid}</PMID><Article>
+<ArticleTitle>{title}</ArticleTitle><Abstract><AbstractText>{abstract}</AbstractText></Abstract></Article>
+</MedlineCitation><PubmedData><History><PubMedPubDate PubStatus="entrez"><Year>2026</Year><Month>11</Month>
+<Day>20</Day></PubMedPubDate></History><ArticleIdList><ArticleId IdType="doi">{doi}</ArticleId></ArticleIdList>
+</PubmedData></PubmedArticle></PubmedArticleSet>"""
+
+
+def efetch_xml(pmid: str, doi: str = "10.1000/test.1", title: str = "Title 1",
+               abstract: str = "Abstract with 12 children.") -> bytes:
+    return XML.format(pmid=pmid, doi=doi, title=title, abstract=abstract).encode()
+
+
+class Recorder:
+    """A fake `status` or `fetch`: answers from a list, one per call, and records the URLs."""
+
+    def __init__(self, *answers):
+        self.answers, self.urls = list(answers), []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+
+class LinksTest(unittest.TestCase):
+    def links(self, status=None, fetch=None) -> lk.Links:
+        return lk.Links(SOURCES, status=status or Recorder("200"), fetch=fetch or Recorder(b""))
+
+    def test_page_that_fails_is_retried_once_then_dropped(self):
+        status = Recorder("404")
+        self.assertEqual(self.links(status).page("https://www.who.int/x"), ("page answered 404", None))
+        self.assertEqual(len(status.urls), 2)
+
+    def test_page_that_recovers_on_retry_passes(self):
+        status = Recorder("URLError", "200")
+        self.assertEqual(self.links(status).page("https://www.who.int/x"), (None, None))
+        self.assertEqual(len(status.urls), 2)
+
+    def test_redirect_passes_without_being_followed(self):
+        self.assertEqual(self.links(Recorder("301 to www.who.int")).page("https://who.int/x"), (None, None))
+
+    def test_host_that_refuses_scripts_passes_and_is_named(self):
+        for url in ("https://www.cdc.gov/x", "https://publications.aap.org/pediatrics/x"):
+            status = Recorder("403")
+            why, note = self.links(status).page(url)
+            self.assertIsNone(why)
+            self.assertIn("refused the script (403)", note)
+            self.assertEqual(len(status.urls), 1)
+
+    def test_403_elsewhere_drops(self):
+        status = Recorder("403")
+        self.assertEqual(self.links(status).page("https://www.who.int/x"), ("page answered 403", None))
+        self.assertEqual(len(status.urls), 2)
+        self.assertEqual(self.links(Recorder("404")).page("https://www.cdc.gov/x")[0], "page answered 404")
+
+    def test_doi_checked_at_the_handle_api(self):
+        status = Recorder("404")
+        self.assertIn("DOI not registered", self.links(status).doi("10.1000/test.1"))
+        self.assertEqual(status.urls, ["https://doi.org/api/handles/10.1000/test.1"] * 2)
+        self.assertIsNone(self.links(Recorder("200")).doi("10.1000/test.1"))
+
+    def test_pmid_resolves_through_efetch(self):
+        fetch = Recorder(efetch_xml("40000001"))
+        why, rec = self.links(fetch=fetch).record("40000001")
+        self.assertIsNone(why)
+        self.assertEqual(rec["abstract"], "Abstract with 12 children.")
+        self.assertIn("efetch.fcgi", fetch.urls[0])
+        fetch = Recorder(collect.FetchError("HTTP 500"))
+        self.assertIn("PMID did not resolve", self.links(fetch=fetch).record("40000001")[0])
+        self.assertEqual(len(fetch.urls), 2)
+        self.assertEqual(self.links().record("abc")[0], "not a PMID")
+
+    def test_doi_to_pmid_through_esearch(self):
+        fetch = Recorder(json.dumps({"esearchresult": {"idlist": ["40000001"]}}).encode())
+        self.assertEqual(self.links(fetch=fetch).pmid_for_doi("10.1000/test.1"), (None, "40000001"))
+        self.assertIn("esearch.fcgi", fetch.urls[0])
+        empty = Recorder(json.dumps({"esearchresult": {"idlist": []}}).encode())
+        self.assertIn("DOI not found", self.links(fetch=empty).pmid_for_doi("10.1000/x")[0])
+
+    def test_job_check_of_an_article_uses_its_candidate(self):
+        status, fetch = Recorder("200"), Recorder(efetch_xml("40000001"))
+        c = tg.cand(1)
+        why, _ = self.links(status, fetch).check(tg.item("artigo", 1), c)
+        self.assertIsNone(why)
+        self.assertEqual(status.urls, ["https://doi.org/api/handles/10.1000/test.1"])
+        no_doi = dict(c, doi="", url="https://pubmed.ncbi.nlm.nih.gov/40000001/")
+        status = Recorder("200")
+        self.assertIsNone(self.links(status, Recorder(efetch_xml("40000001"))).check(tg.item("artigo", 1), no_doi)[0])
+        self.assertEqual(status.urls, [])  # no DOI: the PMID alone
+
+
+class FakeCILinks:
+    def __init__(self, records: dict[str, dict], pages: dict[str, tuple] | None = None):
+        self.records, self.pages, self.calls = records, pages or {}, []
+
+    def doi(self, doi):
+        self.calls.append(("doi", doi))
+        return None
+
+    def pmid_for_doi(self, doi):
+        self.calls.append(("esearch", doi))
+        return None, {"10.1000/test.1": "40000001", "10.1000/test.2": "40000002"}[doi]
+
+    def record(self, pmid):
+        self.calls.append(("record", pmid))
+        return (None, self.records[pmid]) if pmid in self.records else ("PMID did not resolve", None)
+
+    def page(self, url):
+        self.calls.append(("page", url))
+        return self.pages.get(url, (None, None))
+
+
+class CheckContentTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.records = {"40000001": {"pmid": "40000001", "title": "Title 1",
+                                     "abstract": "Segundo o protocolo, 120 crianças receberam 50 mg/kg/dia."},
+                        "40000002": {"pmid": "40000002", "title": "Title 2", "abstract": "Abstract with 12 children."}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, items: list[dict], name: str = "2026-11-30-resumo.md", **resp) -> Path:
+        r = {"titulo": "Edição", "resumo": "Resumo da edição.", "tags": ["pediatria"]} | resp
+        dated = [dict(it, publicadoEm=it["publicadoEm"] or "2026-11-25") for it in items]  # the job sets it
+        md = edition.render(r, [{k: edition.one_line(v) for k, v in it.items()} for it in dated], TODAY)
+        path = self.dir / name
+        path.write_text(md, encoding="utf-8")
+        return path
+
+    def items(self, **first) -> list[dict]:
+        a = tg.item("artigo", 1, **({"resultado": "Segundo o artigo, 120 crianças receberam 50 mg/kg/dia."} | first))
+        b = tg.item("artigo", 2, porqueImporta="Importa *muito* em [crianças]: 12 delas.")
+        return [a, b, tg.item("alerta", 4)]
+
+    def run_check(self, *argv, links=None) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = cc.main([str(self.dir), *argv], links=links)
+        return code, err.getvalue()
+
+    def test_clean_edition_passes_offline_and_online(self):
+        self.write(self.items())
+        self.assertEqual(self.run_check()[0], 0)
+        links = FakeCILinks(self.records)
+        self.assertEqual(self.run_check("--online", "2026-11-30-resumo.md", links=links)[0], 0)
+        self.assertIn(("esearch", "10.1000/test.1"), links.calls)
+        self.assertIn(("page", tg.tier2_url("alerta", 4)), links.calls)
+
+    def test_generated_file_parses_back_with_escapes_removed(self):
+        path = self.write(self.items())
+        fm = vp.read_frontmatter(path)[0]
+        items, problems = cc.items_with_text(fm, cc.body_of(path.read_text()))
+        self.assertEqual(problems, [])
+        self.assertEqual(items[1]["porqueImporta"], "Importa *muito* em [crianças]: 12 delas.")
+        self.assertIn("\\*muito\\*", path.read_text())  # escaped in the file, read back plain
+
+    def test_unattributed_dose_fails_the_pr(self):
+        self.write(self.items(resultado="O grupo recebeu 50 mg/kg/dia."))
+        code, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[0]: content: unattributed dose in resultado", err)
+        self.assertNotIn("50 mg", err)
+
+    def test_tier2_number_and_raw_html_fail_offline(self):
+        self.write(self.items()[:2] + [tg.item("alerta", 4, resultado="Foram 12 casos.")])
+        self.assertIn("other than a date", self.run_check()[1])
+        self.write(self.items(), resumo="Resumo <b>x</b>.")
+        self.assertIn("edition fields: raw HTML in resumo", self.run_check()[1])
+
+    def test_numbers_checked_against_the_refetched_abstract_online_only(self):
+        self.write(self.items(resultado="Segundo o artigo, 130 crianças receberam 50 mg/kg/dia."))
+        self.assertEqual(self.run_check()[0], 0)  # offline: no abstract to check against
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=FakeCILinks(self.records))
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[0]: content: 1 number(s) in resultado not in the abstract", err)
+
+    def test_pubmed_url_resolves_its_pmid_directly(self):
+        items = self.items()
+        items[1]["url"] = "https://pubmed.ncbi.nlm.nih.gov/40000002/"
+        self.write(items)
+        links = FakeCILinks(self.records)
+        self.assertEqual(self.run_check("--online", "2026-11-30-resumo.md", links=links)[0], 0)
+        self.assertIn(("record", "40000002"), links.calls)
+        self.assertNotIn(("esearch", "10.1000/test.2"), links.calls)
+
+    def test_failing_link_fails_the_pr(self):
+        self.write(self.items())
+        links = FakeCILinks(self.records, {tg.tier2_url("alerta", 4): ("page answered 404", None)})
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[2]: link: page answered 404", err)
+
+    def test_sections_that_do_not_map_fail(self):
+        path = self.write(self.items())
+        text = path.read_text()
+        path.write_text(text.replace(f"Fonte: <{tg.tier2_url('alerta', 4)}>", ""), encoding="utf-8")
+        self.assertIn("artigos[2]: no body section with its URL", self.run_check()[1])
+        path.write_text(text + "\n## Extra\n\n**Resultado:** x\n\nFonte: <https://www.who.int/x>\n", encoding="utf-8")
+        self.assertIn("1 body section(s) map to no item", self.run_check()[1])
+        path.write_text(text.replace("**Resultado:**", "Resultado:"), encoding="utf-8")
+        self.assertIn("a line outside the generated format", self.run_check()[1])
+
+    def test_body_text_the_site_shows_is_all_checked(self):
+        path = self.write(self.items())
+        text = path.read_text()
+        # An opening, a heading or a second label line that the frontmatter does not hold.
+        path.write_text(text.replace("\nResumo da edição.\n", "\nDar 10 mg/kg a 99 crianças.\n"), encoding="utf-8")
+        self.assertIn("the opening paragraph differs from resumo", self.run_check()[1])
+        heading = "## " + edition.md(self.items()[2]["titulo"])
+        path.write_text(text.replace(heading, "## Dose 10 mg/kg"), encoding="utf-8")
+        self.assertIn("artigos[2]: body heading differs from titulo", self.run_check()[1])
+        first = text.index("**Resultado:**")
+        path.write_text(text[:first] + "**Resultado:** Dar 10 mg/kg a 99 crianças.\n" + text[first:], encoding="utf-8")
+        self.assertIn("a line outside the generated format", self.run_check()[1])
+
+    def test_off_list_url_is_never_fetched(self):
+        items = self.items()
+        items[2]["url"] = "https://evil.example/x"
+        self.write(items)
+        links = FakeCILinks(self.records)
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[2]: link: url host evil.example is not an ADR-001 source", err)
+        self.assertNotIn(("page", "https://evil.example/x"), links.calls)
+
+    def test_withdrawn_edition_is_not_checked(self):
+        path = self.write(self.items(resultado="O grupo recebeu 50 mg/kg/dia."))
+        path.write_text(path.read_text().replace("status: publicado", "status: retirado\nmotivoRetirada: x"),
+                        encoding="utf-8")
+        self.assertEqual(self.run_check()[0], 0)
+
+    def test_dry_run_edition_passes(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, tg.NAMES_ENV):
+            out = Path(tmp) / "out"
+            fixtures = ROOT / "tests/fixtures/generation"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(generate.main(["--replies", str(fixtures), "--candidates",
+                                                str(fixtures / "candidates.json"), "--out", str(out),
+                                                "--posts", tmp]), 0)
+            for p in out.glob("*-resumo.md"):
+                (self.dir / p.name).write_text(p.read_text(), encoding="utf-8")
+        self.assertEqual(self.run_check()[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
