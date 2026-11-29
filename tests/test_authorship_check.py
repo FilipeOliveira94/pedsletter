@@ -258,6 +258,10 @@ class Files(unittest.TestCase):
         self.git("config", "user.email", "t@example.invalid")
         self.git("config", "user.name", "t")
         self.git("config", "core.hooksPath", str(ROOT / "scripts/hooks"))
+        # No background auto-maintenance after commit: it writes objects/maintenance.lock
+        # while the cleanup removes the repo, and the rmtree fails on the vanished file.
+        self.git("config", "maintenance.auto", "false")
+        self.git("config", "gc.auto", "0")
         Path("a.md").write_text(f"{TERMS[2]} X\n", encoding="utf-8")
         self.git("add", "a.md")
         env = {k: v for k, v in os.environ.items() if k != VAR}
