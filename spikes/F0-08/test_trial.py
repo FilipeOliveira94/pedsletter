@@ -639,5 +639,156 @@ class MiscTest(unittest.TestCase):
             trial.read_key(str(HERE / "sources.json"))
 
 
+HAIKU = "claude-haiku-5-5"
+
+
+class HaikuPriceTest(unittest.TestCase):
+    """F2-16: Haiku 5.5's two rate cards, chosen per request by its whole prompt (pricing page, 2026-11-28)."""
+
+    def test_prompt_up_to_100k_uses_the_low_rates(self):
+        self.assertAlmostEqual(trial.cost_usd(usage(50_000, 10_000), HAIKU), 50_000 * 0.10e-6 + 10_000 * 0.50e-6)
+        self.assertAlmostEqual(trial.cost_usd(usage(100_000, 0), HAIKU), 0.01)  # "up to 100,000"
+
+    def test_cached_tokens_count_toward_the_threshold(self):
+        u = usage(60_000, 10_000, cr=50_000)
+        self.assertAlmostEqual(trial.cost_usd(u, HAIKU), 60_000 * 0.50e-6 + 50_000 * 0.05e-6 + 10_000 * 2.50e-6)
+
+    def test_cache_write_rate(self):
+        self.assertAlmostEqual(trial.cost_usd(usage(cw=80_000), HAIKU), 80_000 * 0.125e-6)
+
+    def test_searches_cost_the_same(self):
+        self.assertAlmostEqual(trial.cost_usd(usage(searches=8), HAIKU), 0.08)
+
+    def test_sonnet_unchanged(self):
+        self.assertAlmostEqual(trial.cost_usd(usage(100_000, 10_000, searches=8), "claude-sonnet-5-5"), 0.38)
+
+    def test_bound_uses_the_dearest_card(self):
+        self.assertAlmostEqual(trial.worst_case_usd(30_000, 32_000, 0, HAIKU), 30_000 * 0.625e-6 + 32_000 * 2.50e-6)
+        self.assertAlmostEqual(trial.worst_case_usd(30_000, 32_000, 8, HAIKU),
+                               630_000 * 0.625e-6 + 32_000 * 2.50e-6 + 0.08)
+
+    def test_unknown_model_refused(self):
+        with self.assertRaises(KeyError):
+            trial.cost_usd(usage(1, 1), "claude-unknown")
+
+
+class SeparateLedgerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.spend = Path(self.tmp.name) / "f2-16-spend.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_cap_is_the_ledger_s_own(self):
+        ledger = trial.SpendLedger(self.spend, cap=0.05)
+        with self.assertRaises(trial.BudgetExceeded):
+            ledger.reserve(0.06)
+        ledger.reserve(0.04)
+        self.assertAlmostEqual(trial.spent_so_far(self.spend), 0.04)
+
+    def test_check_budget_takes_a_cap(self):
+        self.spend.write_text(json.dumps({"total_usd": 0.5}))
+        trial.check_budget(self.spend, 0.0)  # under F0-08's US$3
+        with self.assertRaises(trial.BudgetExceeded):
+            trial.check_budget(self.spend, 0.0, cap=0.5)
+
+    def test_each_turn_priced_with_its_model(self):
+        ledger = trial.SpendLedger(self.spend)
+        ledger.add(usage(100_000, 10_000), "claude-sonnet-5-5")
+        ledger.add(usage(50_000, 10_000), HAIKU)
+        self.assertAlmostEqual(ledger.run_cost(), 0.30 + 0.01)
+        self.assertAlmostEqual(trial.spent_so_far(self.spend), 0.31)
+
+
+class ModelFlagTest(unittest.TestCase):
+    """The prompt, schema and tools stay the same; only the model changes."""
+
+    def setUp(self):
+        self.sources = json.loads((HERE / "sources.json").read_text())
+        self.cands = trial.parse_pubmed((FIXTURES / "pubmed_sample.xml").read_text())
+
+    def test_write_request_differs_only_in_model(self):
+        a = trial.build_write_request(self.cands, "notes", "2026-11-27")
+        b = trial.build_write_request(self.cands, "notes", "2026-11-27", model=HAIKU)
+        self.assertEqual(b["model"], HAIKU)
+        self.assertEqual(dict(a, model=HAIKU), b)
+
+    def test_search_request_differs_only_in_model(self):
+        a = trial.build_search_request(self.sources, "2026-11-27")
+        b = trial.build_search_request(self.sources, "2026-11-27", model=HAIKU)
+        self.assertEqual(dict(a, model=HAIKU), b)
+        self.assertEqual(b["tools"][0]["type"], "web_search_20260209")
+        self.assertEqual(b["output_config"]["effort"], "high")  # Haiku defaults to medium
+
+    def test_turn_row_records_the_model(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        req = trial.build_write_request(self.cands, "notes", "2026-11-27", model=HAIKU)
+        ledger = trial.SpendLedger(Path(tmp.name) / "s.json")
+        trial.run_request(_FakeClient(None, [_Msg('{"ok": 1}')]), req, ledger, "write")
+        self.assertEqual(ledger.turns[0]["model"], HAIKU)
+        self.assertAlmostEqual(ledger.run_cost(), trial.cost_usd(usage(1000, 100, searches=1), HAIKU))
+
+
+class ReplayWriteTest(unittest.TestCase):
+    """F2-16: the write call alone, on a recorded run's candidates and search notes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.old_out = trial.OUT
+        trial.OUT = root / "out"
+        self.spend = root / "spend.json"
+        self.run = root / "run3"
+        self.run.mkdir()
+        self.cands = trial.parse_pubmed((FIXTURES / "pubmed_sample.xml").read_text())
+        (self.run / "candidates.json").write_text(json.dumps({"log": [], "candidates": self.cands}))
+        (self.run / "search_notes.txt").write_text("recorded notes")
+        (self.run / "search_results.json").write_text("[]")
+        req = trial.build_write_request(self.cands, "recorded notes", "2026-11-27")
+        (self.run / "metrics.json").write_text(json.dumps({"date": "2026-11-27", "request_chars": trial.request_chars(req)}))
+        self.response = json.loads((FIXTURES / "response.json").read_text())
+        self.response.pop("_comment", None)
+
+    def tearDown(self):
+        trial.OUT = self.old_out
+        self.tmp.cleanup()
+
+    def replay(self, fake):
+        return trial.replay_write(self.run, HAIKU, "k", trial.SpendLedger(self.spend, cap=1.0),
+                                  client=fake, online=False)
+
+    def test_one_write_call_dated_like_the_run(self):
+        fake = _FakeClient(None, [_Msg(json.dumps(self.response))])
+        code, outdir = self.replay(fake)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(fake.requests), 1)
+        req = fake.requests[0]
+        self.assertEqual(req["model"], HAIKU)
+        self.assertNotIn("tools", req)
+        self.assertTrue(req["messages"][0]["content"].startswith("Today is 2026-11-27."))
+        self.assertIn("<search_notes>\nrecorded notes", req["messages"][0]["content"])
+        for f in ("selection.json", "edition.md", "prechecks.json", "metrics.json", "usage.json"):
+            self.assertTrue((outdir / f).exists(), f)
+        m = json.loads((outdir / "metrics.json").read_text())
+        self.assertEqual(m["models"], {"search": "recorded in run3", "write": HAIKU})
+        self.assertEqual(m["date"], "2026-11-27")
+
+    def test_changed_inputs_refused_before_any_request(self):
+        (self.run / "search_notes.txt").write_text("other notes")
+        fake = _FakeClient(None, [])
+        with self.assertRaises(SystemExit):
+            self.replay(fake)
+        self.assertEqual(fake.requests, [])
+
+    def test_refusal_writes_no_edition(self):
+        fake = _FakeClient(None, [_Msg("", stop="refusal")])
+        code, outdir = self.replay(fake)
+        self.assertEqual(code, 2)
+        self.assertFalse((outdir / "edition.md").exists())
+        self.assertEqual(json.loads((outdir / "metrics.json").read_text())["stop_reason"], "refusal")
+
+
 if __name__ == "__main__":
     unittest.main()

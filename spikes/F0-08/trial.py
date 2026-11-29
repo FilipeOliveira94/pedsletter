@@ -11,7 +11,15 @@ Usage (from the repository root):
   spikes/F0-08/.venv/bin/python spikes/F0-08/trial.py --key-file <file>
   spikes/F0-08/.venv/bin/python spikes/F0-08/trial.py --project out/<run>
 
+F2-16 (Haiku 5.5 trial), with their own spend file and cap:
+  ... trial.py --key-file <file> --replay-write out/<run> --write-model claude-haiku-5-5 \
+        --spend-file spikes/F0-08/out/f2-16-spend.json --cap-usd 1.25
+  ... trial.py --key-file <file> --candidates-from out/<run> --search-model claude-haiku-5-5 \
+        --write-model claude-haiku-5-5 --spend-file spikes/F0-08/out/f2-16-spend.json --cap-usd 1.25
+
 --dry-run and --replay make no API call; --replay reads PubMed only.
+--replay-write makes the write call alone on a recorded run's candidates and search notes.
+--candidates-from runs both calls on a recorded run's candidates and date, without PubMed.
 
 The API key is read from --key-file (or ANTHROPIC_API_KEY) and never printed.
 """
@@ -38,6 +46,7 @@ MODEL = "claude-sonnet-5-5"
 MAX_TOKENS = 32_000
 EFFORT = "high"  # Sonnet 5.5's default, set explicitly so it is on record
 SEARCH_RESULT_TOKENS = 10_000  # worst-case input added per search, for the pre-request bound
+CHARS_PER_TOKEN = 2  # for the bound; run 3's write call had 98,584 characters and 37,206 tokens (÷ 2.65)
 MAX_CONTINUATIONS = 3
 MAX_SEARCHES = 8
 MAX_CANDIDATES = 45  # 31 recent + 12 older at most, so the cut stays small
@@ -54,6 +63,15 @@ PRICE_OUTPUT_MTOK = 10.00
 PRICE_CACHE_WRITE_MTOK = 2.50
 PRICE_CACHE_READ_MTOK = 0.10
 PRICE_SEARCH_1K = 10.00
+
+# USD per MTok: (input, output, 5-minute cache write, cache read). Checked on the pricing page on
+# 2026-11-28 (F2-16). Haiku 5.5 prices each request by its whole prompt (cache reads and writes
+# included): up to 100,000 tokens at the first card, above at the second. Search is US$10 per 1,000.
+PRICES = {
+    "claude-sonnet-5-5": {"up_to": None,
+                          "rates": (PRICE_INPUT_MTOK, PRICE_OUTPUT_MTOK, PRICE_CACHE_WRITE_MTOK, PRICE_CACHE_READ_MTOK)},
+    "claude-haiku-5-5": {"up_to": 100_000, "rates": (0.10, 0.50, 0.125, 0.01), "above": (0.50, 2.50, 0.625, 0.05)},
+}
 
 AI_NOTICE = (
     "Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. "
@@ -128,12 +146,23 @@ def add_usage(a: dict, b: dict) -> dict:
     return {k: a.get(k, 0) + b.get(k, 0) for k in empty_usage()}
 
 
-def cost_usd(u: dict) -> float:
+def rates(model: str, prompt_tokens: int | None = None) -> tuple[float, float, float, float]:
+    """The model's rate card for a request of `prompt_tokens`; with None, the dearest card (for bounds)."""
+    p = PRICES[model]
+    if p["up_to"] is None or (prompt_tokens is not None and prompt_tokens <= p["up_to"]):
+        return p["rates"]
+    return p["above"]
+
+
+def cost_usd(u: dict, model: str = MODEL) -> float:
+    """Cost of one request's usage (or of a sum of turns on a single rate card, as F0-08 used it)."""
+    prompt = u["input_tokens"] + u["cache_creation_input_tokens"] + u["cache_read_input_tokens"]
+    inp, out, cw, cr = rates(model, prompt)
     return round(
-        u["input_tokens"] * PRICE_INPUT_MTOK / 1e6
-        + u["output_tokens"] * PRICE_OUTPUT_MTOK / 1e6
-        + u["cache_creation_input_tokens"] * PRICE_CACHE_WRITE_MTOK / 1e6
-        + u["cache_read_input_tokens"] * PRICE_CACHE_READ_MTOK / 1e6
+        u["input_tokens"] * inp / 1e6
+        + u["output_tokens"] * out / 1e6
+        + u["cache_creation_input_tokens"] * cw / 1e6
+        + u["cache_read_input_tokens"] * cr / 1e6
         + u["web_search_requests"] * PRICE_SEARCH_1K / 1e3,
         6,
     )
@@ -150,26 +179,25 @@ def spent_so_far(spend_file: Path) -> float:
         return 0.0
 
 
-def check_budget(spend_file: Path, extra: float) -> None:
+def check_budget(spend_file: Path, extra: float, cap: float = TRIAL_CAP_USD) -> None:
     """Raise when earlier runs plus this run's spend reach the trial cap."""
     total = spent_so_far(spend_file) + extra
-    if total >= TRIAL_CAP_USD:
-        raise BudgetExceeded(f"trial spend US${total:.4f} reached the US${TRIAL_CAP_USD:.2f} cap")
+    if total >= cap:
+        raise BudgetExceeded(f"trial spend US${total:.4f} reached the US${cap:.2f} cap")
 
 
-def worst_case_usd(input_tokens: int, max_tokens: int, max_uses: int) -> float:
+def worst_case_usd(input_tokens: int, max_tokens: int, max_uses: int, model: str = MODEL) -> float:
     """Upper bound for one request.
 
     The server-side search loop may re-read the context on every sampling iteration, so with k
     searches the input is billed up to k + 1 times, growing by one search result each time. All
-    input is priced as a cache write (the dearest input rate), output at the full max_tokens.
+    input is priced as a cache write (the dearest input rate), output at the full max_tokens, both
+    on the model's dearest rate card.
     """
     k = max_uses
     tokens_in = (k + 1) * input_tokens + SEARCH_RESULT_TOKENS * k * (k + 1) // 2
-    return round(
-        tokens_in * PRICE_CACHE_WRITE_MTOK / 1e6 + max_tokens * PRICE_OUTPUT_MTOK / 1e6 + k * PRICE_SEARCH_1K / 1e3,
-        6,
-    )
+    _, out, cw, _ = rates(model)
+    return round(tokens_in * cw / 1e6 + max_tokens * out / 1e6 + k * PRICE_SEARCH_1K / 1e3, 6)
 
 
 class SpendLedger:
@@ -180,14 +208,15 @@ class SpendLedger:
     a kill mid-request leaves the reservation in place, so the cap stays conservative.
     """
 
-    def __init__(self, path: Path):
-        self.path = path
+    def __init__(self, path: Path, cap: float = TRIAL_CAP_USD):
+        self.path, self.cap = path, cap
         self.base = spent_so_far(path)
         self.usage = empty_usage()
+        self.spent = 0.0  # each turn priced on its own model and rate card
         self.turns: list[dict] = []  # per-turn usage, to see after the run how max_uses behaves
 
     def run_cost(self) -> float:
-        return cost_usd(self.usage)
+        return round(self.spent, 6)
 
     def _write(self, total: float) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,10 +226,10 @@ class SpendLedger:
 
     def reserve(self, bound: float) -> None:
         total = self.base + self.run_cost() + bound
-        if total >= TRIAL_CAP_USD:
+        if total >= self.cap:
             raise BudgetExceeded(
                 f"request worst case US${bound:.4f} would take trial spend to US${total:.4f}, "
-                f"over the US${TRIAL_CAP_USD:.2f} cap"
+                f"over the US${self.cap:.2f} cap"
             )
         self._write(total)
 
@@ -208,8 +237,9 @@ class SpendLedger:
         """Drop the reservation of a request the API rejected before answering (not billed)."""
         self._write(self.base + self.run_cost())
 
-    def add(self, delta: dict) -> None:
+    def add(self, delta: dict, model: str = MODEL) -> None:
         self.usage.update(add_usage(self.usage, delta))
+        self.spent += cost_usd(delta, model)
         self._write(self.base + self.run_cost())
 
     def total(self) -> float:
@@ -456,10 +486,10 @@ def build_request(candidates: list[dict], sources: dict, today: str) -> dict:
     }
 
 
-def build_search_request(sources: dict, today: str) -> dict:
+def build_search_request(sources: dict, today: str, model: str = MODEL) -> dict:
     """Call A: search only, plain-text notes, no output format."""
     return {
-        "model": MODEL,
+        "model": model,
         "max_tokens": 16_000,
         "system": SEARCH_PROMPT,
         "messages": [{"role": "user", "content": f"Today is {today}. Search now."}],
@@ -469,7 +499,7 @@ def build_search_request(sources: dict, today: str) -> dict:
     }
 
 
-def build_write_request(candidates: list[dict], search_notes: str, today: str) -> dict:
+def build_write_request(candidates: list[dict], search_notes: str, today: str, model: str = MODEL) -> dict:
     """Call B: structured output, no tools; call A's notes come in as data."""
     user = (
         f"Today is {today}. Rank the journal candidates below (each has its entry date) together with "
@@ -478,7 +508,7 @@ def build_write_request(candidates: list[dict], search_notes: str, today: str) -
         + "\n\n<search_notes>\n" + search_notes + "\n</search_notes>"
     )
     return {
-        "model": MODEL,
+        "model": model,
         "max_tokens": MAX_TOKENS,
         "system": SYSTEM_PROMPT.format(tier2_source=TIER2_FROM_NOTES),
         "messages": [{"role": "user", "content": user}],
@@ -535,7 +565,7 @@ class RequestRejected(Exception):
 def run_request(client, request: dict, ledger: SpendLedger, label: str) -> tuple[list, object, int]:
     """One request with its pause_turn continuations. Every turn is bounded and reserved first.
 
-    The input estimate is the characters actually sent / 3, so a continuation counts the content
+    The input estimate is the characters actually sent / CHARS_PER_TOKEN, so a continuation counts the content
     it resends (search results included). A continuation resends the request unchanged, as the
     API documents for pause_turn; its bound counts only the searches left (`max_uses` minus those
     done), on the assumption that `max_uses` spans the continuations of one request.
@@ -555,7 +585,7 @@ def run_request(client, request: dict, ledger: SpendLedger, label: str) -> tuple
         max_uses = 0
         if request.get("tools"):
             max_uses = max(request["tools"][0].get("max_uses", 0) - searches, 1) if turn else request["tools"][0].get("max_uses", 0)
-        bound = worst_case_usd(request_chars(req) // 3, req["max_tokens"], max_uses)
+        bound = worst_case_usd(request_chars(req) // CHARS_PER_TOKEN, req["max_tokens"], max_uses, req["model"])
         ledger.reserve(bound)
         stream_cm = client.messages.stream(**req)
         try:
@@ -577,8 +607,9 @@ def run_request(client, request: dict, ledger: SpendLedger, label: str) -> tuple
         if turn == 0:
             first_input = delta["input_tokens"] + delta["cache_creation_input_tokens"] + delta["cache_read_input_tokens"]
         searches += delta["web_search_requests"]
-        ledger.turns.append({"call": label, "turn": turn, "stop_reason": msg.stop_reason, **delta})
-        ledger.add(delta)
+        ledger.turns.append({"call": label, "model": req["model"], "turn": turn, "stop_reason": msg.stop_reason,
+                             "cost_usd": cost_usd(delta, req["model"]), **delta})
+        ledger.add(delta, req["model"])
         content.extend(msg.content)
         print(f"{label} turn {turn}: stop_reason={msg.stop_reason} bound US${bound:.4f} run US${ledger.run_cost():.4f}")
         if msg.stop_reason != "pause_turn":
@@ -1042,19 +1073,125 @@ def read_key(path: str | None) -> str:
     return key
 
 
+def finish_run(outdir: Path, text: str, meta: dict, ledger: SpendLedger, wall: float, candidates: list[dict],
+               found: list[dict], sources: dict, today: str, models: dict, online: bool = True) -> int:
+    """Metrics, then (on end_turn) the slots, the edition and the pre-checks. Returns the exit code."""
+    today_d = date.fromisoformat(today)
+    run_cost, total_spent, usage = ledger.run_cost(), ledger.total(), ledger.usage
+    metrics = {
+        "date": today,
+        "model": meta["model"],
+        "models": models,
+        "effort": EFFORT,
+        "stop_reason": meta["stop_reason"],
+        "stop_details": meta["stop_details"],
+        "u7": meta["u7"],
+        "wall_clock_s": wall,
+        "windows_days": {"articles": [RECENT_DAYS, OLDER_DAYS], **{c: CATEGORY_WINDOW[c] for c in CATEGORIAS[1:]}},
+        "candidates": len(candidates),
+        "request_chars": meta["request_chars"],
+        "first_turn_input_tokens": meta["first_turn_input_tokens"],
+        "usage": usage,
+        "turns": ledger.turns,
+        "run_cost_usd": run_cost,
+        "monthly_projection_usd": monthly_projection(run_cost),
+        "runs_per_month": RUNS_PER_MONTH,
+        "trial_spend_total_usd": round(total_spent, 6),
+        "trial_cap_usd": ledger.cap,
+        "console_billing_usd": None,  # Filipe reads it in the Console after the run (U8)
+        "prices_checked": "2026-11-28",
+        "search_results": len(found),
+    }
+    (outdir / "metrics.json").write_text(json.dumps(metrics, indent=1))
+    (outdir / "search_results.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
+    (outdir / "raw_output.txt").write_text(text)
+    print(json.dumps(metrics, indent=1))
+
+    if meta["stop_reason"] != "end_turn":
+        print(f"run ended with stop_reason={meta['stop_reason']} ({meta['stop_details']}); no edition written")
+        return 2
+    try:
+        resp = json.loads(text)
+        validate_edition(resp)
+        resp["artigos"], selection = select_items(resp["artigos"], candidates, today_d)
+        (outdir / "selection.json").write_text(json.dumps(selection, ensure_ascii=False, indent=1))
+        path = write_edition(resp, outdir, today)
+    except (json.JSONDecodeError, InvalidEdition) as e:
+        print(f"invalid output, no edition written: {e}")
+        return 3
+    rows = prechecks(resp, candidates, found, sources["tier2_domains"], online=online)
+    (outdir / "prechecks.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    print(f"edition: {path} ({item_count_note(resp)})")
+    print(json.dumps(rows, ensure_ascii=False, indent=1))
+    return 0
+
+
+def _stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _write_usage(outdir: Path, ledger: SpendLedger, wall: float, spend_file: Path) -> None:
+    (outdir / "usage.json").write_text(json.dumps({"usage": ledger.usage, "run_cost_usd": ledger.run_cost(),
+                                                   "turns": ledger.turns}, indent=1))
+    print(f"run cost US${ledger.run_cost():.4f}; trial total on disk US${spent_so_far(spend_file):.4f}; {wall}s")
+
+
+def replay_write(run_dir: Path, model: str, key: str, ledger: SpendLedger, client=None,
+                 online: bool = True) -> tuple[int, Path]:
+    """F2-16: the write call alone, on a recorded run's candidates and search notes, dated like that run.
+
+    The rebuilt request must have the recorded run's characters (`request_chars` counts the system
+    prompt and the messages, not the model), so the input matches the original call's exactly.
+    """
+    import anthropic
+
+    recorded = json.loads((run_dir / "metrics.json").read_text())
+    today = recorded["date"]
+    candidates = json.loads((run_dir / "candidates.json").read_text())["candidates"]
+    notes = (run_dir / "search_notes.txt").read_text()
+    found = json.loads((run_dir / "search_results.json").read_text())
+    sources = json.loads((HERE / "sources.json").read_text())
+    req = build_write_request(candidates, notes, today, model=model)
+    if request_chars(req) != recorded["request_chars"]:
+        sys.exit(f"rebuilt write request has {request_chars(req)} characters, the recorded run "
+                 f"{recorded['request_chars']}: inputs differ, nothing sent")
+
+    outdir = OUT / f"{_stamp()}-replay-write"
+    outdir.mkdir(parents=True, exist_ok=True)
+    (outdir / "source_run.txt").write_text(run_dir.name + "\n")
+    client = client or anthropic.Anthropic(api_key=key, max_retries=0)  # a retry would be unbounded spend
+    started = time.monotonic()
+    try:
+        _, msg, first_input = run_request(client, req, ledger, "write")
+    finally:
+        wall = round(time.monotonic() - started, 1)
+        _write_usage(outdir, ledger, wall, ledger.path)
+    meta = _meta(msg, first_input, req, {"flow": "write replay", "source_run": run_dir.name})
+    models = {"search": f"recorded in {run_dir.name}", "write": model}
+    return finish_run(outdir, final_text(msg.content), meta, ledger, wall, candidates, found, sources, today,
+                      models, online=online), outdir
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="fixtures only: no PubMed, no API call")
     mode.add_argument("--replay", action="store_true", help="count PubMed candidates for 8 weeks of windows; no API call")
     mode.add_argument("--project", metavar="RUN_DIR", help="per-window projection from a run and out/replay.json")
+    mode.add_argument("--replay-write", metavar="RUN_DIR", help="the write call alone on a recorded run's inputs (F2-16)")
+    mode.add_argument("--candidates-from", metavar="RUN_DIR",
+                      help="both calls on a recorded run's candidates and date, no PubMed (F2-16)")
     ap.add_argument("--key-file", help="file holding the Anthropic API key")
+    ap.add_argument("--search-model", default=MODEL, choices=sorted(PRICES))
+    ap.add_argument("--write-model", default=MODEL, choices=sorted(PRICES))
+    ap.add_argument("--spend-file", type=Path, default=SPEND_FILE, help="the trial's spend ledger")
+    ap.add_argument("--cap-usd", type=float, default=TRIAL_CAP_USD, help="the trial's total spend cap")
     args = ap.parse_args(argv)
 
     sources = json.loads((HERE / "sources.json").read_text())
     today_d = date.today()
     today = today_d.isoformat()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = _stamp()
 
     if args.dry_run:
         candidates = parse_pubmed((HERE / "fixtures" / "pubmed_sample.xml").read_text())
@@ -1084,22 +1221,43 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     key = read_key(args.key_file)
-    check_budget(SPEND_FILE, 0.0)
-    ledger = SpendLedger(SPEND_FILE)
+    check_budget(args.spend_file, 0.0, args.cap_usd)
+    ledger = SpendLedger(args.spend_file, cap=args.cap_usd)
 
-    candidates, log = collect(sources, today_d)
-    print(f"collected {len(candidates)} candidates")
-    search_req = build_search_request(sources, today)
+    if args.replay_write:
+        try:
+            code, outdir = replay_write(Path(args.replay_write), args.write_model, key, ledger)
+        except BudgetExceeded as e:
+            print(f"stopped: {e}")
+            return 4
+        except RequestRejected as e:
+            print(f"call rejected: {str(e)[:300]}")
+            return 5
+        print(f"out: {outdir}")
+        return code
+
+    if args.candidates_from:
+        src = Path(args.candidates_from)
+        recorded = json.loads((src / "candidates.json").read_text())
+        candidates, log = recorded["candidates"], recorded["log"]
+        today = json.loads((src / "metrics.json").read_text())["date"]
+        print(f"reusing {len(candidates)} candidates from {src.name}, dated {today}")
+    else:
+        candidates, log = collect(sources, today_d)
+        print(f"collected {len(candidates)} candidates")
+    search_req = build_search_request(sources, today, model=args.search_model)
 
     outdir = OUT / stamp
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "candidates.json").write_text(json.dumps({"log": log, "candidates": candidates}, ensure_ascii=False, indent=1))
+    if args.candidates_from:
+        (outdir / "source_run.txt").write_text(Path(args.candidates_from).name + "\n")
 
     started = time.monotonic()
     try:
         content, text, meta = run_two_calls(
-            search_req, lambda notes: build_write_request(candidates, notes, today), key, ledger,
-            save_notes=lambda notes: (outdir / "search_notes.txt").write_text(notes))
+            search_req, lambda notes: build_write_request(candidates, notes, today, model=args.write_model), key,
+            ledger, save_notes=lambda notes: (outdir / "search_notes.txt").write_text(notes))
     except (BudgetExceeded, SplitAborted) as e:
         print(f"stopped: {e}")
         return 4
@@ -1108,55 +1266,9 @@ def main(argv: list[str] | None = None) -> int:
         return 5
     finally:
         wall = round(time.monotonic() - started, 1)
-        run_cost, total_spent, usage = ledger.run_cost(), ledger.total(), ledger.usage
-        (outdir / "usage.json").write_text(json.dumps({"usage": usage, "run_cost_usd": run_cost, "turns": ledger.turns}, indent=1))
-        print(f"run cost US${run_cost:.4f}; trial total on disk US${spent_so_far(SPEND_FILE):.4f}; {wall}s")
-    found = search_results(content)
-
-    metrics = {
-        "date": today,
-        "model": meta["model"],
-        "effort": EFFORT,
-        "stop_reason": meta["stop_reason"],
-        "stop_details": meta["stop_details"],
-        "u7": meta["u7"],
-        "wall_clock_s": wall,
-        "windows_days": {"articles": [RECENT_DAYS, OLDER_DAYS], **{c: CATEGORY_WINDOW[c] for c in CATEGORIAS[1:]}},
-        "candidates": len(candidates),
-        "request_chars": meta["request_chars"],
-        "first_turn_input_tokens": meta["first_turn_input_tokens"],
-        "usage": usage,
-        "turns": ledger.turns,
-        "run_cost_usd": run_cost,
-        "monthly_projection_usd": monthly_projection(run_cost),
-        "runs_per_month": RUNS_PER_MONTH,
-        "trial_spend_total_usd": round(total_spent, 6),
-        "console_billing_usd": None,  # Filipe reads it in the Console after the run (U8)
-        "prices_checked": "2026-11-26",
-        "search_results": len(found),
-    }
-    (outdir / "metrics.json").write_text(json.dumps(metrics, indent=1))
-    (outdir / "search_results.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
-    (outdir / "raw_output.txt").write_text(text)
-    print(json.dumps(metrics, indent=1))
-
-    if meta["stop_reason"] != "end_turn":
-        print(f"run ended with stop_reason={meta['stop_reason']}; no edition written")
-        return 2
-    try:
-        resp = json.loads(text)
-        validate_edition(resp)
-        resp["artigos"], selection = select_items(resp["artigos"], candidates, today_d)
-        (outdir / "selection.json").write_text(json.dumps(selection, ensure_ascii=False, indent=1))
-        path = write_edition(resp, outdir, today)
-    except (json.JSONDecodeError, InvalidEdition) as e:
-        print(f"invalid output, no edition written: {e}")
-        return 3
-    rows = prechecks(resp, candidates, found, sources["tier2_domains"], online=True)
-    (outdir / "prechecks.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-    print(f"edition: {path} ({item_count_note(resp)})")
-    print(json.dumps(rows, ensure_ascii=False, indent=1))
-    return 0
+        _write_usage(outdir, ledger, wall, args.spend_file)
+    models = {"search": args.search_model, "write": args.write_model}
+    return finish_run(outdir, text, meta, ledger, wall, candidates, search_results(content), sources, today, models)
 
 
 if __name__ == "__main__":
