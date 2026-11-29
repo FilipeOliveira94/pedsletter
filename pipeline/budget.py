@@ -108,12 +108,20 @@ class RunBudget:
         self.spent = 0.0
         self.usage = empty_usage()
         self.turns: list[dict] = []
+        self.unrecorded_usd = 0.0  # bounds of requests that failed after being sent
 
     def reserve(self, bound_usd: float, label: str) -> None:
-        if self.spent + bound_usd > self.cap:
+        spent = self.spent + self.unrecorded_usd  # a failed request counts at its worst case
+        if spent + bound_usd > self.cap:
             raise BudgetExceeded(
-                f"{label}: worst case US${bound_usd:.4f} on top of US${self.spent:.4f} spent "
+                f"{label}: worst case US${bound_usd:.4f} on top of US${spent:.4f} spent "
                 f"would pass the US${self.cap:.2f} per-run cap; request not sent")
+
+    def unrecorded(self, call: str, model: str, turn: int, bound_usd: float) -> None:
+        """A sent request failed: its usage is unknown, so its whole bound counts as possibly spent."""
+        self.unrecorded_usd = round(self.unrecorded_usd + bound_usd, 6)
+        self.turns.append({"call": call, "model": model, "turn": turn, "stop_reason": "error", "bound_usd": bound_usd,
+                           "cost_usd": None, "priced_per_step": False, "steps": 0, **empty_usage()})
 
     def add(self, call: str, model: str, turn: int, stop_reason: str, bound_usd: float,
             total: dict, steps: list[dict]) -> dict:

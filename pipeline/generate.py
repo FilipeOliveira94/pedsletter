@@ -44,6 +44,7 @@ import os
 import string
 import sys
 import time
+import traceback
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -191,23 +192,28 @@ def run_request(client, req: dict, budget: bd.RunBudget, gen: dict, label: str, 
     """One request with its `pause_turn` continuations, each bounded and checked against the cap first.
 
     A continuation resends the request unchanged with the turn so far appended, as the API
-    documents for `pause_turn`; its bound counts only the searches left.
+    documents for `pause_turn`. `max_uses` limits each request, so every turn is bounded on the
+    full `max_uses`, not on the searches left (code review, F2-12).
+
+    A request that fails after it was sent may have been billed: its bound is added to
+    `budget.unrecorded_usd`, so the report shows how much may be missing, and the error is raised.
     """
     messages = list(req["messages"])
     content: list = []
-    searches = 0
     msg = None
     tool_uses = req["tools"][0]["max_uses"] if req.get("tools") else 0
     for turn in range(1 + max_continuations):
         r = dict(req, messages=messages)
-        uses = max(tool_uses - searches, 1) if tool_uses and turn else tool_uses
         bound = bd.worst_case_usd(gen["prices"], gen["bound"], r["model"],
-                                  request_chars(r) // gen["bound"]["charsPerToken"], r["max_tokens"], uses)
+                                  request_chars(r) // gen["bound"]["charsPerToken"], r["max_tokens"], tool_uses)
         budget.reserve(bound, f"{label} turn {turn}")
-        with client.messages.stream(**r) as stream:
-            msg = stream.get_final_message()
+        try:
+            with client.messages.stream(**r) as stream:
+                msg = stream.get_final_message()
+        except Exception:
+            budget.unrecorded(label, r["model"], turn, bound)
+            raise
         total, steps = bd.usage_from_message(msg)
-        searches += total["web_search_requests"]
         row = budget.add(label, r["model"], turn, msg.stop_reason, bound, total, steps)
         row.update(message_id=getattr(msg, "id", None), request_id=getattr(msg, "_request_id", None))
         content.extend(msg.content)
@@ -249,6 +255,7 @@ def report(metrics: dict) -> str:
               f"| Estimated cost per run | {_money(metrics['run_cost_usd'])} |",
               f"| Estimated cost per accepted edition | {_money(metrics['cost_per_accepted_edition_usd'])} |",
               f"| Per-run cap | {_money(metrics['cap_usd'])} |",
+              f"| Possibly billed, not recorded (failed requests, up to) | {_money(metrics['unrecorded_up_to_usd'])} |",
               f"| Candidates | {metrics['candidates']} |", f"| Search results | {metrics['search_results']} |",
               f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |"]
     if metrics["warnings"]:
@@ -363,15 +370,19 @@ def run(args, client=None) -> int:
     except bd.BudgetExceeded as e:
         code, metrics["outcome"] = EXIT_BUDGET, f"stopped at the per-run cap: {e}"
         warnings.append("per-run cap reached; no edition and no PR")
-    except Exception as e:  # noqa: BLE001 - an API or network error ends the run without an edition
-        if type(e).__module__.split(".")[0] not in ("anthropic", "httpx2", "httpcore2"):
-            raise
-        status = getattr(e, "status_code", None)
-        rid = getattr(getattr(e, "response", None), "headers", {}).get("request-id") if status else None
-        code, metrics["outcome"] = EXIT_API, f"stopped: API error {type(e).__name__} status={status} request_id={rid}"
+    except Exception as e:  # noqa: BLE001 - the run ends without an edition and without printing e's text
+        if type(e).__module__.split(".")[0] in ("anthropic", "httpx2", "httpcore2"):
+            status = getattr(e, "status_code", None)
+            rid = getattr(getattr(e, "response", None), "headers", {}).get("request-id") if status else None
+            code, metrics["outcome"] = EXIT_API, f"stopped: API error {type(e).__name__} status={status} request_id={rid}"
+        else:
+            # The message could quote model text, so only the type and the code location are reported.
+            where = "; ".join(f"{Path(f.filename).name}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)[-3:])
+            code, metrics["outcome"] = EXIT_SETUP, f"stopped: internal error {type(e).__name__} at {where}"
     wall = round(time.monotonic() - started, 1)
     accepted = code == EXIT_OK
     metrics.update(usage=budget.usage, run_cost_usd=round(budget.spent, 6), wall_clock_s=wall,
+                   unrecorded_up_to_usd=round(budget.unrecorded_usd, 6),
                    cost_per_accepted_edition_usd=round(budget.spent, 6) if accepted else None,
                    edition_accepted=accepted)
     text = report(metrics)

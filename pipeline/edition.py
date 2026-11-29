@@ -13,8 +13,11 @@ window. Nothing outside the model checks a tier 2 date against the page yet
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
 item, placed or dropped, with the reason. The frontmatter is written with
-`yaml.safe_dump`; each text field is collapsed to one line, so a field cannot
-open a heading, a list or a block in the body. The finished file must pass
+`yaml.safe_dump`. In the body, each text field is collapsed to one line, so it
+cannot open a heading, a list or a block, and its Markdown characters are
+escaped, so it cannot open a link or emphasis. An item whose text carries a URL,
+a `www.` host or an e-mail address is dropped, since GFM would link it. A URL
+must also be made of characters that cannot break its autolink. The finished file must pass
 `validate_posts.validate_post`, or nothing is written.
 """
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -40,6 +44,14 @@ REQUIRED_TEXT = ("categoria", "tipo", "titulo", "fonte", "url", "acesso",
                  "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
 EDITION_FIELDS = ("titulo", "resumo", "tags", "artigos")
 ARTICLE_ACCESS = "apenas resumo"  # the collector reads only the abstract (F2-11)
+# A URL goes into the body as an autolink, so it may hold only URL characters that cannot close
+# the autolink or start Markdown: no <, >, [, ], quotes, backticks or braces.
+SAFE_URL = re.compile(r"[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
+# GFM turns a URL, a www. host or an e-mail address in plain text into a live link; the only link an
+# item carries is its source, so text with one is dropped.
+LINK_IN_TEXT = re.compile(r"://|\bwww\.|[\w.+-]+@[\w-]+\.[\w.]+", re.IGNORECASE)
+MD_SPECIAL = re.compile(r"([\\`*_\[\]<>~])")
+TEXT_FIELDS = ("titulo", "fonte", "tipo", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
 
 
 class InvalidEdition(ValueError):
@@ -77,6 +89,12 @@ def one_line(value: str) -> str:
     return " ".join(value.split())
 
 
+def md(value: str) -> str:
+    """Model text for the Markdown body: one line, with every character that could start a link,
+    an autolink, emphasis or code escaped. Raw HTML is shown as text by the site (F1-04) anyway."""
+    return MD_SPECIAL.sub(r"\\\1", one_line(value))
+
+
 def parse_output(text: str) -> dict:
     """The edition-level fields, checked; items are checked one by one in `check_item`."""
     try:
@@ -88,6 +106,8 @@ def parse_output(text: str) -> dict:
     for k in ("titulo", "resumo"):
         if not isinstance(resp[k], str) or not one_line(resp[k]):
             raise InvalidEdition(f"{k} is not non-empty text")
+        if LINK_IN_TEXT.search(resp[k]):
+            raise InvalidEdition(f"{k} carries a link")
     if not isinstance(resp["tags"], list) or not all(isinstance(t, str) for t in resp["tags"]):
         raise InvalidEdition("tags is not a list of text")
     if not isinstance(resp["artigos"], list):
@@ -110,6 +130,8 @@ def check_item(item: object, categorias: list[str], acessos: list[str]) -> str |
         return "unknown categoria"
     if item["acesso"] not in acessos:
         return "unknown acesso"
+    if any(LINK_IN_TEXT.search(item[k]) for k in TEXT_FIELDS):
+        return "a text field carries a link"
     return None
 
 
@@ -144,11 +166,16 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             item.update(url=c["url"], fonte=c["journal"], publicadoEm=c["date"], acesso=ARTICLE_ACCESS)
         else:
             item["candidato"] = ""
-        row["url"] = item["url"]
         reason = vp.check_url(item["url"], sources)
+        if not reason and not SAFE_URL.fullmatch(item["url"]):
+            reason = "has a character that cannot go in the body"
+        if not reason and item["categoria"] != "artigo" and \
+                (vp.urlsplit(item["url"]).hostname or "") in sources["tier1"]["hosts"]:
+            reason = "is a tier 1 host on an item that is not a collected article"
         if reason:
-            row["dropped"] = f"url: {reason}"
+            row["dropped"] = f"url: {reason}"  # the URL itself is not logged: it is model text
             continue
+        row["url"] = item["url"]
         keys = vp.url_keys(item["url"])
         if keys & used:
             row["dropped"] = "used by an earlier edition"
@@ -224,10 +251,10 @@ def render(resp: dict, items: list[dict], today: dt.date) -> str:
     if not front["tags"]:
         del front["tags"]
     head = yaml.safe_dump(front, sort_keys=False, allow_unicode=True, default_flow_style=False, width=10**6)
-    body = ["", front["resumo"], ""]
+    body = ["", md(front["resumo"]), ""]
     for it in items:
-        body += [f"## {it['titulo']}", ""]
-        body += [f"**{label}:** {it[k]}" for k, label in BODY_FIELDS]
+        body += [f"## {md(it['titulo'])}", ""]
+        body += [f"**{label}:** {md(it[k])}" for k, label in BODY_FIELDS]
         body += ["", f"Fonte: <{it['url']}>", ""]
     return "---\n" + head + "---\n" + "\n".join(body)
 

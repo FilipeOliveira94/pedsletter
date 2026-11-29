@@ -258,7 +258,8 @@ class BudgetTest(RunCase):
         self.assertEqual(fake.requests[1]["messages"][0], fake.requests[0]["messages"][0])
         self.assertEqual(fake.requests[1]["messages"][1]["role"], "assistant")
         turns = json.loads((self.out / "metrics.json").read_text())["turns"]
-        self.assertLess(turns[1]["bound_usd"], turns[0]["bound_usd"] + 0.5)
+        # max_uses limits each request, so a continuation is bounded on the full max_uses again
+        self.assertGreaterEqual(turns[1]["bound_usd"], turns[0]["bound_usd"])
         self.assertEqual(sum(t["web_search_requests"] for t in turns), 7)
 
     def test_bound_formula(self):
@@ -305,6 +306,36 @@ class BudgetTest(RunCase):
         write = bd.worst_case_usd(GEN["prices"], GEN["bound"], w["model"], 98_584 // GEN["bound"]["charsPerToken"],
                                   w["maxTokens"], 0)
         self.assertLess(search + write, GEN["budget"]["perRunCapUsd"])
+
+
+    def test_failed_request_counts_at_its_bound_and_is_reported(self):
+        import anthropic
+
+        err = anthropic.APIConnectionError(request=__import__("httpx2").Request("POST", "https://api.anthropic.com"))
+        code, _ = self.run_gen([err])
+        self.assertEqual(code, generate.EXIT_API)
+        m = json.loads((self.out / "metrics.json").read_text())
+        self.assertGreater(m["unrecorded_up_to_usd"], 0.3)
+        self.assertEqual((m["run_cost_usd"], m["turns"][0]["stop_reason"]), (0, "error"))
+        self.assertIn("Possibly billed, not recorded", (self.out / "summary.md").read_text())
+
+    def test_failed_request_bound_blocks_a_later_request_over_the_cap(self):
+        budget = bd.RunBudget(GEN["prices"], 1.0)
+        budget.unrecorded("search", "claude-haiku-5-5", 0, 0.7)
+        with self.assertRaises(bd.BudgetExceeded):
+            budget.reserve(0.4, "write turn 0")
+
+    def test_internal_error_reports_type_and_place_not_message(self):
+        old = edition.build
+        edition.build = lambda *a, **k: (_ for _ in ()).throw(ValueError(f"leak {MARKER}"))
+        try:
+            code, _ = self.run_gen([self.search_ok(), msg(output(good_items()))])
+        finally:
+            edition.build = old
+        self.assertEqual(code, generate.EXIT_SETUP)
+        outcome = json.loads((self.out / "metrics.json").read_text())["outcome"]
+        self.assertIn("internal error ValueError at", outcome)
+        self.assertNotIn(MARKER, outcome)
 
 
 class ConfigTest(unittest.TestCase):
@@ -373,6 +404,55 @@ class InjectionTest(RunCase):
         self.assertEqual(fm["status"], "publicado")
         self.assertNotIn("\n## Cabeçalho falso", md)  # collapsed to one line inside the field
         self.assertNotIn("evil.example", md)
+
+
+class MarkdownSafetyTest(RunCase):
+    def run_items(self, items, **kw):
+        code, _ = self.run_gen([self.search_ok(), msg(output(items, **kw))])
+        log = json.loads((self.out / "selection.json").read_text()) if (self.out / "selection.json").exists() else []
+        return code, log
+
+    def test_links_in_text_drop_the_item(self):
+        for text in ("Veja [aqui](https://evil.example/x).", "Acesse www.evil.example hoje.",
+                     "Escreva para alguem@evil.example.", "<https://evil.example>"):
+            with self.subTest(text=text):
+                code, log = self.run_items(good_items() + [item("alerta", 6, resultado=text)])
+                self.assertEqual(code, 0)
+                self.assertEqual(log[4]["dropped"], "schema: a text field carries a link")
+
+    def test_link_in_edition_summary_gives_no_edition(self):
+        code, _ = self.run_items(good_items(), resumo="Leia em https://evil.example.")
+        self.assertEqual(code, generate.EXIT_NO_EDITION)
+
+    def test_markdown_characters_are_escaped_in_the_body(self):
+        hostile = item("alerta", 4, porqueImporta="p<0,05 e [nota] com *ênfase*, `código` e <img src=x onerror=y>",
+                       titulo="Título ![img](x) _a_")
+        code, _ = self.run_items([item("artigo", 1), item("artigo", 2), item("diretriz", 3), hostile])
+        self.assertEqual(code, 0)
+        md = (self.out / "2026-11-30-resumo.md").read_text()
+        body = md.split("\n---\n", 1)[1]
+        self.assertIn("p\\<0,05 e \\[nota\\] com \\*ênfase\\*, \\`código\\` e \\<img src=x onerror=y\\>", body)
+        self.assertIn("## Título !\\[img\\](x) \\_a\\_", body)
+        self.assertEqual(body.count("Fonte: <https://"), 4)  # the source autolinks...
+        text = re.sub(r"^Fonte: <https://\S+>$", "", body, flags=re.MULTILINE)
+        self.assertNotRegex(text, r"(?<!\\)[\[<`]")  # ...are the only unescaped link, HTML or code opener
+
+    def test_urls_that_could_break_the_autolink_are_dropped_and_not_logged(self):
+        bad = item("alerta", 6, url="https://www.who.int/a><img/src=x>[c](https://evil.example)")
+        code, log = self.run_items(good_items() + [bad])
+        self.assertEqual(code, 0)
+        self.assertTrue(log[4]["dropped"].startswith("url:"))
+        self.assertNotIn("url", log[4])
+        self.assertNotIn("evil.example", (self.out / "selection.json").read_text())
+
+    def test_tier1_host_on_a_non_article_is_dropped(self):
+        bad = item("diretriz", 6, url="https://doi.org/10.1000/test.1")
+        code, log = self.run_items([item("artigo", 2), item("alerta", 4), item("noticia", 5), bad])
+        self.assertEqual(code, 0)
+        self.assertEqual(log[3]["dropped"], "url: is a tier 1 host on an item that is not a collected article")
+
+    def test_lancet_style_doi_with_parentheses_is_kept(self):
+        self.assertTrue(edition.SAFE_URL.fullmatch("https://doi.org/10.1016/S0140-6736(26)01949-5"))
 
 
 class EditionTest(unittest.TestCase):
