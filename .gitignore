@@ -44,3 +44,6 @@ Thumbs.db
 spikes/F0-08/.venv/
 spikes/F0-08/out/
 __pycache__/
+
+# F1-04 fixture build (make fixture-check)
+dist-fixtures/

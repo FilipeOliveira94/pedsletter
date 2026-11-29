@@ -94,7 +94,7 @@ artigos:
 **Limitações:** ...
 ```
 
-It is not MDX because a stray `<` or `{` in AI-generated text breaks the build.
+It is not MDX because a stray `<` or `{` in AI-generated text breaks the build. The build shows raw HTML in a body as text, and `make fixture-check` proves it on the fixture editions in `tests/fixtures/posts/` (F1-04).
 
 ### Checks before the push and on the PR
 
@@ -107,7 +107,7 @@ The generation job checks each item before any push (F2-13), and the format, lin
 | Duplicates | An already published URL raises a warning; a URL from a withdrawn edition fails validation | F2-11 |
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
 | Grounding | Every URL and title match a candidate or search result of the same run, from an ADR-001 source; every number in a tier 1 summary appears in the abstract or fetched text; tier 2 items carry no numbers except dates | F2-13 |
-| Dose | A dose screen on every field; a dose not attributed to the article drops the item; the site marks each dose with "confira no artigo" | F2-13, F1-04 |
+| Dose | A dose screen on every field; a dose not attributed to the article drops the item; the site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
 
 ### Auto-merge
 

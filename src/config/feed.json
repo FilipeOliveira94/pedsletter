@@ -1,0 +1,6 @@
+{
+  "_comment": "RSS feed (F1-08). siteUrl is the address the feed's links use; F4-02 changes it to the final domain in phase 9. scripts/site_check.py reads this file too.",
+  "siteUrl": "https://pedsletter.pages.dev",
+  "path": "rss.xml",
+  "limite": 20
+}
