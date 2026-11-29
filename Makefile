@@ -32,8 +32,9 @@ fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cac
 	python3 scripts/site_check.py dist-fixtures
 	python3 tests/check_fixture_site.py dist-fixtures
 
-test: ## Run the unit tests
+test: ## Run the unit tests (Python, and Node's runner for the feed builder)
 	python3 -m unittest discover -s tests
+	node --test tests/*.test.mjs
 
 authorship: ## Check tracked files, dist/ and the PR text for authorship (F1-06; needs make build and AUTHORSHIP_BLOCKED_NAMES)
 	python3 scripts/authorship_check.py --repo --html dist --text-env PR_TITLE --text-env PR_BODY

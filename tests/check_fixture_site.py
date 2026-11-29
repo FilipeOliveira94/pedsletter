@@ -12,7 +12,10 @@ output that:
 - a dose in the body carries the "confira no artigo" mark and a plain number,
   a percentage and a lab value do not;
 - the withdrawn edition has no page and no home entry;
-- the home lists the published edition.
+- the home lists the published edition;
+- the RSS feed lists the published edition with its link, the summary's dose
+  marked, its markup escaped and the AI notice, and nothing of the withdrawn
+  one (F1-08); every page links the feed for autodiscovery.
 
 Not named `test_*.py`, so `make test` (which runs before any fixture build)
 does not pick it up.
@@ -27,6 +30,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -139,6 +143,29 @@ def check(dist: Path) -> list[str]:
     # Home lists the published edition.
     need(f'href="/edicoes/{PUBLISHED}/"' in home, "home: no link to the published edition")
     need("Edição de teste de 16/11/2026" in home, "home: published edition title missing")
+    need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
+         "home: no feed autodiscovery link")
+
+    # Feed (F1-08): the published edition only, dose marked, markup escaped.
+    feed_path = dist / "rss.xml"
+    if not feed_path.is_file():
+        out.append("feed: rss.xml missing")
+        return out
+    feed_src = feed_path.read_text(encoding="utf-8")
+    items = ET.fromstring(feed_src).findall("channel/item")
+    need(len(items) == 1, f"feed: {len(items)} items, expected 1")
+    if items:
+        it = items[0]
+        need(it.findtext("title") == "Edição de teste de 16/11/2026", "feed: published title missing")
+        need(it.findtext("link") == f"https://pedsletter.pages.dev/edicoes/{PUBLISHED}/", "feed: link wrong")
+        need(it.findtext("pubDate") == "Mon, 16 Nov 2026 00:00:00 GMT", "feed: pubDate wrong (day shift?)")
+        desc = it.findtext("description") or ""
+        need(f"50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")
+        need("e 10 g/dL. " in desc and f"10 g/dL ({mark})" not in desc, "feed: lab value marked as a dose")
+        need(desc.endswith(avisos["curadoriaIA"]), "feed: AI notice not at the end of the description")
+    need("&amp; &lt;b&gt;HTML&lt;/b&gt;" in feed_src and "<b>" not in feed_src, "feed: summary markup not escaped")
+    for text in (WITHDRAWN, "Edição de teste retirada", "MARCADOR-CONTEUDO-RETIRADO"):
+        need(text not in feed_src, f"feed: withdrawn content {text!r} present")
     return out
 
 

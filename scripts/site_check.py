@@ -17,10 +17,16 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
   `script-src-elem` and `script-src-attr`, when present, are too); no rule
   detaches either header with `!`;
-- at least one page exists, so an empty build never passes.
+- at least one page exists, so an empty build never passes;
+- the RSS feed (F1-08) exists at the path in `src/config/feed.json`, parses as
+  XML with no DOCTYPE, has an `rss` root of version 2.0 and one `channel`
+  whose description holds both notices, and at most `limite` items, each with
+  a title, a link under `siteUrl`, a matching guid and a description holding
+  the AI notice. The `/*` header rule above covers its `X-Robots-Tag`.
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
-imports) and the path rules from `src/config/site-check.json`.
+imports), the path rules from `src/config/site-check.json` and the feed rules
+from `src/config/feed.json`.
 
 `noindex` is required whatever `indexavel` says: this check is the guard until
 phase 9, and F9-04 changes it together with the switch in `site.ts`.
@@ -36,6 +42,7 @@ import fnmatch
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -67,25 +74,37 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class FeedRules:
+    site_url: str
+    path: str
+    limit: int
+
+
+@dataclass(frozen=True)
 class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
     script_allowed_paths: list[str] = field(default_factory=list)
+    feed: FeedRules | None = None
 
 
 def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
     try:
         avisos = json.loads((config_dir / "avisos.json").read_text(encoding="utf-8"))
         paths = json.loads((config_dir / "site-check.json").read_text(encoding="utf-8"))
+        feed = json.loads((config_dir / "feed.json").read_text(encoding="utf-8"))
         rules = Rules(
             avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"]},
             ai_notice_paths=list(paths["aiNoticePaths"]),
             script_allowed_paths=list(paths["scriptAllowedPaths"]),
+            feed=FeedRules(str(feed["siteUrl"]).rstrip("/"), str(feed["path"]), int(feed["limite"])),
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SetupError(f"cannot read the site-check config: {exc}") from exc
     if not all(isinstance(v, str) and v.strip() for v in rules.avisos.values()):
         raise SetupError("a notice in avisos.json is empty")
+    if rules.feed and not (rules.feed.site_url.startswith("https://") and rules.feed.path and rules.feed.limit > 0):
+        raise SetupError("feed.json needs an https siteUrl, a path and a positive limite")
     return rules
 
 
@@ -224,6 +243,54 @@ def check_headers(dist: Path) -> list[Finding]:
     return out
 
 
+def _text(el: ET.Element | None, tag: str) -> str:
+    child = el.find(tag) if el is not None else None
+    return normalize(child.text or "") if child is not None else ""
+
+
+def check_feed(dist: Path, rules: Rules) -> list[Finding]:
+    feed = rules.feed
+    if feed is None:
+        return []
+    rel = feed.path
+    path = dist / rel
+    if not path.is_file():
+        return [Finding(rel, "feed missing (F1-08)")]
+    source = path.read_text(encoding="utf-8")
+    if "<!DOCTYPE" in source.upper():
+        return [Finding(rel, "feed has a DOCTYPE")]
+    try:
+        root = ET.fromstring(source)
+    except ET.ParseError as exc:
+        return [Finding(rel, f"feed is not well-formed XML: {exc}")]
+    if root.tag != "rss" or root.get("version") != "2.0":
+        return [Finding(rel, "feed root is not <rss version=\"2.0\">")]
+    channels = root.findall("channel")
+    if len(channels) != 1:
+        return [Finding(rel, f"feed has {len(channels)} <channel> elements")]
+    channel = channels[0]
+    ai, publico = normalize(rules.avisos["curadoriaIA"]), normalize(rules.avisos["publico"])
+    out: list[Finding] = []
+    description = _text(channel, "description")
+    if ai not in description or publico not in description:
+        out.append(Finding(rel, "channel description lacks a notice"))
+    items = channel.findall("item")
+    if len(items) > feed.limit:
+        out.append(Finding(rel, f"{len(items)} items, more than {feed.limit}"))
+    prefix = feed.site_url + "/"
+    for n, item in enumerate(items, 1):
+        link = _text(item, "link")
+        if not _text(item, "title"):
+            out.append(Finding(rel, f"item {n}: no title"))
+        if not link.startswith(prefix):
+            out.append(Finding(rel, f"item {n}: link outside {prefix}"))
+        if _text(item, "guid") != link:
+            out.append(Finding(rel, f"item {n}: guid differs from the link"))
+        if ai not in _text(item, "description"):
+            out.append(Finding(rel, f"item {n}: AI notice missing"))
+    return out
+
+
 def check(dist: Path, rules: Rules) -> list[Finding]:
     findings: list[Finding] = []
     pages = 0
@@ -238,6 +305,7 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
         findings.append(Finding(".", "no HTML page in the build"))
     findings.extend(check_robots(dist))
     findings.extend(check_headers(dist))
+    findings.extend(check_feed(dist, rules))
     return findings
 
 

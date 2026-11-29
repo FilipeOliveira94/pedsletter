@@ -1,5 +1,5 @@
 ---
-import { avisos, indexavel, nav, site } from "../config/site";
+import { avisos, feed, indexavel, nav, site } from "../config/site";
 
 interface Props {
   title?: string;
@@ -16,6 +16,7 @@ const pageTitle = title ? `${title} · ${site.title}` : site.title;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {!indexavel && <meta name="robots" content="noindex, nofollow" />}
     <title>{pageTitle}</title>
+    <link rel="alternate" type="application/rss+xml" title={site.title} href={`/${feed.path}`} />
   </head>
   <body>
     <header>
