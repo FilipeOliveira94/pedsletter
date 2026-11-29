@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship check-sources collect docs-lint fixture-check help hooks install dev build lint site-check test validate-posts
+.PHONY: authorship check-sources collect docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -13,8 +13,10 @@ PY := $(VENV)/bin/python
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*##"; printf "Targets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-install: ## Install dependencies from the lockfiles (npm, and requirements.txt into .venv)
+install: install-python ## Install dependencies from the lockfiles (npm, and requirements.txt into .venv)
 	npm ci
+
+install-python: ## Install requirements.txt into .venv only (the generation job needs no npm)
 	@# uv when installed (no python3-venv needed), else the standard venv (CI).
 	@if command -v uv >/dev/null 2>&1; then \
 		uv venv --quiet --allow-existing $(VENV) && \
@@ -49,6 +51,12 @@ validate-posts: ## Check the frontmatter of every edition in src/content/posts/ 
 
 collect: ## Collect the tier 1 candidates of today's windows into pipeline/out/candidates.json (F2-11; network, free)
 	$(PY) pipeline/collect.py
+
+generate: ## Generate an edition from pipeline/out/candidates.json through the Claude API (F2-12; PAID, needs ANTHROPIC_API_KEY; GENERATE_ARGS passes flags)
+	$(PY) pipeline/generate.py $(GENERATE_ARGS)
+
+generate-dry: ## Run the generator offline on recorded fictional replies into pipeline/out/dry-run (F2-12; free, no API call)
+	$(PY) pipeline/generate.py --replies tests/fixtures/generation --candidates tests/fixtures/generation/candidates.json --posts tests/fixtures/generation --out pipeline/out/dry-run
 
 check-sources: ## Check that each ADR-001 journal has PubMed records and each tier 2 domain answers (F2-11; network, free)
 	$(PY) pipeline/collect.py --check-sources

@@ -1,0 +1,53 @@
+# Edition generation through the Claude API (F2-12, ADR-004).
+#
+# Manual dispatch only until F2-09 adds the schedule; nothing else triggers it.
+# GitHub runs `workflow_dispatch` only for workflow files on the default branch.
+# The job collects the tier 1 candidates (free), then makes the two paid calls
+# within the per-run cap of src/config/generation.json, and uploads the run
+# folder as an artifact: the inputs, the selection log, metrics and the
+# validated edition, kept 7 days. It opens no PR and pushes nothing (F2-05):
+# until then Filipe uploads the edition by hand (waiver W1).
+#
+# Rules (AGENTS.md §8): read-only token; actions pinned by full commit SHA;
+# checkout keeps no credentials. The Anthropic API key is a secret of the
+# `generation` environment, which only `main` may deploy to, and reaches only
+# the step that spends it, through `env:`. Raw model output never reaches the
+# log, the summary or the artifact.
+name: Generate edition
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generate
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: generation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make install-python
+      - run: make collect
+      - name: Generate (paid, within the per-run cap)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: make generate GENERATE_ARGS="--out pipeline/out/run"
+      - name: Upload the run folder
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generation-run
+          path: |
+            pipeline/out/candidates.json
+            pipeline/out/run/
+          retention-days: 7
+          if-no-files-found: warn

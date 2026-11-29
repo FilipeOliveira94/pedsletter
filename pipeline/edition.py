@@ -1,0 +1,262 @@
+"""From the write call's structured output to a validated edition file (F2-12).
+
+The model's output is untrusted: only the schema's keys are accepted, every
+value must be text, and an item that breaks a rule is dropped and logged, never
+repaired. For a journal article the script, not the model, sets `url`, `fonte`,
+`publicadoEm` and `acesso` from the collected candidate the item names in
+`candidato`; an item naming no collected candidate is dropped. A guideline,
+alert or news item keeps the model's URL and date: its URL must pass the
+ADR-001 allow list (`validate_posts.check_url`) and its date its category
+window. Nothing outside the model checks a tier 2 date against the page yet
+(F2-13 grounds URLs and titles).
+
+The script applies the edition slots from `src/config/generation.json` to the
+model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
+item, placed or dropped, with the reason. The frontmatter is written with
+`yaml.safe_dump`; each text field is collapsed to one line, so a field cannot
+open a heading, a list or a block in the body. The finished file must pass
+`validate_posts.validate_post`, or nothing is written.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import validate_posts as vp  # noqa: E402
+
+ITEM_FIELDS = ("categoria", "tipo", "titulo", "fonte", "url", "publicadoEm", "acesso",
+               "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato")
+BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
+               ("resultado", "Resultado"), ("limitacoes", "Limitações"))
+REQUIRED_TEXT = ("categoria", "tipo", "titulo", "fonte", "url", "acesso",
+                 "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
+EDITION_FIELDS = ("titulo", "resumo", "tags", "artigos")
+ARTICLE_ACCESS = "apenas resumo"  # the collector reads only the abstract (F2-11)
+
+
+class InvalidEdition(ValueError):
+    pass
+
+
+def schema(categorias: list[str], acessos: list[str]) -> dict:
+    """The JSON schema sent as the write call's output format."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(EDITION_FIELDS),
+        "properties": {
+            "titulo": {"type": "string"},
+            "resumo": {"type": "string"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "artigos": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": list(ITEM_FIELDS),
+                    "properties": {
+                        **{k: {"type": "string"} for k in ITEM_FIELDS},
+                        "categoria": {"type": "string", "enum": list(categorias)},
+                        "acesso": {"type": "string", "enum": list(acessos)},
+                    },
+                },
+            },
+        },
+    }
+
+
+def one_line(value: str) -> str:
+    return " ".join(value.split())
+
+
+def parse_output(text: str) -> dict:
+    """The edition-level fields, checked; items are checked one by one in `check_item`."""
+    try:
+        resp = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise InvalidEdition(f"output is not JSON ({e.msg})") from None
+    if not isinstance(resp, dict) or set(resp) != set(EDITION_FIELDS):
+        raise InvalidEdition("output keys differ from the schema")
+    for k in ("titulo", "resumo"):
+        if not isinstance(resp[k], str) or not one_line(resp[k]):
+            raise InvalidEdition(f"{k} is not non-empty text")
+    if not isinstance(resp["tags"], list) or not all(isinstance(t, str) for t in resp["tags"]):
+        raise InvalidEdition("tags is not a list of text")
+    if not isinstance(resp["artigos"], list):
+        raise InvalidEdition("artigos is not a list")
+    return resp
+
+
+def check_item(item: object, categorias: list[str], acessos: list[str]) -> str | None:
+    """Why the item breaks the schema, or None."""
+    if not isinstance(item, dict):
+        return "not an object"
+    if set(item) != set(ITEM_FIELDS):
+        return "keys differ from the schema"
+    if not all(isinstance(item[k], str) for k in ITEM_FIELDS):
+        return "a field is not text"
+    for k in REQUIRED_TEXT:
+        if not one_line(item[k]):
+            return f"empty {k}"
+    if item["categoria"] not in categorias:
+        return "unknown categoria"
+    if item["acesso"] not in acessos:
+        return "unknown acesso"
+    return None
+
+
+def _age(when: str, today: dt.date) -> int | None:
+    try:
+        return (today - dt.date.fromisoformat(when)).days
+    except (TypeError, ValueError):
+        return None
+
+
+def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set[str], categorias: list[str],
+                  acessos: list[str], today: dt.date, windows: dict[str, int]) -> tuple[list[tuple], list[dict]]:
+    """Check each ranked item. Returns (eligible (rank index, item, age), selection log)."""
+    by_pmid = {c["pmid"]: c for c in candidates}
+    log: list[dict] = []
+    eligible = []
+    seen: set[str] = set()
+    for i, raw in enumerate(ranked):
+        row: dict = {"rank": i + 1}
+        log.append(row)
+        why = check_item(raw, categorias, acessos)
+        if why:
+            row["dropped"] = f"schema: {why}"
+            continue
+        item = {k: one_line(raw[k]) for k in ITEM_FIELDS}
+        row["categoria"] = item["categoria"]
+        if item["categoria"] == "artigo":
+            c = by_pmid.get(item["candidato"])
+            if c is None:
+                row["dropped"] = "not a collected candidate"
+                continue
+            item.update(url=c["url"], fonte=c["journal"], publicadoEm=c["date"], acesso=ARTICLE_ACCESS)
+        else:
+            item["candidato"] = ""
+        row["url"] = item["url"]
+        reason = vp.check_url(item["url"], sources)
+        if reason:
+            row["dropped"] = f"url: {reason}"
+            continue
+        keys = vp.url_keys(item["url"])
+        if keys & used:
+            row["dropped"] = "used by an earlier edition"
+            continue
+        if keys & seen:
+            row["dropped"] = "duplicate in this run"
+            continue
+        seen |= keys
+        age = _age(item["publicadoEm"], today)
+        window = windows[item["categoria"]]
+        if age is None:
+            row["dropped"] = "no publication date"
+        elif age < 0 or age > window:
+            row["dropped"] = f"{age} days old, outside the {window}-day window"
+        else:
+            row["age_days"] = age
+            eligible.append((i, item, age))
+    return eligible, log
+
+
+def select(eligible: list[tuple], slots: list[dict], max_items: int, categorias: list[str],
+           log: list[dict]) -> list[dict]:
+    """Apply the slots to the eligible items, in rank order (the trial's rule, F0-08)."""
+    used = [0] * len(slots)
+    chosen: dict[int, str] = {}
+
+    def take_slot(i: int, it: dict, age: int) -> None:
+        for n, s in enumerate(slots):
+            if s["categoria"] == it["categoria"] and age <= s["days"] and used[n] < s["max"]:
+                used[n] += 1
+                chosen[i] = f"{s['categoria']} slot, {s['days']} days"
+                return
+
+    firsts: dict[str, tuple] = {}
+    for e in eligible:
+        firsts.setdefault(e[1]["categoria"], e)
+    for i, it, age in sorted(firsts.values(), key=lambda e: e[0]):  # each category's best item first
+        if len(chosen) < max_items:
+            take_slot(i, it, age)
+    for i, it, age in eligible:  # then the other in-cap items, in rank order
+        if len(chosen) < max_items and i not in chosen:
+            take_slot(i, it, age)
+    for i, _, _ in eligible:  # then free places, in rank order
+        if len(chosen) < max_items:
+            chosen.setdefault(i, "free place")
+    items = {i: it for i, it, _ in eligible}
+    for i in items:
+        log[i]["placed"] = chosen.get(i, "not placed: edition full or category over its cap")
+    order = sorted(chosen, key=lambda i: (categorias.index(items[i]["categoria"]), i))
+    return [items[i] for i in order]
+
+
+def render(resp: dict, items: list[dict], today: dt.date) -> str:
+    front = {
+        "titulo": one_line(resp["titulo"]),
+        "data": today,
+        "resumo": one_line(resp["resumo"]),
+        "tags": [one_line(t).lower() for t in resp["tags"] if one_line(t)],
+        "status": "publicado",
+        "artigos": [
+            {
+                "titulo": it["titulo"],
+                "fonte": it["fonte"],
+                "url": it["url"],
+                "publicadoEm": dt.date.fromisoformat(it["publicadoEm"]),
+                "tipo": it["tipo"],
+                "categoria": it["categoria"],
+                "acesso": it["acesso"],
+            }
+            for it in items
+        ],
+    }
+    if not front["tags"]:
+        del front["tags"]
+    head = yaml.safe_dump(front, sort_keys=False, allow_unicode=True, default_flow_style=False, width=10**6)
+    body = ["", front["resumo"], ""]
+    for it in items:
+        body += [f"## {it['titulo']}", ""]
+        body += [f"**{label}:** {it[k]}" for k, label in BODY_FIELDS]
+        body += ["", f"Fonte: <{it['url']}>", ""]
+    return "---\n" + head + "---\n" + "\n".join(body)
+
+
+def file_name(today: dt.date) -> str:
+    return f"{today.isoformat()}-resumo.md"
+
+
+def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: dict, used: set[str],
+          today: dt.date) -> tuple[str, list[dict]]:
+    """(edition Markdown, selection log). Raises InvalidEdition with no file to write."""
+    ed = gen["edition"]
+    resp = parse_output(text)
+    windows: dict[str, int] = {}
+    for s in ed["slots"]:
+        windows[s["categoria"]] = max(windows.get(s["categoria"], 0), s["days"])
+    eligible, log = prepare_items(resp["artigos"], candidates, sources, used, posts["categorias"],
+                                  ed["acessos"], today, windows)
+    items = select(eligible, ed["slots"], ed["maxItems"], posts["categorias"], log)
+    if len(items) < ed["minItems"]:
+        err = InvalidEdition(f"{len(items)} valid item(s) placed, below the {ed['minItems']}-item minimum")
+        err.log = log  # type: ignore[attr-defined]
+        raise err
+    md = render(resp, items, today)
+    fm = yaml.safe_load(vp.FRONTMATTER.match(md).group(1))
+    errors = vp.validate_post(file_name(today), fm, posts, sources)
+    if errors:
+        err = InvalidEdition(f"{len(errors)} validation error(s) in the rendered file")
+        err.log = log  # type: ignore[attr-defined]
+        err.errors = errors  # type: ignore[attr-defined]
+        raise err
+    return md, log
