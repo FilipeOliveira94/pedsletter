@@ -1,7 +1,7 @@
 # CI for every PR and every push to main.
 #
 # The job names `build`, `docs-lint` and `authorship` are required checks in
-# the `main` ruleset (F1-01, F1-06). Renaming a job breaks the merge gate: change the ruleset in
+# the `main` ruleset (F1-01, F1-06); `content` (F2-13) joins them. Renaming a job breaks the merge gate: change the ruleset in
 # the same PR. No `paths:` filter, so a required job never ends up skipped.
 #
 # Rules (AGENTS.md §8): runs on `pull_request`, never `pull_request_target`;
@@ -61,6 +61,29 @@ jobs:
         with:
           persist-credentials: false
       - run: make docs-lint
+
+  # F2-13: the pre-push gate's checks again on the editions (raw HTML, doses,
+  # tier 2 numbers; names run in `authorship`). On a PR, the editions it adds or
+  # changes also get the link checks and the number check against the abstract
+  # fetched again from PubMed (network: doi.org, E-utilities and the ADR-001
+  # hosts only, no redirects followed). The merge commit's first parent is the
+  # base, so fetch-depth 2 is enough to list them. No secret.
+  content:
+    name: content
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: make install-python
+      - name: Content checks, offline
+        if: github.event_name != 'pull_request'
+        run: make content-check
+      - name: Content checks, with links for the editions this PR changes
+        if: github.event_name == 'pull_request'
+        run: make content-check CONTENT_ARGS="--online-since HEAD^1"
 
   # F1-06: no block-list term or blocked name in the tracked files, the built
   # site or the PR text. A missing or empty names secret fails the job, so a PR

@@ -11,8 +11,11 @@ Reviewed from the F0-08 trial (`spikes/F0-08/trial.py`). One run:
 3. call B, write: the write model, no tools, returns structured output only
    (JSON schema). The candidates and call A's notes go in as escaped JSON data;
    only call A caches its prompt, since its search loop re-reads it;
-4. `pipeline/edition.py` checks every item, applies the slots and writes the
-   edition only if it passes `validate_posts.validate_post`.
+4. `pipeline/edition.py` checks every item, runs the pre-push gate on it
+   (F2-13: grounding against this run's candidates and search results, numbers,
+   doses, names, raw HTML, then links), applies the slots and writes the edition
+   only if it passes `validate_posts.validate_post`. The names come from
+   `AUTHORSHIP_BLOCKED_NAMES`; without them the run stops before any paid call.
 
 Every request and continuation is checked against the per-run cap before it is
 sent (`pipeline/budget.py`); retries are off, so no request goes out unbounded.
@@ -55,7 +58,10 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 
 import budget as bd  # noqa: E402
 import collect  # noqa: E402
+import authorship_check as ac  # noqa: E402
 import edition  # noqa: E402
+import gate as gt  # noqa: E402
+import links as lk  # noqa: E402
 import validate_posts as vp  # noqa: E402
 
 GENERATION_CONFIG = ROOT / "src/config/generation.json"
@@ -130,12 +136,15 @@ def build_search_request(gen: dict, sources: dict, today: dt.date) -> dict:
     }
 
 
-def build_write_request(gen: dict, posts: dict, candidates: list[dict], notes: str, today: dt.date) -> dict:
+def build_write_request(gen: dict, posts: dict, candidates: list[dict], notes: str, today: dt.date,
+                        found: list[dict]) -> dict:
     c = gen["calls"]["write"]
     payload = [{k: cand[k] for k in ("pmid", "journal", "title", "date", "url", "abstract")} for cand in candidates]
+    results = [{"url": r["url"], "title": r["title"]} for r in found]  # what tier 2 items are grounded on (F2-13)
     user = (f"Today is {today.isoformat()}. Rank the journal candidates (each with its PubMed entry date) "
             "together with the guidelines, alerts and news in the search notes.\n\n"
             f"<candidates>\n{data_json(payload)}\n</candidates>\n\n"
+            f"<search_results>\n{data_json(results)}\n</search_results>\n\n"
             f"<search_notes>\n{data_json(notes)}\n</search_notes>")
     return {
         "model": c["model"],
@@ -258,6 +267,12 @@ def report(metrics: dict) -> str:
               f"| Possibly billed, not recorded (failed requests, up to) | {_money(metrics['unrecorded_up_to_usd'])} |",
               f"| Candidates | {metrics['candidates']} |", f"| Search results | {metrics['search_results']} |",
               f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |"]
+    if metrics.get("dropped"):
+        lines += ["", "| Dropped rank | Category | URL | Reason |", "| --- | --- | --- | --- |"]
+        lines += [f"| {d['rank']} | {d.get('categoria') or '—'} | {d.get('url') or '—'} | {d['reason']} |"
+                  for d in metrics["dropped"]]
+    if metrics.get("link_notes"):
+        lines += ["", "Link notes:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["link_notes"]]
     if metrics["warnings"]:
         lines += ["", "Warnings:"] + [f"- {w}" for w in metrics["warnings"]]
     lines += ["", f"Prices checked on {metrics['prices_checked']}; message IDs in `metrics.json`."]
@@ -296,7 +311,15 @@ def load_candidates(args, today: dt.date | None, sources: dict, used: set[str]) 
     return cands, today
 
 
-def run(args, client=None) -> int:
+def selection_metrics(log: list[dict]) -> dict:
+    """The dropped items and link notes of the selection log, for the report: rank, category, the
+    URL only when it passed the allow list (as in the log), and the reason; never model text."""
+    return {"dropped": [{"rank": r["rank"], "categoria": r.get("categoria"), "url": r.get("url"),
+                         "reason": r["dropped"]} for r in log if "dropped" in r],
+            "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r]}
+
+
+def run(args, client=None, links=None) -> int:
     gen = load_json(GENERATION_CONFIG)
     sources = vp.load_config(vp.SOURCES_CONFIG)
     posts = vp.load_config(vp.POSTS_CONFIG)
@@ -307,7 +330,7 @@ def run(args, client=None) -> int:
                      "models": {k: gen["calls"][k]["model"] for k in gen["calls"]},
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
-                     "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0}
+                     "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": []}
     code = EXIT_OK
     started = time.monotonic()
     try:
@@ -321,6 +344,12 @@ def run(args, client=None) -> int:
         out.mkdir(parents=True, exist_ok=True)
         (out / "candidates.json").write_text(json.dumps({"today": today.isoformat(), "candidates": candidates},
                                                         ensure_ascii=False, indent=1), encoding="utf-8")
+        try:
+            gate = gt.Gate.load(today.year + 1)
+        except ac.SetupError as e:  # the names check cannot run: stop before any paid call
+            raise RunStopped(EXIT_SETUP, f"names check: {e}") from None
+        if links is None:
+            links = lk.Links(sources)
         if client is None:
             import anthropic
 
@@ -349,20 +378,22 @@ def run(args, client=None) -> int:
             warnings.append(f"search notes have no heading for: {', '.join(missing)}")
 
         w = gen["calls"]["write"]
-        _, msg = run_request(client, build_write_request(gen, posts, candidates, notes, today), budget, gen,
-                             "write", 0)
+        _, msg = run_request(client, build_write_request(gen, posts, candidates, notes, today, found), budget,
+                             gen, "write", 0)
         if msg.stop_reason != "end_turn":
             raise RunStopped(EXIT_NO_EDITION, f"write call ended with stop_reason={msg.stop_reason}; no edition")
         try:
-            md, log = edition.build(final_text(msg.content), candidates, sources, posts, gen, used, today)
+            md, log = edition.build(final_text(msg.content), candidates, sources, posts, gen, used, today,
+                                    gate, found, links)
         except edition.InvalidEdition as e:
             log = getattr(e, "log", [])
-            metrics.update(ranked=len(log))
+            metrics.update(ranked=len(log), **selection_metrics(log))
             if log:
                 (out / "selection.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
             raise RunStopped(EXIT_NO_EDITION, f"no edition: {e}")
         (out / "selection.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
         (out / edition.file_name(today)).write_text(md, encoding="utf-8")
+        metrics.update(selection_metrics(log))
         metrics.update(ranked=len(log), placed=sum(1 for r in log if r.get("placed") and not r["placed"].startswith("not placed")),
                        outcome=f"edition {edition.file_name(today)} written")
     except RunStopped as e:
@@ -441,7 +472,7 @@ class ReplayClient:
         return _Stream()
 
 
-def main(argv: list[str] | None = None, client=None) -> int:
+def main(argv: list[str] | None = None, client=None, links=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     src = p.add_mutually_exclusive_group()
     src.add_argument("--candidates", type=Path, default=collect.DEFAULT_OUT, help="the collector's output")
@@ -454,10 +485,10 @@ def main(argv: list[str] | None = None, client=None) -> int:
     p.add_argument("--extra-candidates", type=Path, default=None, help="development only: add these candidates")
     p.add_argument("--replies", type=Path, default=None, help="offline: answer from recorded replies, no API call")
     args = p.parse_args(argv)
-    if args.replies:
-        client = ReplayClient(args.replies)
+    if args.replies:  # fictional replies and links: no network either
+        client, links = ReplayClient(args.replies), lk.OfflineLinks()
     try:
-        return run(args, client)
+        return run(args, client, links)
     except RunStopped as e:  # raised before the run folder exists
         print(f"generate: {e.reason}", file=sys.stderr)
         return e.code

@@ -1,0 +1,30 @@
+{
+  "_comment": "Pre-push gate (F2-13), read by pipeline/gate.py and pipeline/links.py. attribution: the phrases that attribute a dose to the linked article; a dose passes only with one of them in the same sentence (D8, amended in F0-11). Plain text, matched ignoring case and runs of whitespace, as whole words. Seeded from the F0-08 trial screen plus the two it missed (segundo o relato, segundo o documento). refusesScripts: allow-listed hosts (and their subdomains) that answered 401 or 403 to a script while serving the page to browsers (make check-sources, 2026-11-29; AAP News in F0-08). On them, a refusedStatuses answer passes as refused and is named in the run summary; anywhere else it drops the item. Filipe's decision of 2026-11-29.",
+  "attribution": [
+    "segundo o artigo",
+    "segundo o estudo",
+    "segundo o ensaio",
+    "segundo o trabalho",
+    "segundo o relato",
+    "segundo o documento",
+    "conforme o artigo",
+    "conforme o estudo",
+    "de acordo com o artigo",
+    "de acordo com o estudo",
+    "o artigo relata",
+    "o artigo descreve",
+    "o artigo usou",
+    "o artigo utilizou",
+    "o estudo relata",
+    "o estudo descreve",
+    "o estudo usou",
+    "o estudo utilizou",
+    "os autores"
+  ],
+  "links": {
+    "doiHandleApi": "https://doi.org/api/handles/",
+    "retries": 1,
+    "refusesScripts": ["publications.aap.org", "cdc.gov"],
+    "refusedStatuses": ["401", "403"]
+  }
+}

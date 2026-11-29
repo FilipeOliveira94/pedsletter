@@ -20,6 +20,11 @@ CONFIG = Path(__file__).resolve().parent.parent / "src" / "config" / "dose-patte
 # Text -> the matches expected, in order.
 CASES: dict[str, list[str]] = {
     "recebeu 50 mg/kg/dia por 7 dias": ["50 mg/kg/dia"],
+    "recebeu 12 miligramas por quilo": ["12 miligramas"],  # F2-13: units written out
+    "1 grama ao dia e 5 mililitros": ["1 grama", "5 mililitros"],
+    "10 microgramas/kg": ["10 microgramas/kg"],
+    "10 gramas/dL": [],  # a concentration
+    "100 gramatura": [],
     "usou 10–15 mg/kg/dose no braço": ["10–15 mg/kg/dose"],
     "de 5 a 10 mg/kg": ["5 a 10 mg/kg"],
     "uma dose de 12,5 mg.": ["12,5 mg"],

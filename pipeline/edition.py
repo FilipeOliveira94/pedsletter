@@ -7,8 +7,13 @@ repaired. For a journal article the script, not the model, sets `url`, `fonte`,
 `candidato`; an item naming no collected candidate is dropped. A guideline,
 alert or news item keeps the model's URL and date: its URL must pass the
 ADR-001 allow list (`validate_posts.check_url`) and its date its category
-window. Nothing outside the model checks a tier 2 date against the page yet
-(F2-13 grounds URLs and titles).
+window. Nothing outside the model checks a tier 2 date against the page yet.
+
+The pre-push gate (F2-13) then checks each item: grounding, numbers, doses,
+names and raw HTML (`pipeline/gate.py`), then its links (`pipeline/links.py`).
+An item that fails is dropped and logged with the reason. After the slots, the
+edition title, summary and tags go through the same content checks; a failure
+there means no edition.
 
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
@@ -36,11 +41,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import validate_posts as vp  # noqa: E402
 
-ITEM_FIELDS = ("categoria", "tipo", "titulo", "fonte", "url", "publicadoEm", "acesso",
+sys.path.insert(0, str(ROOT / "pipeline"))
+import gate as gt  # noqa: E402
+
+# tituloOriginal: the source's own title as the model copied it, for the grounding check; never published.
+ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "publicadoEm", "acesso",
                "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato")
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
-REQUIRED_TEXT = ("categoria", "tipo", "titulo", "fonte", "url", "acesso",
+REQUIRED_TEXT = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "acesso",
                  "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
 EDITION_FIELDS = ("titulo", "resumo", "tags", "artigos")
 ARTICLE_ACCESS = "apenas resumo"  # the collector reads only the abstract (F2-11)
@@ -148,8 +157,10 @@ def _age(when: str, today: dt.date) -> int | None:
 
 
 def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set[str], categorias: list[str],
-                  acessos: list[str], today: dt.date, windows: dict[str, int]) -> tuple[list[tuple], list[dict]]:
-    """Check each ranked item. Returns (eligible (rank index, item, age), selection log)."""
+                  acessos: list[str], today: dt.date, windows: dict[str, int], gate: gt.Gate,
+                  results: dict[str, set[str]]) -> tuple[list[tuple], list[dict]]:
+    """Check each ranked item, the content gate included (not its links). Returns (eligible
+    (rank index, item, age), selection log)."""
     by_pmid = {c["pmid"]: c for c in candidates}
     log: list[dict] = []
     eligible = []
@@ -180,7 +191,14 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
         if reason:
             row["dropped"] = f"url: {reason}"  # the URL itself is not logged: it is model text
             continue
-        row["url"] = item["url"]
+        cand = by_pmid.get(item["candidato"]) if item["categoria"] == "artigo" else None
+        if why := gt.grounding_reason(item, cand, results):
+            row["dropped"] = f"grounding: {why}"  # an ungrounded URL is model text: not logged
+            continue
+        if why := gate.url_reason(item["url"]):
+            row["dropped"] = f"content: {why}"  # the URL holds the name: not logged
+            continue
+        row["url"] = item["url"]  # a candidate's or a search result's URL, with no blocked name or term
         keys = vp.url_keys(item["url"])
         if keys & used:
             row["dropped"] = "used by an earlier edition"
@@ -195,6 +213,8 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             row["dropped"] = "no publication date"
         elif age < 0 or age > window:
             row["dropped"] = f"{age} days old, outside the {window}-day window"
+        elif why := gate.content_reason(item, gt.article_source(cand) if cand else None):
+            row["dropped"] = f"content: {why}"
         else:
             row["age_days"] = age
             eligible.append((i, item, age))
@@ -268,19 +288,45 @@ def file_name(today: dt.date) -> str:
     return f"{today.isoformat()}-resumo.md"
 
 
+def check_links(eligible: list[tuple], candidates: list[dict], links, log: list[dict]) -> list[tuple]:
+    """The eligible items whose links pass; the others are dropped in the log. A note (a host that
+    refused the script, an offline replay) goes in the item's log row."""
+    by_pmid = {c["pmid"]: c for c in candidates}
+    kept = []
+    for e in eligible:
+        i, it, _ = e
+        why, note = links.check(it, by_pmid.get(it["candidato"]) if it["categoria"] == "artigo" else None)
+        if note:
+            log[i]["link"] = note
+        if why:
+            log[i]["dropped"] = f"link: {why}"
+            log[i].pop("age_days", None)
+        else:
+            kept.append(e)
+    return kept
+
+
 def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: dict, used: set[str],
-          today: dt.date) -> tuple[str, list[dict]]:
-    """(edition Markdown, selection log). Raises InvalidEdition with no file to write."""
+          today: dt.date, gate: gt.Gate, found: list[dict], links) -> tuple[str, list[dict]]:
+    """(edition Markdown, selection log). Raises InvalidEdition with no file to write.
+    `found` are the run's search results, `links` a `links.Links` (or its offline stand-in)."""
     ed = gen["edition"]
     resp = parse_output(text)
     windows: dict[str, int] = {}
     for s in ed["slots"]:
         windows[s["categoria"]] = max(windows.get(s["categoria"], 0), s["days"])
     eligible, log = prepare_items(resp["artigos"], candidates, sources, used, posts["categorias"],
-                                  ed["acessos"], today, windows)
+                                  ed["acessos"], today, windows, gate, gt.results_by_url(found))
+    eligible = check_links(eligible, candidates, links, log)
     items = select(eligible, ed["slots"], ed["maxItems"], posts["categorias"], log)
     if len(items) < ed["minItems"]:
         err = InvalidEdition(f"{len(items)} valid item(s) placed, below the {ed['minItems']}-item minimum")
+        err.log = log  # type: ignore[attr-defined]
+        raise err
+    by_pmid = {c["pmid"]: c for c in candidates}
+    placed = [gt.article_source(by_pmid[it["candidato"]]) for it in items if it["categoria"] == "artigo"]
+    if why := gate.edition_reason(resp, placed):
+        err = InvalidEdition(f"edition fields: {why}")
         err.log = log  # type: ignore[attr-defined]
         raise err
     md = render(resp, items, today)
