@@ -2,7 +2,7 @@
 
 | F2-17 | Detail |
 | --- | --- |
-| State | Run on 2026-11-29. Acceptance **not met**: one false block (a shortened year range), proposed as its own issue |
+| State | Run on 2026-11-29. The first gate pass found one false block (a shortened year range); after F2-18 the saved outputs were re-gated at no cost with no false block left, so the acceptance is met |
 | Rating | Risk Hi (expected Hi), Size Md (expected Sm: about 550 lines with tests) |
 | Runner | [`pipeline/batch_windows.py`](../../pipeline/batch_windows.py), `make batch-windows BATCH_ARGS=…`: `import`, `window`, `submit`, `results`, `gate` |
 | Spend | US$0.303 counted by the script: one search call US$0.067, one Message Batch of three write calls US$0.236 at the batch rate. Filipe's go-ahead was about US$0.40 |
@@ -39,14 +39,17 @@ Nothing else dropped. No dose, name or raw HTML was found. Every tier 2 item mat
 
 ## Verdict
 
-The acceptance asks that every item pass the gate without manual correction. Two of the three blocks are right under the content rule, and one is not. The false block repeats in all three windows, since the model always writes the year range out. The new window's summary block is right, but it cost a whole edition for one derived number in the summary.
+The acceptance asks that every item pass the gate without manual correction. In the first gate pass, two of the three blocks were right under the content rule and one was not. The false block repeated in all three windows, since the model always wrote the year range out.
 
-Proposed follow-up, for Filipe to open:
+F2-18 (merged 2026-11-29) makes the number check read a shortened year range as both years. The saved outputs were then re-gated with `make batch-windows BATCH_ARGS=gate`, with live links and no paid call:
 
-1. The number check reads a shortened year range ("2000-21", "2000–21") as both full years. A fixture from this item: "nascidas entre 2000 e 2021" passes against "born in 2000-21", and the saved batch outputs are re-gated with `make batch-windows BATCH_ARGS=gate` at no cost.
-2. Optionally, the write prompt tells the model to copy ranges and counts as the article writes them ("6 a <12 anos", never "6 a 11"; no rounding). This is a prompt change, so it is measured on an eval run.
+| Window | Ranked | Placed | Dropped | Outcome |
+| --- | --- | --- | --- | --- |
+| F0-08 run 3 | 9 | 6 | 1 | Edition written. The BMJ item still drops, now only for the rounded count (true block) |
+| F2-12 live | 7 | 6 | 0 | Edition written. The BMJ item passes; the edition was already full |
+| New window | 8 | 6 | 0 | No edition: the derived "11" in the edition summary (true block). The BMJ item passes |
 
-F2-17 stays open until the first fix passes the saved outputs again with no new paid call, as the plan says.
+Every remaining block is correct under the content rule, so the acceptance is met. The new window's block costs a whole edition for one derived number in the summary. A prompt change (copy ranges and counts as the article writes them, never rounded or derived) would avoid both remaining blocks at the source; it needs an eval run and has no issue yet.
 
 ## Operational notes
 

@@ -36,8 +36,27 @@ NAME = tg.NAMES_ENV["AUTHORSHIP_BLOCKED_NAMES"]
 SOURCES = tg.SOURCES
 
 
+MAX_YEAR = TODAY.year + 1  # what the job and the CI check pass as the run's year
+# The F2-17 BMJ item (DOI 10.1136/bmj-2026-101236): its title, the PARTICIPANTS sentence of its abstract,
+# and what the model wrote in each recorded window.
+BMJ_SOURCE = ("Prenatal exposure to drug treatment for attention deficit/hyperactivity disorder and risk of "
+              "neurodevelopmental disorders: Scandinavian multinational cohort study. PARTICIPANTS: 3 643 376 "
+              "children born in 2000-21 followed up for a median 9 years after birth in Sweden and 10 years in "
+              "Norway and Denmark.")
+BMJ_SUMMARY = ("Coorte com registros nacionais da Dinamarca, Noruega e Suécia, incluindo 3.643.376 crianças "
+               "nascidas entre 2000 e 2021, comparando expostas e não expostas a medicamentos para TDAH na gestação, "
+               "com ajuste por escore de propensão.")
+BMJ_ROUNDED = ("Coorte com registros nacionais da Dinamarca, Noruega e Suécia, com mais de 3,6 milhões de crianças "
+               "nascidas entre 2000 e 2021, comparando exposição pré-natal a medicamentos para TDAH com não exposição, "
+               "com ajuste por escore de propensão.")
+
+
 def gate(rules: ac.Rules | None = None) -> gt.Gate:
-    return gt.Gate.load(TODAY.year + 1, rules=rules, environ=tg.NAMES_ENV)
+    return gt.Gate.load(MAX_YEAR, rules=rules, environ=tg.NAMES_ENV)
+
+
+def ungrounded(text: str, source: str, max_year: int = MAX_YEAR) -> int:
+    return gt.ungrounded(text, source, max_year)
 
 
 class NumbersTest(unittest.TestCase):
@@ -46,17 +65,17 @@ class NumbersTest(unittest.TestCase):
                                   ("1.234", "1,234"), ("3 643 376", "3 643 376"),
                                   ("2 500", "2,500"), ("0,05", "0.05")):
             with self.subTest(summary=summary):
-                self.assertEqual(gt.ungrounded(summary, abstract), 0)
+                self.assertEqual(ungrounded(summary, abstract), 0)
 
     def test_a_number_not_in_the_source_is_counted(self):
-        self.assertEqual(gt.ungrounded("1,4 e 7", "1·4 e 3"), 1)
-        self.assertEqual(gt.ungrounded("14", "1·4"), 1)  # 1·4 is never fourteen
-        self.assertEqual(gt.ungrounded("3", "3 643 376"), 1)  # a group alone is not a number of the source
+        self.assertEqual(ungrounded("1,4 e 7", "1·4 e 3"), 1)
+        self.assertEqual(ungrounded("14", "1·4"), 1)  # 1·4 is never fourteen
+        self.assertEqual(ungrounded("3", "3 643 376"), 1)  # a group alone is not a number of the source
 
     def test_hidden_or_foreign_digits_are_still_numbers(self):
-        self.assertEqual(gt.ungrounded("1​2 crianças", "Abstract with 7."), 1)
-        self.assertEqual(gt.ungrounded("１２ crianças", "12 children"), 0)
-        self.assertEqual(gt.ungrounded("١٢ crianças", "7 children"), 1)
+        self.assertEqual(ungrounded("1​2 crianças", "Abstract with 7."), 1)
+        self.assertEqual(ungrounded("１２ crianças", "12 children"), 0)
+        self.assertEqual(ungrounded("١٢ crianças", "7 children"), 1)
 
     def test_names_with_digits_are_not_numbers(self):
         for text in ("COVID-19", "H5N1", "IL-6", "SARS-CoV-2"):
@@ -65,12 +84,47 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(len(gt.numbers("5 mg e fase 3")), 2)
 
     def test_decimals_are_compared_as_written(self):
-        self.assertEqual(gt.ungrounded("1.500 crianças", "a dose of 1.5"), 1)  # 1.500 may be 1500 in Portuguese
-        self.assertEqual(gt.ungrounded("1.500 crianças", "1,500 children"), 0)
-        self.assertEqual(gt.ungrounded("pós-37 semanas", "after 36 weeks"), 1)  # a lowercase word and hyphen
-        self.assertEqual(gt.ungrounded("½ dose", "one dose"), 2)  # NFKC: 1⁄2
-        self.assertEqual(gt.ungrounded("9" * 5000, "7"), 1)  # a huge digit run is a finding, not a crash
+        self.assertEqual(ungrounded("1.500 crianças", "a dose of 1.5"), 1)  # 1.500 may be 1500 in Portuguese
+        self.assertEqual(ungrounded("1.500 crianças", "1,500 children"), 0)
+        self.assertEqual(ungrounded("pós-37 semanas", "after 36 weeks"), 1)  # a lowercase word and hyphen
+        self.assertEqual(ungrounded("½ dose", "one dose"), 2)  # NFKC: 1⁄2
+        self.assertEqual(ungrounded("9" * 5000, "7"), 1)  # a huge digit run is a finding, not a crash
         self.assertEqual(len(gt.numbers("×-5")), 1)
+
+    def test_a_shortened_year_range_gives_its_end_year(self):
+        self.assertEqual(ungrounded(BMJ_SUMMARY, BMJ_SOURCE), 0)  # the F2-17 false block
+        for source in ("born in 2000-21", "born in 2000–21", "born in 2000/21", "born in 2000‐21",
+                       "born in 2000‑21", "born in ２０００-２１", "born in 2000-2\u200b1"):
+            with self.subTest(source=source):
+                self.assertEqual(ungrounded("nascidas entre 2000 e 2021", source), 0)
+        self.assertEqual(ungrounded("1999", "from 1998-99"), 0)
+        self.assertEqual(ungrounded("2030", "the 2021-30 plan"), 0)
+        self.assertEqual(ungrounded("2099", "2000-99"), 0)  # the end year is not capped, only the first one
+
+    def test_other_ranges_are_not_expanded(self):
+        self.assertEqual(ungrounded("2000 e 2031", "born in 2000-21"), 1)
+        for text, source, max_year in (("2012", "aged 5-12", MAX_YEAR),
+                                       ("2019", "from 2021-19", MAX_YEAR),  # not a later year
+                                       ("1903", "from 1998-03", MAX_YEAR),
+                                       ("1875", "from 1850-75", MAX_YEAR),  # before 1900
+                                       ("2035", "from 2030-35", 2027),  # after the run's year
+                                       ("2021", "code 2000-213", MAX_YEAR),
+                                       ("2021", "code 12000-21", MAX_YEAR),
+                                       ("2021", "code A2000-21", MAX_YEAR),
+                                       ("2021", "value 1.2000-21", MAX_YEAR),
+                                       ("2021", "value 2000-21,5", MAX_YEAR),
+                                       ("2021", "from 2000 - 21", MAX_YEAR),
+                                       ("2011", "registered 2001-11-30", MAX_YEAR),  # a date, not a range
+                                       ("2012", "on 2005-12-01", MAX_YEAR),
+                                       ("2004", "on 2003/04/15", MAX_YEAR),
+                                       ("2021", "item 2000-21-5", MAX_YEAR),
+                                       ("2021", "on 15/2000-21", MAX_YEAR)):
+            with self.subTest(source=source):
+                self.assertEqual(ungrounded(text, source, max_year), 1)
+
+    def test_rounded_counts_and_derived_bounds_still_fail(self):
+        self.assertEqual(ungrounded(BMJ_ROUNDED, BMJ_SOURCE), 1)  # the 3,6 of F0-08 run 3
+        self.assertEqual(ungrounded("6 a 11 anos", "children aged 6 to <12 years"), 1)
 
     def test_tier2_keeps_dates_only(self):
         for text in ("Publicado em 2026-11-27.", "Em 27/11/2026.", "Desde 1º de março de 2026.",
@@ -198,6 +252,22 @@ class RunGateTest(tg.RunCase):
     def test_unsupported_number(self):
         self.assert_blocked(tg.item("artigo", 1, resultado="Participaram 130 crianças."),
                             "content: 1 number(s) in resultado not in the abstract")
+
+    def test_shortened_year_range_in_the_abstract(self):
+        self.cands[0]["title"], self.cands[0]["abstract"] = BMJ_SOURCE.split(" PARTICIPANTS: ")
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+        title = self.cands[0]["title"]
+        code, log, _ = self.run_items(self.base() + [tg.item("artigo", 1, tituloOriginal=title, oQueFoiFeito=BMJ_SUMMARY)])
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", log[3])
+        self.assert_blocked(tg.item("artigo", 1, tituloOriginal=title, oQueFoiFeito="Nascidas entre 2000 e 2031."),
+                            "content: 1 number(s) in oQueFoiFeito not in the abstract")
+        ok = tg.item("artigo", 1, tituloOriginal=title)
+        code, _, _ = self.run_items(self.base() + [ok], resumo="Coorte de crianças nascidas entre 2000 e 2021.")
+        self.assertEqual(code, 0)  # the edition summary reads the placed article the same way
+        code, _, summary = self.run_items(self.base() + [ok], resumo="Coorte de crianças nascidas entre 2000 e 2031.")
+        self.assertEqual(code, generate.EXIT_NO_EDITION)
+        self.assertIn("1 number(s) in resumo neither a date nor in a placed article", summary)
 
     def test_tier2_number_other_than_a_date(self):
         self.assert_blocked(tg.item("alerta", 5, resultado="Foram 12 casos em 2026-11-20."),
@@ -446,6 +516,17 @@ class CheckContentTest(unittest.TestCase):
         code, err = self.run_check("--online", "2026-11-30-resumo.md", links=FakeCILinks(self.records))
         self.assertEqual(code, 1)
         self.assertIn("artigos[0]: content: 1 number(s) in resultado not in the abstract", err)
+
+    def test_shortened_year_range_in_the_refetched_abstract(self):
+        title, abstract = BMJ_SOURCE.split(" PARTICIPANTS: ")
+        rec = self.records["40000001"]
+        rec |= {"title": title, "abstract": f"{rec['abstract']} {abstract}"}  # the item's resultado needs the rest
+        self.write(self.items(oQueFoiFeito=BMJ_SUMMARY))
+        self.assertEqual(self.run_check("--online", "2026-11-30-resumo.md", links=FakeCILinks(self.records)), (0, ""))
+        self.write(self.items(oQueFoiFeito="Nascidas entre 2000 e 2031."))
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=FakeCILinks(self.records))
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[0]: content: 1 number(s) in oQueFoiFeito not in the abstract", err)
 
     def test_pubmed_url_resolves_its_pmid_directly(self):
         items = self.items()
