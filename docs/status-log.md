@@ -6,6 +6,21 @@ Newest entries first.
 
 ---
 
+### 2026-11-28 — F3-08: free-tier model survey
+
+A check of the docs under waiver W2, with no code and no API call: Google AI Studio and Groq, from their own pages, against the F0-08 run 3 shape (search call about 96,000 input tokens, write call about 37,000). Result in [`docs/spikes/F3-08-free-tier-models.md`](spikes/F3-08-free-tier-models.md).
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| Candidate list checked against current model pages | Groq's deprecations page shuts down every Llama 4 and Qwen3 model named in the request; `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` remain. Google lists `gemini-3.8-flash` and `gemini-3.5-flash-lite` as Stable and free |
+| Card, limits, schema, context, search, training, terms per candidate | One table per provider in the spike doc, with the pages read. Gemini's Free limits are shown only in AI Studio and Groq's tab is not named, so both console checks stay open for F3-09 |
+| Checked against one production run | Groq's 8K tokens a minute is below either call; Gemini's free tier has no grounding on current Flash models and no domain allow list. `gemini-3.8-flash` is the only drop-in candidate, for the write call |
+| Result names the F3-09 candidates and roles | `gemini-3.8-flash` (write call or fallback), `gemini-3.5-flash-lite` below it; Groq only with one call per candidate. The search call stays on Claude, so a free write call saves at most US$0.150 a run |
+
+Both providers' terms bar medical advice. Filipe decided on the same day that the site falls outside them: it is reference content for physicians, not advice to individuals.
+
 ### 2026-11-28 — F1-08: RSS feed
 
 Filipe confirmed the D10 gate on 2026-11-28: the main user reads through a feed reader. The build now writes `/rss.xml` (RSS 2.0) from `src/pages/rss.xml.ts`, which passes the collection to the pure builder `src/lib/feed.ts`. The feed lists the last 20 editions in `status: publicado`, newest first, with ties ordered by id. Each item has a title, a link and a permalink guid on `siteUrl` (`src/config/feed.json`, `https://pedsletter.pages.dev` until F4-02), a UTC `pubDate`, and a description. The description is the `resumo` with each dose marked "(confira no artigo)", followed by the exact AI notice. The channel description carries the AI notice and the audience notice. No edition body goes into the feed. Every text value is XML-escaped, and characters XML forbids are dropped before the dose marking, so they cannot hide a dose. The dose regex moved to `src/lib/dose.ts`, shared by the body plugin and the feed, and the mark text moved to `src/config/dose-patterns.json` (`mark`). Every page's head links the feed for autodiscovery.
