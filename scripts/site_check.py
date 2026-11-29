@@ -21,7 +21,7 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
 - the RSS feed (F1-08) exists at the path in `src/config/feed.json`, parses as
   XML with no DOCTYPE, has an `rss` root of version 2.0 and one `channel`
   whose description holds both notices, and at most `limite` items, each with
-  a title, a link under `siteUrl`, a matching guid and a description holding
+  a title, a link under `siteUrl` to a page in the build, a matching guid and a description holding
   the AI notice, where every dose from `dose-patterns.json` is followed by its
   mark. The `/*` header rule above covers its `X-Robots-Tag`.
 
@@ -292,6 +292,8 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, f"item {n}: no title"))
         if not link.startswith(prefix):
             out.append(Finding(rel, f"item {n}: link outside {prefix}"))
+        elif not (dist / link[len(prefix):] / "index.html").is_file():
+            out.append(Finding(rel, f"item {n}: link has no page in the build"))
         if _text(item, "guid") != link:
             out.append(Finding(rel, f"item {n}: guid differs from the link"))
         description = _text(item, "description")

@@ -64,6 +64,11 @@ class SiteCheckTest(unittest.TestCase):
         self.write("_headers", HEADERS)
         self.write("robots.txt", ROBOTS)
         self.write(FEED, rss(item(1), item(2)))
+        self.pages(1, 2)
+
+    def pages(self, *ns):
+        for n in ns:
+            self.write(f"edicoes/e{n}/index.html", page(ai=True))
 
     def write(self, rel, text):
         path = self.dist / rel
@@ -294,10 +299,12 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails(FEED, "channel description")
 
     def test_feed_over_limit(self):
+        self.pages(*range(RULES.feed.limit + 1))
         self.write(FEED, rss(*(item(n) for n in range(RULES.feed.limit + 1))))
         self.assertFails(FEED, "more than")
 
     def test_feed_at_limit_passes(self):
+        self.pages(*range(RULES.feed.limit))
         self.write(FEED, rss(*(item(n) for n in range(RULES.feed.limit))))
         self.assertEqual(self.findings(), [])
 
@@ -306,6 +313,10 @@ class SiteCheckTest(unittest.TestCase):
             with self.subTest(link=link):
                 self.write(FEED, rss(item(1, link=link)))
                 self.assertFails(FEED, "item 1: link outside")
+
+    def test_feed_link_without_page(self):
+        self.write(FEED, rss(item(1), item(3)))
+        self.assertFails(FEED, "item 2: link has no page")
 
     def test_feed_item_without_title_or_matching_guid(self):
         self.write(FEED, rss(item(1, title=""), item(2, guid=f"{SITE}/outro/")))

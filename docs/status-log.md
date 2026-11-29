@@ -6,6 +6,20 @@ Newest entries first.
 
 ---
 
+### 2026-11-28 — F1-08: RSS feed
+
+Filipe confirmed the D10 gate on 2026-11-28: the main user reads through a feed reader. The build now writes `/rss.xml` (RSS 2.0) from `src/pages/rss.xml.ts`, which passes the collection to the pure builder `src/lib/feed.ts`. The feed lists the last 20 editions in `status: publicado`, newest first, with ties ordered by id. Each item has a title, a link and a permalink guid on `siteUrl` (`src/config/feed.json`, `https://pedsletter.pages.dev` until F4-02), a UTC `pubDate`, and a description. The description is the `resumo` with each dose marked "(confira no artigo)", followed by the exact AI notice. The channel description carries the AI notice and the audience notice. No edition body goes into the feed. Every text value is XML-escaped, and characters XML forbids are dropped before the dose marking, so they cannot hide a dose. The dose regex moved to `src/lib/dose.ts`, shared by the body plugin and the feed, and the mark text moved to `src/config/dose-patterns.json` (`mark`). Every page's head links the feed for autodiscovery.
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| Valid RSS with only published editions, the last 20 | `tests/feed.test.mjs` (Node's runner, part of `make test`) feeds in 21 published editions plus withdrawn ones and gets exactly 20 out, newest first, with none withdrawn. `site_check.py` parses the built feed and fails on malformed XML, a DOCTYPE, a wrong root, more than 20 items, or a missing feed, with a unit case for each. The fixture feed lists the published edition and nothing of the withdrawn one |
+| Each item with title, link and the AI notice | Unit test and fixture build. `site_check.py` also fails an item with no title, a link off `siteUrl` or with no page in the build, a guid that differs from the link, a missing AI notice, or a dose without its mark. A hand-broken fixture feed failed with "AI notice missing" and "1 dose(s) without the mark" |
+| `X-Robots-Tag: noindex` on the feed | The `/*` rule in `public/_headers` covers it, and `site_check.py` fails if any rule detaches it (unit case on `/rss.xml`). On the branch preview, `/rss.xml` answered 200 with `x-robots-tag: noindex, nofollow`, `content-security-policy: script-src 'none'` and `content-type: application/xml`, and parsed as RSS 2.0 with 0 items, since `src/content/posts/` is empty |
+
+Also run: `make lint`, `make build`, `make site-check`, `make fixture-check`, `make docs-lint` and `make authorship` with a placeholder name. Not covered: doses in edition titles and in the home page summary (a follow-up issue), and readers that keep a withdrawn item in their cache (F2-07). When F4-02 moves to the final domain, every guid changes and readers show the items again. Size seen Md: about 440 hand-written lines with the tests, over the Sm limit.
+
 ### 2026-11-28 — F1-04: layout, pages and notices
 
 The site has a layout (site name, nav to Sobre, Aviso and Privacidade, the audience notice in the footer), a home page listing every edition in `status: publicado` newest first after the AI notice, an edition page at `/edicoes/<file id>/` (title, date, AI notice, body, then the sources with link, source, type and access), and the three pt-BR pages Filipe approved. Editions are an Astro content collection (`src/content.config.ts`) with a loose schema; F2-01 owns the field rules. A withdrawn edition gets no page and no home entry until F2-07. An item URL becomes a link only when it is `https://`; dates are formatted in UTC.
