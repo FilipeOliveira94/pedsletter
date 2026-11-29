@@ -19,7 +19,7 @@ Checks:
 | Checked against one production run | Groq's 8K tokens a minute is below either call; Gemini's free tier has no grounding on current Flash models and no domain allow list. `gemini-3.8-flash` is the only drop-in candidate, for the write call |
 | Result names the F3-09 candidates and roles | `gemini-3.8-flash` (write call or fallback), `gemini-3.5-flash-lite` below it; Groq only with one call per candidate. The search call stays on Claude, so a free write call saves at most US$0.150 a run |
 
-Open: the providers' terms against medical advice, for Filipe (`PROJECT_STATUS.md`).
+Both providers' terms bar medical advice. Filipe decided on the same day that the site falls outside them: it is reference content for physicians, not advice to individuals.
 
 ### 2026-11-28 — F1-03: non-indexable site
 

@@ -58,7 +58,7 @@ A candidate is measured against run 3 of F0-08 ([`F0-08-api-trial.md`](F0-08-api
 - **A free write call saves at most US$0.150 a run,** about US$1.95 a month at 13 runs. The search call stays on Claude and costs US$0.198 a run (about US$2.57 a month).
 - **Reaching zero means replacing the search call,** not only the model. A deterministic tier 2 collection (feeds or pages fetched from the ADR-001 hosts, which F3-07 already weighs) would leave only the write call, which Gemini could then take.
 - **Google's free tier trains on the prompt and output, and humans may read them.** The inputs are public abstracts and the outputs are published anyway, so nothing sensitive is in them. The system prompt and the schema would be seen too.
-- **Both providers' terms bar medical advice.** The site publishes literature summaries for professionals, with the AI notice and no dose recommendation (§4), not advice to patients. Whether that is enough under Google's "clinical practice, to provide medical advice" clause is Filipe's call before F3-09 (open question in `PROJECT_STATUS.md`).
+- **Both providers' terms bar medical advice.** The site publishes literature summaries for professionals, with the AI notice and no dose recommendation (§4), not advice to patients. Filipe decided on 2026-11-28 that the site falls outside both clauses: it gives no advice to individuals and is reference content for physicians.
 
 ## Still to check in the consoles
 
