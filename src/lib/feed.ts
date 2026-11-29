@@ -27,14 +27,19 @@ const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;"
 // Characters XML 1.0 forbids, and lone surrogates: dropped, or the feed fails to parse.
 const INVALIDOS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-export function escaparXml(texto: string): string {
-  return texto.replace(INVALIDOS, "").replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
+export function limparXml(texto: string): string {
+  return texto.replace(INVALIDOS, "");
 }
 
-// A summary is AI text: each dose gets the visible mark as plain text.
+export function escaparXml(texto: string): string {
+  return limparXml(texto).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
+}
+
+// A summary is AI text: each dose gets the visible mark as plain text. The
+// text is cleaned first, so a character dropped later cannot hide a dose.
 export function marcarDoses(texto: string, dose: RegExp, aviso: string): string {
   if (!dose.global) throw new Error("the dose regex must be global");
-  return texto.replace(dose, (m) => `${m} (${aviso})`);
+  return limparXml(texto).replace(dose, (m) => `${m} (${aviso})`);
 }
 
 // Published editions only, newest first (ties by id), at most `limite`.

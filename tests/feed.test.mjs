@@ -11,7 +11,7 @@ const avisos = config("avisos.json");
 const feed = config("feed.json");
 const doses = config("dose-patterns.json");
 const DOSE = new RegExp(doses.patterns.map((p) => `(?:${p})`).join("|"), `g${doses.flags}`);
-const MARCA = "confira no artigo";
+const MARCA = doses.mark;
 
 const opcoes = {
   siteUrl: feed.siteUrl,
@@ -85,6 +85,8 @@ test("a dose in the summary gets the visible mark; a lab value does not", () => 
   const [item] = items(montarFeed([edicao(4, { resumo: "Usou 50 mg/kg/dia; hemoglobina de 10 g/dL." })], opcoes));
   assert.equal(field(item, "description"), `Usou 50 mg/kg/dia (${MARCA}); hemoglobina de 10 g/dL. ${avisos.curadoriaIA}`);
   assert.equal(marcarDoses("de 5 a 10 mg/kg e 1 g/dia", DOSE, MARCA), `de 5 a 10 mg/kg (${MARCA}) e 1 g/dia (${MARCA})`);
+  // A character the XML step drops cannot hide a dose from the mark.
+  assert.equal(marcarDoses("10\u0001 mg/kg e 5\u0000 mg", DOSE, MARCA), `10 mg/kg (${MARCA}) e 5 mg (${MARCA})`);
   assert.throws(() => marcarDoses("1 mg", new RegExp(doses.patterns[0], "i"), MARCA));
 });
 

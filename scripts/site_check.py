@@ -22,11 +22,12 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   XML with no DOCTYPE, has an `rss` root of version 2.0 and one `channel`
   whose description holds both notices, and at most `limite` items, each with
   a title, a link under `siteUrl`, a matching guid and a description holding
-  the AI notice. The `/*` header rule above covers its `X-Robots-Tag`.
+  the AI notice, where every dose from `dose-patterns.json` is followed by its
+  mark. The `/*` header rule above covers its `X-Robots-Tag`.
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
-from `src/config/feed.json`.
+from `src/config/feed.json` and `src/config/dose-patterns.json`.
 
 `noindex` is required whatever `indexavel` says: this check is the guard until
 phase 9, and F9-04 changes it together with the switch in `site.ts`.
@@ -86,6 +87,8 @@ class Rules:
     ai_notice_paths: list[str] = field(default_factory=list)
     script_allowed_paths: list[str] = field(default_factory=list)
     feed: FeedRules | None = None
+    dose: re.Pattern[str] | None = None
+    dose_mark: str = ""
 
 
 def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
@@ -93,11 +96,16 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         avisos = json.loads((config_dir / "avisos.json").read_text(encoding="utf-8"))
         paths = json.loads((config_dir / "site-check.json").read_text(encoding="utf-8"))
         feed = json.loads((config_dir / "feed.json").read_text(encoding="utf-8"))
+        doses = json.loads((config_dir / "dose-patterns.json").read_text(encoding="utf-8"))
+        if doses["flags"] != "i":
+            raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         rules = Rules(
             avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"]},
             ai_notice_paths=list(paths["aiNoticePaths"]),
             script_allowed_paths=list(paths["scriptAllowedPaths"]),
             feed=FeedRules(str(feed["siteUrl"]).rstrip("/"), str(feed["path"]), int(feed["limite"])),
+            dose=re.compile("|".join(f"(?:{p})" for p in doses["patterns"]), re.IGNORECASE),
+            dose_mark=str(doses["mark"]),
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SetupError(f"cannot read the site-check config: {exc}") from exc
@@ -286,8 +294,14 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, f"item {n}: link outside {prefix}"))
         if _text(item, "guid") != link:
             out.append(Finding(rel, f"item {n}: guid differs from the link"))
-        if ai not in _text(item, "description"):
+        description = _text(item, "description")
+        if ai not in description:
             out.append(Finding(rel, f"item {n}: AI notice missing"))
+        if rules.dose is not None:
+            mark = f" ({rules.dose_mark})"
+            unmarked = [m.group(0) for m in rules.dose.finditer(description) if not description.startswith(mark, m.end())]
+            if unmarked:
+                out.append(Finding(rel, f"item {n}: {len(unmarked)} dose(s) without the mark"))
     return out
 
 

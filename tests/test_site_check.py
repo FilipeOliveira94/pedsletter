@@ -33,9 +33,10 @@ SITE = RULES.feed.site_url
 FEED = RULES.feed.path
 
 
-def item(n, link=None, notice=True, title=None, guid=None):
+def item(n, link=None, notice=True, title=None, guid=None, resumo=None):
     link = link or f"{SITE}/edicoes/e{n}/"
-    desc = f"Resumo {n}. {CURADORIA}" if notice else f"Resumo {n}."
+    resumo = resumo or f"Resumo {n}."
+    desc = f"{resumo} {CURADORIA}" if notice else resumo
     return (f"<item><title>{f'Edição {n}' if title is None else title}</title><link>{link}</link>"
             f"<guid isPermaLink=\"true\">{guid or link}</guid><description>{desc}</description></item>")
 
@@ -311,6 +312,14 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails(FEED, "item 1: no title")
         self.assertFails(FEED, "item 2: guid")
 
+    def test_feed_dose_without_mark(self):
+        self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia e 10 mg/kg (confira no artigo).")))
+        self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
+
+    def test_feed_dose_with_mark_passes(self):
+        self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia (confira no artigo); 10 g/dL.")))
+        self.assertEqual(self.findings(), [])
+
     def test_feed_header_detach_fails(self):
         self.write("_headers", HEADERS + f"/{FEED}\n  ! X-Robots-Tag\n")
         self.assertFails("_headers", "detaches x-robots-tag")
@@ -327,6 +336,7 @@ class RealConfigTest(unittest.TestCase):
     def test_feed_config(self):
         self.assertTrue(SITE.startswith("https://"))
         self.assertEqual((FEED, RULES.feed.limit), ("rss.xml", 20))
+        self.assertEqual(RULES.dose_mark, "confira no artigo")
 
 
 if __name__ == "__main__":

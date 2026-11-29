@@ -1,4 +1,5 @@
 import avisosJson from "./avisos.json";
+import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
 
 // Site configuration. The single indexing switch lives here (AGENTS.md §5).
@@ -25,7 +26,7 @@ export const fixtureMode = "fixtures";
 export const fixturePostsDir = "./tests/fixtures/posts";
 
 // Mark and hover text beside each dose in an edition body (F1-04, F0-11).
-export const doseAviso = "confira no artigo";
+export const doseAviso = dosePatterns.mark;
 
 // Mandatory notices (AGENTS.md §4). Exact wording; do not edit. The text lives
 // in avisos.json so that scripts/site_check.py checks the same copy (F1-03).
