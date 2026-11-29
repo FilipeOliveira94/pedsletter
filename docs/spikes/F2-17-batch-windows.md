@@ -49,7 +49,7 @@ F2-18 (merged 2026-11-29) makes the number check read a shortened year range as 
 | F2-12 live | 7 | 6 | 0 | Edition written. The BMJ item passes; the edition was already full |
 | New window | 8 | 6 | 0 | No edition: the derived "11" in the edition summary (true block). The BMJ item passes |
 
-Every remaining block is correct under the content rule, so the acceptance is met. The new window's block costs a whole edition for one derived number in the summary. A prompt change (copy ranges and counts as the article writes them, never rounded or derived) would avoid both remaining blocks at the source; it needs an eval run and has no issue yet.
+Every remaining block is correct under the content rule, so the acceptance is met. The new window's block costs a whole edition for one derived number in the summary. A prompt change (copy ranges and counts as the article writes them, never rounded or derived) would avoid both remaining blocks at the source; it is F2-20, opened on 2026-11-29 and not started yet.
 
 ## Operational notes
 
