@@ -1,0 +1,9 @@
+{
+ "_comment": "Recorded-shape reply of the write call; fictional.",
+ "stop_reason": "end_turn",
+ "text": "{\"titulo\": \"Edição fictícia\", \"resumo\": \"Edição fictícia do teste offline.\", \"tags\": [\"teste\"], \"artigos\": [{\"categoria\": \"artigo\", \"tipo\": \"coorte\", \"titulo\": \"Item fictício 1\", \"fonte\": \"Pediatrics\", \"url\": \"https://doi.org/10.0000/ficticio-1\", \"publicadoEm\": \"\", \"acesso\": \"apenas resumo\", \"porqueImporta\": \"Texto fictício.\", \"oQueFoiFeito\": \"Texto fictício.\", \"resultado\": \"Texto fictício.\", \"limitacoes\": \"Texto fictício.\", \"candidato\": \"41000001\"}, {\"categoria\": \"artigo\", \"tipo\": \"coorte\", \"titulo\": \"Item fictício 2\", \"fonte\": \"Pediatrics\", \"url\": \"https://doi.org/10.0000/ficticio-2\", \"publicadoEm\": \"\", \"acesso\": \"apenas resumo\", \"porqueImporta\": \"Texto fictício.\", \"oQueFoiFeito\": \"Texto fictício.\", \"resultado\": \"Texto fictício.\", \"limitacoes\": \"Texto fictício.\", \"candidato\": \"41000002\"}, {\"categoria\": \"alerta\", \"tipo\": \"coorte\", \"titulo\": \"Item fictício 9\", \"fonte\": \"OMS\", \"url\": \"https://www.who.int/news/item/alerta-ficticio\", \"publicadoEm\": \"2026-11-27\", \"acesso\": \"texto completo\", \"porqueImporta\": \"Texto fictício.\", \"oQueFoiFeito\": \"Texto fictício.\", \"resultado\": \"Texto fictício.\", \"limitacoes\": \"Texto fictício.\", \"candidato\": \"\"}]}",
+ "usage": {
+  "input_tokens": 5000,
+  "output_tokens": 2000
+ }
+}

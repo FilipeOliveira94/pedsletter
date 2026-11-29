@@ -64,6 +64,8 @@ flowchart LR
 
 The model has no tool that writes to the repository; fetched text is treated as data. If generation fails, Filipe can upload a file by hand at step 4 and nothing else changes.
 
+Generation (F2-12) is `pipeline/generate.py`, run by the `Generate edition` workflow on manual dispatch until F2-09. It makes two calls. Call A, the search call, runs Haiku 5.5 with web search restricted to the tier 2 domains and returns notes. Call B, the write call, runs Sonnet 5.5 with no tools and returns structured output, with the candidates and the notes sent as escaped JSON data. Models, effort, `max_tokens`, prices, the per-run cap (US$1.00) and the slots live in `src/config/generation.json`; the prompts are in `pipeline/prompts/`. `pipeline/budget.py` checks each request's worst case against the cap before sending it, and `pipeline/edition.py` checks each item, applies the slots and writes the file with a YAML serializer. The file is written only if `validate_posts.validate_post` passes. The run uploads its inputs, selection log, metrics and edition as a 7-day artifact; logs, the job summary and `pr-body.md` carry counts, IDs and costs only.
+
 ### Edition format
 
 Markdown with YAML frontmatter, one file per edition, named `YYYY-MM-DD-resumo.md`. Field names, values and the sample text stay in Portuguese: they are identifiers and site content.

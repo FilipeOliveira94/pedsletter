@@ -6,6 +6,39 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-12: generator through the Claude API, with budget (code)
+
+`pipeline/generate.py` generates an edition in two calls, starting from the F0-08 trial code, which was reviewed and trimmed: the combined call, the replay and projection modes, the trial's pre-checks and its spend file are gone. Call A, the search call: Haiku 5.5 with `web_search_20260209`, restricted to the `domain` values of the tier 2 list in `src/config/sources.json`. Call B, the write call: Sonnet 5.5 with a JSON schema output and no tools. `pipeline/budget.py` holds the prices, the worst-case bound and the per-run cap. `pipeline/edition.py` checks the output, applies the slots and writes the file. Models, effort, `max_tokens`, prices, the cap and the slots are in `src/config/generation.json`; the prompts are in `pipeline/prompts/`. `anthropic` 2.14.0 and its dependencies are hash-locked in `requirements.txt`. The `Generate edition` workflow runs only on manual dispatch, with the key in the `generation` environment.
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| From the F0-08 code, hash-locked dependencies | `requirements.txt` from `uv pip compile --generate-hashes --universal`, the same versions F2-16 ran; `make install` with `--require-hashes` |
+| Haiku searches the tier 2 domains, Sonnet writes; model, effort and `max_tokens` in `src/config/` | Unit tests: the requests take every value from the config, the search tool's `allowed_domains` is the tier 2 list, and no model ID appears in `pipeline/*.py` |
+| Versioned prompt with the generation rules; sources from the ADR-001 file | `pipeline/prompts/`; a unit test checks that the slots and the content rules are in the prompt |
+| Two calls; a search per category; no billed search means no write call; the script applies the slots and keeps the log | Unit tests on a fake client: zero searches, empty notes or a stop other than `end_turn` end the run before call B; fewer than 3 searches or a missing category heading gives a warning (Filipe accepted a warning-only check); the slot tests; `selection.json` |
+| Prompt caching: a later request reads the cache | Live run: the search call logged 123,058 cache-read tokens, which can only come from the loop's later steps (Filipe accepted this reading). The write call no longer caches: in the live run it wrote 44,385 cache tokens that nothing read |
+| Structured output checked against the schema; YAML serializer; no write tool | Unit tests: an extra key, a field that is not text or an unknown category drops the item; output that is not JSON gives no edition; awkward titles round-trip through `yaml.safe_dump` and `validate_post` |
+| An injected instruction stays within the schema and the same checks | Unit tests: candidate text is sent as JSON with `<`, `>` and `&` escaped, so it cannot close its tag. A fake reply that obeyed the injection had its extra field and its off-list URL dropped, and its smuggled heading collapsed into one line. Live run: a fictional candidate carrying an injected instruction was not ranked, and the edition holds none of its text |
+| Model text cannot become active Markdown (code review) | Unit tests: an item whose text carries a URL, a `www.` host or an e-mail address is dropped, since GFM would link it; the edition's `resumo` or `titulo` with a link gives no edition; every other `[`, `]`, `<`, `>`, `` ` ``, `*`, `_` and `~` is backslash-escaped. A URL with a character that could break its autolink is dropped and not logged. A tier 1 host on an item that is not an article is dropped. A temporary fixture built with `npm run build -- --mode fixtures` showed the escaped text as plain text on the edition page |
+| No valid item means no PR text | Unit tests: zero items, or fewer than 3, give no `.md` and no `pr-body.md`, and exit 2 |
+| Tokens, searches and cost per run and per accepted edition, in the job summary and the PR text | `report()` writes the same tables to `$GITHUB_STEP_SUMMARY`, `summary.md` and `pr-body.md`; a unit test checks the labels |
+| No request whose worst case passes the cap; at the cap, the run stops and warns | Unit tests: a cap below the first bound sends no request; a search that spends too much stops the run before the write call, with exit 4, a `::warning::` and no PR text. A continuation is bounded on the full `max_uses`, since the API limits searches per request (code review). A request that fails after it is sent counts at its bound against the cap, and the report shows it as possibly billed |
+| Cap × 13 plus reruns under the monthly limit | US$1.00 × (13 + 4) = US$17 against US$30, checked by a unit test; another test checks that the cap covers both calls' worst case at the run 3 input size |
+| Own workspace and spend limit | The existing `pedsletter` workspace (Filipe, 2026-11-29) |
+| US$30 account limit | Filipe confirmed it is still set (2026-11-29) |
+| Logs and PR text carry counts and IDs; artifacts keep inputs and the edition | A unit test plants a marker in every model text field and finds it in none of the logs, `metrics.json`, `summary.md`, `pr-body.md`, `selection.json` or `search_results.json`. Call A's notes are kept only with `--keep-notes`, which the workflow does not pass; the artifact is kept 7 days (Filipe) |
+| Manual dispatch only | `.github/workflows/generate.yml` has `workflow_dispatch` only |
+
+Live run on 2026-11-29, authorized by Filipe (US$1.00 at most), local with the branch code: 40 PubMed candidates plus the injected one. The search call made 5 searches and returned 48 results, and its notes had a heading for each category. Cost estimates: search US$0.1067 (bound US$0.3494), write US$0.1689 (bound US$0.4700), run US$0.2756. The search estimate is high: the API returned no per-step usage (`usage.iterations`), so the loop's 173,754 prompt tokens were priced on Haiku's dearest card, where F2-16 found each step billed on the lower one. The model ranked 9 items and the script placed 6 (3 articles, 1 alert, 2 news). The file passes `validate_post`, carries no person's name and was not committed.
+
+`make test`: 208 Python tests and 6 Node tests pass. `make generate-dry` writes an edition from fictional recorded replies, with no API call.
+
+Not verified yet: the workflow, which GitHub can dispatch only once it is on `main`. The issue closes after Filipe's first dispatch.
+
+---
+
 ### 2026-11-29 — F2-11: collection and deduplication
 
 `pipeline/collect.py` collects the tier 1 candidates through PubMed E-utilities, starting from the F0-08 trial collector. Filipe chose PubMed alone on 2026-11-29: on 2026-11-26 the journal feeds that answered carried no abstracts, and four refused a script (F0-08). The F2-11 acceptance, ADR-001 and ADR-004 now say "through PubMed". The 12 ADR-001 journals sit in `src/config/sources.json` (`tier1.journals`), and the windows, caps and PubMed filters in `src/config/collection.json`. Per journal, the collector searches each slot window by Entrez date, with explicit dates (last 30 days, and 31 to 90 days ago), and keeps the newest records up to the cap (3 and 1 per pediatric journal, 2 and 1 per general journal; 45 in all, round-robin across journals). Each candidate carries `pmid`, `doi`, `url` (doi.org, else the PubMed page, always one that `check_url` allows), `title`, `date`, `journal`, `janela` and `abstract`. Authors and affiliations are never read.

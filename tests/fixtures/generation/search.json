@@ -1,0 +1,19 @@
+{
+ "_comment": "Recorded-shape reply of the search call; fictional.",
+ "stop_reason": "end_turn",
+ "text": "diretriz\n- nada na janela\nalerta\n- https://www.who.int/news/item/alerta-ficticio, Alerta fictício, OMS, 2026-11-27.\nnoticia\n- nada na janela\n",
+ "results": [
+  {
+   "url": "https://www.who.int/news/item/alerta-ficticio",
+   "title": "Alerta fictício",
+   "page_age": null
+  }
+ ],
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 800,
+  "cache_creation_input_tokens": 4000,
+  "cache_read_input_tokens": 9000,
+  "web_search_requests": 3
+ }
+}
