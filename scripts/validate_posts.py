@@ -41,8 +41,8 @@ FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-resumo\.md$")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.DOTALL)
 ITEM_TEXT_FIELDS = ("titulo", "fonte", "url", "tipo", "acesso")
 # A plain DNS name: lowercase labels of letters, digits and inner hyphens, with
-# no trailing dot. Rejects `\\`, `%` and anything else a browser could read as
-# a different host (`https://evil.com\\.who.int/` opens evil.com).
+# no trailing dot. Rejects `\`, `%` and anything else a browser could read as
+# a different host (`https://evil.com\.who.int/` opens evil.com).
 HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$")
 
 
@@ -99,7 +99,7 @@ def check_url(url: str, sources: dict) -> str | None:
     if parts.username is not None or parts.password is not None or port is not None:
         return "must have no user, password or port"
     host = parts.hostname or ""
-    if not HOST.match(host):
+    if not HOST.fullmatch(host):
         return f"host {host or '(none)'} is not a plain DNS name"
     # A browser collapses . and .. segments, so /saude/../x leaves the scope.
     if any(seg in (".", "..") for seg in unquote(parts.path).split("/")):

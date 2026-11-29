@@ -160,7 +160,7 @@ The initial commit got ahead on the README text and the first three ADRs. The is
 
 | ID | Title | Expected/Seen Risk | Expected/Seen Size | Depends on | Status | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
-| F2-01 | Post schema | Med/- | Sm/- | F1-04 | Not started | Given a file without `artigos` or with an item without `url`, then validation fails with a message that points to the field.<br>Given an item without `categoria` or with a value other than `artigo`, `diretriz`, `alerta` and `noticia`, then validation fails.<br>Given `status: retirado` without `motivoRetirada`, then validation fails.<br>Given an item whose `url` is not `https://` on an ADR-001 host, then validation fails. |
+| F2-01 | Post schema | Med/Med | Sm/Md | F1-04 | Delivered | Given a file without `artigos` or with an item without `url`, then validation fails with a message that points to the field.<br>Given an item without `categoria` or with a value other than `artigo`, `diretriz`, `alerta` and `noticia`, then validation fails.<br>Given `status: retirado` without `motivoRetirada`, then validation fails.<br>Given an item whose `url` is not `https://` on an ADR-001 host, then validation fails. |
 | F2-02 | Generation prompt | -/- | -/- | — | Withdrawn | Merged on 2026-11-26: the prompt into F2-12, the three-run check into F2-13. |
 | F2-03 | Link validation | -/- | -/- | — | Withdrawn | Merged into F2-13 on 2026-11-26. |
 | F2-04 | Block repeated or withdrawn articles | -/- | -/- | — | Withdrawn | Merged into F2-11 on 2026-11-26. |
