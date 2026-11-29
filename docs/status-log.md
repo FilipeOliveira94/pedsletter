@@ -6,6 +6,22 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-12: first `Generate edition` dispatch
+
+Filipe created the `generation` environment, added the `ANTHROPIC_API_KEY` secret from the `pedsletter` workspace and dispatched `Generate edition` once on `main` (run 46299860050, commit `c2fd5ad`). The GitHub API shows the environment with one deployment branch rule, `main`, and that one secret. Every step succeeded in 2m10s, and the run folder was uploaded as the 7-day artifact; nothing was pushed.
+
+| Call | Model | Searches | Cache write | Cache read | Estimated cost | Bound |
+| --- | --- | --- | --- | --- | --- | --- |
+| search | claude-haiku-5-5 | 4 | 45,421 | 48,831 | US$0.0507 | US$0.3494 |
+| write | claude-sonnet-5-5 | 0 | 0 | 0 | US$0.1423 | US$0.4687 |
+| run | | 4 | 45,421 | 48,831 | US$0.1930 | cap US$1.00 |
+
+40 candidates and 38 search results. The model ranked 6 items and the script placed all 6: 4 articles (2 in the 30-day slot, 1 in the 90-day slot, 1 in a free place), 1 guideline and 1 news item, no alert. No warning: 4 searches against the 3 asked for, and the notes had a heading for each category. The downloaded edition passes `scripts/validate_posts.py` and the authorship check with the blocked-name list; it was not committed, since publishing starts with F2-05 or a manual upload after F2-13.
+
+F2-12 is delivered: the workflow entry point that the code entry could not verify has now run.
+
+---
+
 ### 2026-11-29 — F2-12: generator through the Claude API, with budget (code)
 
 `pipeline/generate.py` generates an edition in two calls, starting from the F0-08 trial code, which was reviewed and trimmed: the combined call, the replay and projection modes, the trial's pre-checks and its spend file are gone. Call A, the search call: Haiku 5.5 with `web_search_20260209`, restricted to the `domain` values of the tier 2 list in `src/config/sources.json`. Call B, the write call: Sonnet 5.5 with a JSON schema output and no tools. `pipeline/budget.py` holds the prices, the worst-case bound and the per-run cap. `pipeline/edition.py` checks the output, applies the slots and writes the file. Models, effort, `max_tokens`, prices, the cap and the slots are in `src/config/generation.json`; the prompts are in `pipeline/prompts/`. `anthropic` 2.14.0 and its dependencies are hash-locked in `requirements.txt`. The `Generate edition` workflow runs only on manual dispatch, with the key in the `generation` environment.
