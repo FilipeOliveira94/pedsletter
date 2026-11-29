@@ -5,10 +5,10 @@
 | State | `approved` |
 | Opened | 2026-11-25 |
 | Decided | 2026-11-25 (Filipe, in the F0-07 planning thread) |
-| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08) |
+| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08); 2026-11-28 (Filipe's choice after F2-16: Haiku 5.5 searches, Sonnet 5.5 writes; recorded in F2-01) |
 | Owner | Filipe (product owner) |
 | Index ID | ADR-004 |
-| Related issues | F0-07, F0-08, F0-09, F2-05, F2-09, F2-11 to F2-13, F3-02, F3-05, F3-07, F7-08 |
+| Related issues | F0-07, F0-08, F0-09, F2-05, F2-09, F2-11 to F2-13, F2-16, F3-02, F3-05, F3-07, F7-08 |
 | Replaces | The Grok scheduled routine from the final plan (F0-02, F2-06) |
 | Replaced by | — |
 
@@ -20,7 +20,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 
 ## Decision
 
-- **Who writes:** a Python script in this repository calls the Claude API. It starts from the F0-08 trial code, which F2-11 to F2-13 review, and its dependencies are hash-locked (amended 2026-11-26, D6). The starting model is Claude Sonnet 5.5 (`claude-sonnet-5-5`). Changing the model is a config change, measured against the eval set (F3-05) before it is merged; the set is built before the first model or prompt change after F3-03.
+- **Who writes:** a Python script in this repository calls the Claude API. It starts from the F0-08 trial code, which F2-11 to F2-13 review, and its dependencies are hash-locked (amended 2026-11-26, D6). The starting models (amended 2026-11-28, F2-16): Claude Haiku 5.5 (`claude-haiku-5-5`) for the search call and Claude Sonnet 5.5 (`claude-sonnet-5-5`) for the write call, each set in `src/config/` (F2-12). Changing a model is a config change, measured against the eval set (F3-05) before it is merged; the set is built before the first model or prompt change after F3-03.
 - **Where it runs:** a scheduled GitHub Actions workflow, Monday, Wednesday and Friday morning (F2-09). The Anthropic API key exists only as a secret of that workflow.
 - **What it does:**
   1. Collect candidates from the ADR-001 sources: journals through their feeds and PubMed, and bodies and news through web search restricted to the ADR-001 domains. Collection is deterministic, keeps a record of URLs already seen, and runs without the model (F2-11).
@@ -31,7 +31,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 
   | Share | Rule |
   | --- | --- |
-  | Scheduled runs | F0-08's measured run cost × 13 |
+  | Scheduled runs | The measured run cost × 13: F0-08, then F2-16 for the chosen models, until F3-02 measures two weeks |
   | Development and eval runs | Message Batches API on recorded inputs |
   | Reserve | The rest; reruns come out of it |
 
@@ -46,7 +46,10 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 | Script calling the Claude API from GitHub Actions (chosen) | Reproducible, testable and versioned; the prompt and checks live in the repo; the cost is measured per run | Code to write and maintain; costs money | — |
 | Grok scheduled routine (final plan) | Plan already paid for; no code | Unverified ability to reach GitHub; prompt and output outside the repo; hard to test | Replaced by Filipe's decision to move to Claude |
 | Claude Code cloud scheduled task | No API cost on the subscription | Harder to pin, test and run in CI; tied to a personal account | Rejected for the pipeline; can still help during development |
-| Claude Opus 5.5 as the starting model | Strongest summaries | About twice Sonnet's cost | Filipe chose to try Sonnet first; Opus remains the fallback if the eval shows a gap |
+| Sonnet 5.5 for both calls (the starting choice until F2-16) | One model to configure; the only model F0-08 measured | US$0.348 a run, US$4.52 a month; F2-16's Haiku search matched it for less | Replaced on 2026-11-28 by Haiku search with Sonnet writing (F2-16) |
+| Haiku 5.5 for both calls | Cheapest: US$0.089 a run, US$1.16 a month (F2-16) | Filipe judged Sonnet's writing better, and he values its figures from quantitative studies | Rejected on 2026-11-28 (F2-16) |
+| Sonnet 5.5 search, Haiku 5.5 writing | US$0.209 a run, US$2.72 a month (F2-16) | Pays for the stronger model on the call where Haiku did as well, and the weaker one where it did worse | Rejected on 2026-11-28 (F2-16) |
+| Claude Opus 5.5 as the starting model | Strongest summaries | About twice Sonnet's cost | Filipe chose to try Sonnet first; Opus remains the fallback for the write call if the eval shows a gap |
 | Open web search without a source list | No list to maintain | Weak sources and invented articles become more likely in an unreviewed site | Rejected (ADR-001) |
 
 ## Consequences
@@ -65,9 +68,12 @@ The amendment comes from Filipe's decisions of 2026-11-26 on the plan review (D3
 
 F0-08 measured the cost on 2026-11-27 ([`docs/spikes/F0-08-api-trial.md`](../spikes/F0-08-api-trial.md)). A two-call run with 37 candidates and 8 searches cost US$0.348, US$4.52 a month at 13 runs, and the Console billed what the script computed (US$0.49 over three runs). Filipe approved the trial edition with Sonnet 5.5 and set the edition slots; gate G0 passed. The API accepted search and structured output in one call, but the workspace's web search limit was 0 at the time, so no search ran in it; Filipe chose two calls, and how one call behaves with working search is unmeasured.
 
+The 2026-11-28 amendment comes from F2-16 ([`docs/spikes/F2-16-haiku-trial.md`](../spikes/F2-16-haiku-trial.md)). Every mix of Haiku 5.5 and Sonnet 5.5 ran once on F0-08 run 3's candidates. Haiku's search did as well as Sonnet's (US$0.075 against US$0.198 a call), and Filipe judged Sonnet's writing better. Haiku search with Sonnet writing costs about US$0.22 a run, US$2.82 a month at 13 runs. One run per mix is one data point.
+
 ## Revisit when
 
 - F0-08 or F3-02 measures a monthly cost above US$30, or gate G0 projects more than US$20 a month (its redesign band).
 - G0 or F3-03 shows that tier 2 items need figures (F3-07).
 - The eval set (F3-05) shows Sonnet falls short of what the main user needs.
-- Anthropic changes the price or retires the model.
+- F3-02 or F3-05 shows Haiku's search missing items that Sonnet's search finds.
+- Anthropic changes the price or retires either model.

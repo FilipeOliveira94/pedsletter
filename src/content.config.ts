@@ -3,8 +3,9 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { fixtureMode, fixturePostsDir, postsDir } from "./config/site";
 
-// Editions (ADR-003). This schema only types the fields the pages render; the
-// validation rules and their messages belong to F2-01.
+// Editions (ADR-003). This schema only types the fields the pages render. The
+// rules and their messages live in scripts/validate_posts.py (F2-01), which CI
+// runs on every PR outside the build (make validate-posts).
 const artigo = z.object({
   titulo: z.string(),
   fonte: z.string(),

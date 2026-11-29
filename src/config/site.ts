@@ -1,6 +1,7 @@
 import avisosJson from "./avisos.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
+import postsJson from "./posts.json";
 
 // Site configuration. The single indexing switch lives here (AGENTS.md §5).
 // It stays false until phase 9, and only Filipe's decision turns it on.
@@ -21,7 +22,7 @@ export const nav = [
 
 // Editions (ADR-003). Only `astro build --mode fixtures` (make fixture-check)
 // reads the fixture editions; every other build reads postsDir.
-export const postsDir = "./src/content/posts";
+export const postsDir = `./${postsJson.dir}`;
 export const fixtureMode = "fixtures";
 export const fixturePostsDir = "./tests/fixtures/posts";
 

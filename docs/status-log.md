@@ -6,6 +6,23 @@ Newest entries first.
 
 ---
 
+### 2026-11-28 — F2-01: post schema, and ADR-004 amended for the F2-16 models
+
+`scripts/validate_posts.py` checks the frontmatter of every file in `src/content/posts/`, outside the Astro build: `artigos` is a non-empty list and each item has `url`, `titulo`, `fonte`, `tipo` and `acesso`; `categoria` is one of `artigo`, `diretriz`, `alerta` and `noticia` (`src/config/posts.json`); `status: retirado` needs `motivoRetirada`; the file name date matches `data`. Each `url` must be `https://`, with no user, password, port, backslash or `.`/`..` path segment, on a plain DNS host from `src/config/sources.json`: `doi.org` and `pubmed.ncbi.nlm.nih.gov` for tier 1 (ADR-001 names journals, not hosts; these are the URLs the F0-08 collector builds), the ADR-001 tier 2 domains and their subdomains, and `gov.br/saude` and `gov.br/anvisa` only on `www.gov.br` under that path. Every error names the file and the field (`2026-12-01-resumo.md: artigos[2].url: missing`). CI runs `make validate-posts` in the required `build` job, so the ruleset did not change. PyYAML 6.0.3 is hash-locked in `requirements.txt`; `make install` puts it in `.venv` (uv when installed, else `python3 -m venv`).
+
+ADR-004 now names Haiku 5.5 for the search call and Sonnet 5.5 for the write call, Filipe's choice after F2-16, with the same wording in `DECISIONS.md`, the F2-12 acceptance, the architecture overview and gate G2.
+
+Checks:
+
+| Acceptance | Evidence |
+| --- | --- |
+| No `artigos`, or an item without `url`, fails at the field | Unit tests: `artigos: missing`, `artigos[1].url: missing`; a bad file copied into `src/content/posts/` made `make validate-posts` exit 1 with `artigos[0].categoria: missing` (removed after) |
+| `categoria` missing or outside the four values fails | Unit tests for missing, `opiniao`, `Artigo`, empty and a number; each of the four values passes |
+| `status: retirado` without `motivoRetirada` fails | Unit tests for an absent key, null, empty and blank; with a reason it passes |
+| `url` not `https://` on an ADR-001 host fails | 32 refused URLs (http, `//`, `javascript:`, unknown and look-alike hosts, `www.rj.gov.br`, `www.gov.br/educacao`, user, port, whitespace, a backslash or `%2f` in the host, `..` in a `gov.br/saude` path, raw or percent-encoded) and 15 allowed ones; the same local run refused `www.rj.gov.br/saude/x` |
+
+`make test`: 121 Python tests (29 new) and 6 Node tests pass. `make validate-posts` (0 files today), `make lint`, `make build`, `make site-check`, `make fixture-check` and `make docs-lint` pass. The fixture editions in `tests/fixtures/posts/` stay unvalidated on purpose: they carry hostile links for the page tests.
+
 ### 2026-11-29 — F2-16: Haiku 5.5 trial
 
 The F0-08 trial script now takes the model per call, replays a recorded write call (`--replay-write`), reruns both calls on a recorded run's candidates (`--candidates-from`), and keeps F2-16's spend in its own file under the cap Filipe authorized (US$1.25). Before any paid call, the docs, the Models API and the free `count_tokens` endpoint confirmed that `claude-haiku-5-5` takes structured output, `effort` `high` and `web_search_20260209` with the same `allowed_domains`, and gave its two rate cards. Result in [`docs/spikes/F2-16-haiku-trial.md`](spikes/F2-16-haiku-trial.md).

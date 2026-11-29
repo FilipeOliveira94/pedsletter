@@ -1,16 +1,28 @@
 # PedsLetter — common development commands
-# Requires: GNU make, Node.js (version in .nvmrc) and npm.
+# Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship docs-lint fixture-check help hooks install dev build lint site-check test
+.PHONY: authorship docs-lint fixture-check help hooks install dev build lint site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
 
+# Python for the scripts that need requirements.txt (make install creates it).
+VENV := .venv
+PY := $(VENV)/bin/python
+
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*##"; printf "Targets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-install: ## Install dependencies from the lockfile
+install: ## Install dependencies from the lockfiles (npm, and requirements.txt into .venv)
 	npm ci
+	@# uv when installed (no python3-venv needed), else the standard venv (CI).
+	@if command -v uv >/dev/null 2>&1; then \
+		uv venv --quiet --allow-existing $(VENV) && \
+		uv pip install --quiet --python $(PY) --require-hashes -r requirements.txt; \
+	else \
+		python3 -m venv $(VENV) && \
+		$(PY) -m pip install --quiet --disable-pip-version-check --require-hashes -r requirements.txt; \
+	fi
 
 dev: ## Start the Astro dev server
 	npm run dev
@@ -32,8 +44,11 @@ fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cac
 	python3 scripts/site_check.py dist-fixtures
 	python3 tests/check_fixture_site.py dist-fixtures
 
+validate-posts: ## Check the frontmatter of every edition in src/content/posts/ (F2-01; needs make install)
+	$(PY) scripts/validate_posts.py
+
 test: ## Run the unit tests (Python, and Node's runner for the feed builder)
-	python3 -m unittest discover -s tests
+	$(PY) -m unittest discover -s tests
 	node --test tests/*.test.mjs
 
 authorship: ## Check tracked files, dist/ and the PR text for authorship (F1-06; needs make build and AUTHORSHIP_BLOCKED_NAMES)
