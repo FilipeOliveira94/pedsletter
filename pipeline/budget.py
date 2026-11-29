@@ -16,6 +16,9 @@ The actual cost prices each loop step on its own card when the response reports
 per-step usage (`usage.iterations`): F2-16 found each step billed as its own
 request. Without it, the summed usage is priced on one card, which for a model
 with two cards can only overestimate.
+
+A Message Batch request (F2-17) is billed at `batchDiscount` off every token
+rate; the bound and the cost both apply it when `batch` is set.
 """
 
 from __future__ import annotations
@@ -81,21 +84,34 @@ def _token_cost(u: dict, r: dict) -> float:
             + u["cache_read_input_tokens"] * r["cacheRead"]) / 1e6
 
 
-def cost_usd(prices: dict, model: str, total: dict, steps: list[dict] | None = None) -> tuple[float, bool]:
+def token_factor(prices: dict, batch: bool) -> float:
+    """What a token costs relative to the rate card: 1, or 1 - batchDiscount in a Message Batch."""
+    if not batch:
+        return 1.0
+    d = prices["batchDiscount"]
+    if not 0 <= d < 1:
+        raise ValueError("batchDiscount must be in [0, 1)")
+    return 1.0 - d
+
+
+def cost_usd(prices: dict, model: str, total: dict, steps: list[dict] | None = None,
+             batch: bool = False) -> tuple[float, bool]:
     """(cost, priced per step). Searches are added once, from the summed usage."""
     search = total.get("web_search_requests", 0) * prices["searchPer1k"] / 1e3
+    f = token_factor(prices, batch)
     if steps:
         tokens = sum(_token_cost(s, rates(prices, model, prompt_tokens(s))) for s in steps)
-        return round(tokens + search, 6), True
-    return round(_token_cost(total, rates(prices, model, prompt_tokens(total))) + search, 6), False
+        return round(tokens * f + search, 6), True
+    return round(_token_cost(total, rates(prices, model, prompt_tokens(total))) * f + search, 6), False
 
 
-def worst_case_usd(prices: dict, bound: dict, model: str, input_tokens: int, max_tokens: int, max_uses: int) -> float:
+def worst_case_usd(prices: dict, bound: dict, model: str, input_tokens: int, max_tokens: int, max_uses: int,
+                   batch: bool = False) -> float:
     k = max_uses
     tokens_in = (k + 1) * input_tokens + bound["searchResultTokens"] * k * (k + 1) // 2
     r = rates(prices, model)
-    return round(tokens_in * r["cacheWrite"] / 1e6 + max_tokens * r["output"] / 1e6
-                 + k * prices["searchPer1k"] / 1e3, 6)
+    tokens = (tokens_in * r["cacheWrite"] + max_tokens * r["output"]) / 1e6
+    return round(tokens * token_factor(prices, batch) + k * prices["searchPer1k"] / 1e3, 6)
 
 
 class RunBudget:
@@ -124,12 +140,14 @@ class RunBudget:
                            "cost_usd": None, "priced_per_step": False, "steps": 0, **empty_usage()})
 
     def add(self, call: str, model: str, turn: int, stop_reason: str, bound_usd: float,
-            total: dict, steps: list[dict]) -> dict:
-        cost, per_step = cost_usd(self.prices, model, total, steps)
+            total: dict, steps: list[dict], batch: bool = False) -> dict:
+        cost, per_step = cost_usd(self.prices, model, total, steps, batch)
         self.spent = round(self.spent + cost, 6)
         self.usage = add_usage(self.usage, total)
         row = {"call": call, "model": model, "turn": turn, "stop_reason": stop_reason, "bound_usd": bound_usd,
                "cost_usd": cost, "priced_per_step": per_step, "steps": len(steps), **total}
+        if batch:
+            row["batch"] = True
         if steps:
             row["cache_read_after_first_step"] = sum(s["cache_read_input_tokens"] for s in steps[1:])
         self.turns.append(row)

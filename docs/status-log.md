@@ -6,6 +6,16 @@ Newest entries first.
 
 ---
 
+### 2026-11-29 — F2-17: three recorded windows through the gate (batch run)
+
+`pipeline/batch_windows.py` (`make batch-windows`) sends the write calls of recorded windows as one Message Batch, with the production request, and runs the F2-13 gate on each saved output. `pipeline/budget.py` prices a batch request at `batchDiscount` (0.5, in `src/config/generation.json`) off every token rate, and the batch's worst case is reserved against the per-run cap before it is sent.
+
+Checks:
+
+- `make test`: the Python and Node tests pass, 21 of them in `tests/test_batch_windows.py`. They cover a batch over the cap that is never sent, no batch without the names check, a second submit refused, results out of order matched by `custom_id`, errored and expired results kept without an edition, an obeyed injection dropped with no model text in the metrics, a link outage marked as infrastructure, a rate-limited read that waits and stops after 30 tries, and the new-window search stops.
+- Paid run, with Filipe's go-ahead: F0-08 run 3, the F2-12 live run (fictional candidate left out) and one new window. Search US$0.067, batch of three write calls US$0.236 at the batch rate, 2 min 16 s. Two editions passed the gate; the new window gave none. Each window dropped the same BMJ cohort article for a year range written out ("2000-21" → 2021), a false block; F0-08 run 3 also rounded a count, and the new window's summary derived "11" from "<12", both true blocks. Acceptance not met; details and the proposed fix are in [`docs/spikes/F2-17-batch-windows.md`](spikes/F2-17-batch-windows.md).
+- The workspace's Message Batches rate limit started at 0 requests per minute; Filipe raised it.
+
 ### 2026-11-29 — F2-13: pre-push gate (code)
 
 The generation job now checks each item before the slots, with no model call, in `pipeline/gate.py` and `pipeline/links.py`, called from `pipeline/edition.py`:
