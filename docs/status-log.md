@@ -21,7 +21,12 @@ Checks:
 - A fixture with a blank `motivoRetirada` stops the fixture build with "motivoRetirada is required when status is retirado".
 - The guide's read-only commands were run once: `gh workflow list`, `gh run list --workflow generate.yml`, `gh pr list --author app/pedsletter-bot`, the run's artifact list (`generation-run`, kept 7 days) and the `generation` environment's secret names. The commands that change state (`gh workflow disable`, `gh secret set`, `gh pr close`) were checked against `--help` only.
 
-Not checked yet: the 404 on production, which follows the merge; Filipe's withdrawal drill on a branch preview and his API key drill (`docs/operations.md`, "Drills").
+Drills, by Filipe on 2026-11-30 (`docs/operations.md`, "Drills"):
+
+- Withdrawal, on the branch `drill/F2-07-edition-withdrawal` (never merged). With the fixture edition added (`d6be8ba`, preview `7dfd9dd8`), it was on the home page. Withdrawn with the reason "Drill" (`68f3854`, preview `1be2890a`): the home page and `rss.xml` no longer mention it, and `/edicoes/2026-11-16-resumo/` shows "Edição retirada", 16/11/2026, the AI notice and "Motivo da retirada: Drill" (`curl`). Filipe first read the edition as gone, because nothing links to it any more; the guide now says to type the URL.
+- API key: the free `count_tokens` check with the new key answered 200.
+
+Not checked yet: the 404 on production, which follows the merge.
 
 ---
 

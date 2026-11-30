@@ -62,12 +62,12 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
    The reason is shown on the site. Write it in Portuguese, in a generic voice: no person's name, no dose, no number from the articles (AGENTS.md §4). The body and the other fields stay as they are.
 2. Push and open a PR. `make validate-posts` fails a `retirado` file without a reason. Merge once the checks pass.
 3. Once Cloudflare deploys `main`, check the site:
-   - the edition URL shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources;
-   - the home page and `/rss.xml` no longer list it.
+   - the home page and `/rss.xml` no longer list the edition, so nothing links to it any more;
+   - type its URL in the browser, `https://pedsletter.pages.dev/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources.
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
 
-**Delete the file instead** when the content must not stay visible at all, even its date and reason: remove `src/content/posts/YYYY-MM-DD-resumo.md` in a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
+**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
 
 Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
 
@@ -140,9 +140,9 @@ If the key may have leaked and no run should publish meanwhile, pause the schedu
 
 - **API key:** revoke and replace the Claude API key with the steps above. The free check proves the new key and refuses the old one; the next real run proves the secret, at no extra cost (Filipe, 2026-11-30).
 - **Withdrawal:** on a drill branch, never merged, so production never sees the test edition (Filipe, 2026-11-30). Cloudflare builds a preview for every pushed branch (`docs/accounts.md`):
-  1. Copy `tests/fixtures/posts/2026-11-16-resumo.md` to `src/content/posts/2026-11-16-resumo.md`, commit and push the branch. On the preview, the edition shows on the home page and its URL.
-  2. Withdraw it as in "Withdraw an edition", commit and push. On the preview, the URL shows "Edição retirada", the date and the reason; the home page and `/rss.xml` no longer list it.
-  3. Delete the file, commit and push. On the preview, the URL answers 404.
-  4. Delete the drill branch.
+  1. From an up-to-date `main`: `git switch -c drill/<name>`, `cp tests/fixtures/posts/2026-11-16-resumo.md src/content/posts/`, `git add src/content/posts/2026-11-16-resumo.md`, commit and push. The branch's Cloudflare check on GitHub gives the preview URL: the edition is on its home page.
+  2. Withdraw it as in "Withdraw an edition" (edit the two frontmatter lines), commit and push. On the new preview, the home page and `/rss.xml` no longer list it, so open `<preview>/edicoes/2026-11-16-resumo/` by typing it: it shows "Edição retirada", the date and the reason.
+  3. `git rm src/content/posts/2026-11-16-resumo.md`, commit and push. On the new preview, the same URL answers 404, "Página não encontrada".
+  4. Delete the drill branch in the GitHub UI (Branches), and locally with `git switch main && git branch -D drill/<name>`.
 
 Record each drill's date and result in `docs/status-log.md`.
