@@ -140,13 +140,13 @@ The base is a violet ink and accent family supplied by Filipe. WCAG AA is checke
 
 ## Shapes
 
-Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 px for the AI notice. The wordmark's blocks are 5 px squares turned a few degrees.
+Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 px for the AI notice. The wordmark's blocks are rounded squares that step up 6 px each.
 
 ## Components
 
 ### Wordmark (`src/components/Marca.astro`)
 
-"Peds" on four toy blocks in the category colours, "Letter" in Literata, and a growth curve with one plotted point drawn over the letters with a halo in the cover colour. No person, initials or signature (`AGENTS.md` §4). The favicon (`public/favicon.svg`) is one block with the curve and the point.
+"Peds" on four toy blocks in the category colours that climb like steps, and a growth curve that rises under the steps and behind "Letter" (Literata, drawn over the curve with a halo in the cover colour, so the curve shows only between the letters) to one plotted point. Chosen with Filipe in four rounds. No person, initials or signature (`AGENTS.md` §4). The favicon (`public/favicon.svg`) is the four category blocks with their glyphs in a 2×2 grid and the growth curve and point across them, in the light or dark palette by the system setting.
 
 ### Category badge (`Categoria.astro`) and counts (`Contagem.astro`)
 

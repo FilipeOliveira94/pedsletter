@@ -1,32 +1,26 @@
 ---
 // PedsLetter wordmark (F3-10): "Peds" on four toy blocks in the category
-// colours, "Letter" in the text face, and a growth curve with one plotted
-// point drawn over the letters. No person, initials or signature (§4).
-// Colours come from the --marca-* tokens of the surface it sits on; the text
-// uses the self-hosted Literata of src/styles/site.css.
-const blocos = [
-  { letra: "P", cor: "var(--marca-1)", giro: -6 },
-  { letra: "e", cor: "var(--marca-2)", giro: 4 },
-  { letra: "d", cor: "var(--marca-3)", giro: -3 },
-  { letra: "s", cor: "var(--marca-4)", giro: 5 },
-];
-const curva = "M140 66 C190 62 230 46 290 14";
+// colours that climb like steps, and a growth curve that rises under the
+// steps and behind "Letter" (the letters sit on top with a halo) to one
+// plotted point. Chosen with Filipe in four rounds. No person, initials or
+// signature (§4). Colours come from the --marca-* tokens of the cover it sits
+// on; the text uses the self-hosted Literata of src/styles/site.css.
+const blocos = ["P", "e", "d", "s"].map((letra, i) => ({ letra, x: 6 + i * 32, y: 40 - i * 6, cor: `var(--marca-${i + 1})` }));
+const curva = "M4 77 C50 73 100 63 132 57 S240 32 292 8";
 ---
 
 <svg class="marca-svg" viewBox="0 0 300 80" aria-hidden="true" focusable="false">
   {
-    blocos.map((b, i) => {
-      const x = 6 + i * 34;
-      return (
-        <g transform={`rotate(${b.giro} ${x + 15} 44)`}>
-          <rect x={x} y="28" width="30" height="30" rx="5" fill={b.cor} />
-          <text x={x + 15} y="51" text-anchor="middle" class="marca-bloco">{b.letra}</text>
-        </g>
-      );
-    })
+    blocos.map((b) => (
+      <g>
+        <rect x={b.x} y={b.y} width="30" height="30" rx="5.1" fill={b.cor} />
+        <text x={b.x + 15} y={b.y + 22.8} text-anchor="middle" class="marca-bloco">
+          {b.letra}
+        </text>
+      </g>
+    ))
   }
-  <text x="146" y="56" class="marca-palavra">Letter</text>
-  <path d={curva} class="marca-halo" />
   <path d={curva} class="marca-curva" />
-  <circle cx="262" cy="30" r="5.5" class="marca-ponto" />
+  <text x="140" y="62" class="marca-palavra">Letter</text>
+  <circle cx="292" cy="8" r="5.5" class="marca-ponto" />
 </svg>

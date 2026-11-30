@@ -212,25 +212,25 @@ main,
   font-family: var(--serifa);
   font-weight: 600;
   font-size: 22px;
+  stroke: none;
   fill: var(--capa);
 }
+/* "Letter" is drawn over the curve with a halo in the cover colour, so the
+   curve shows only between the letters. */
 .marca-palavra {
   font-family: var(--serifa);
   font-weight: 600;
   font-size: 42px;
   letter-spacing: -0.5px;
   fill: var(--capa-texto);
+  stroke: var(--capa);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
-.marca-halo,
 .marca-curva {
   fill: none;
   stroke-linecap: round;
-}
-.marca-halo {
-  stroke: var(--capa);
-  stroke-width: 7.6;
-}
-.marca-curva {
   stroke: var(--capa-texto);
   stroke-width: 2.6;
 }
