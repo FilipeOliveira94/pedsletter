@@ -1,0 +1,169 @@
+---
+name: PedsLetter
+description: Pediatric literature summaries, read like a journal issue on a phone.
+colors:
+  ground: "#ffffff"
+  surface: "#f6f3fb"
+  ink: "#241a3d"
+  ink-muted: "#5e5470"
+  hairline: "#e2d8f6"
+  violet: "#5b2bb8"
+  cover: "#5b2bb8"
+  cover-ink: "#ffffff"
+  cover-muted: "#e2d8f6"
+  focus: "#f0377f"
+  artigo: "#5b2bb8"
+  artigo-tint: "#eee7fb"
+  diretriz: "#0b6b5f"
+  diretriz-tint: "#e1f4f0"
+  alerta: "#9a4a00"
+  alerta-tint: "#fcebd9"
+  noticia: "#a81e58"
+  noticia-tint: "#fbe4ee"
+  dark-ground: "#120b20"
+  dark-surface: "#1a1229"
+  dark-ink: "#f1ecfa"
+  dark-ink-muted: "#b3a8c9"
+  dark-hairline: "#2b1e4a"
+  dark-violet: "#c9adff"
+  dark-cover: "#2b1e4a"
+typography:
+  title:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "2.5rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.01em"
+  item-title:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "1.2rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  body:
+    fontFamily: "Literata, Georgia, serif"
+    fontSize: "1.0625rem"
+    fontWeight: 400
+    lineHeight: 1.65
+  label:
+    fontFamily: "Public Sans, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 600
+    letterSpacing: "0.06em"
+  ui:
+    fontFamily: "Public Sans, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  pill: "999px"
+  card: "10px"
+  notice: "8px"
+spacing:
+  gutter: "16px"
+  item: "14px"
+components:
+  category-badge:
+    backgroundColor: "{colors.artigo-tint}"
+    textColor: "{colors.artigo}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px 2px 7px"
+  cover:
+    backgroundColor: "{colors.cover}"
+    textColor: "{colors.cover-ink}"
+  ai-notice:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ui}"
+    rounded: "{rounded.notice}"
+    padding: "12px 14px"
+---
+
+# Design System: PedsLetter
+
+The source of truth is `src/styles/site.css`; this file explains it. Product facts and constraints are in `PRODUCT.md`, and `AGENTS.md` prevails on every rule.
+
+## Overview
+
+**Creative North Star: "the journal issue in your pocket."** Each edition opens like an issue: a violet cover holds the title, the dateline and what kinds of item it carries; below it, items open and close. On a desktop the issue becomes a reading desk: the contents pane on the left, one open item on the right.
+
+**Key Characteristics:**
+
+- One palette, light and dark, following the system setting. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, the hook F3-12's toggle will set; a test keeps the two identical.
+- Four item categories, each with a shape, a label and a colour. Shape and label carry the meaning; colour only reinforces it.
+- Reading first: running text at 17 px in Literata, lines of at most 68 characters, sizes in rem so the browser's font size and zoom scale everything.
+- No JavaScript and no third-party request: fonts are self-hosted, and every interaction is HTML (`<details>`, anchors, `:target`).
+
+## Colors
+
+The base is a violet ink and accent family supplied by Filipe. WCAG AA is checked by `tests/test_contrast.py` on the real tokens: every text pair is at least 4.5:1 and every non-text mark at least 3:1, in both themes.
+
+### Primary
+
+- **Violet** (`#5b2bb8`, dark `#c9adff`): links, the cover band in light, the `artigo` category.
+
+### Categories
+
+| Category | Mark | Light text / tint | Dark text / tint |
+| --- | --- | --- | --- |
+| `artigo` | circle | `#5b2bb8` / `#eee7fb` | `#c9adff` / `#35265c` |
+| `diretriz` | square | `#0b6b5f` / `#e1f4f0` | `#6fd8c6` / `#0f2e2b` |
+| `alerta` | triangle | `#9a4a00` / `#fcebd9` | `#ffb77a` / `#3a2410` |
+| `noticia` | diamond | `#a81e58` / `#fbe4ee` | `#ff8fba` / `#3b1427` |
+
+### Neutral
+
+- **Ground / surface / ink / muted / hairline:** `#ffffff` / `#f6f3fb` / `#241a3d` / `#5e5470` / `#e2d8f6`; dark `#120b20` / `#1a1229` / `#f1ecfa` / `#b3a8c9` / `#2b1e4a`.
+- **Focus:** a 3 px ring in `#f0377f` (dark `#ff6fa6`), the colour of the wordmark's plotted point.
+
+### Named Rules
+
+- **Colour never works alone.** A category is always its shape and its label; a new category needs all three.
+- **The cover is the only field of colour.** The page ground stays neutral; colour appears in the cover, the category marks and links.
+
+## Typography
+
+- **Literata** (400, 400 italic, 600) for titles and reading; **Public Sans** (400, 600) for labels, the notices and navigation. Both SIL OFL, latin subset, served from `public/fonts/` (from `@fontsource/literata` and `@fontsource/public-sans` 5.3.0) with their licences.
+
+### Hierarchy
+
+- Edition title 2.5rem desktop, 2.1rem tablet, 1.65rem phone, weight 600.
+- Item title 1.2rem (1.5rem when it is the one open item on desktop), weight 600.
+- Body 1.0625rem / 1.65. The summary fields ("Por que importa:", "O que foi feito:", "Resultado:", "Limitações:") keep their line breaks (`white-space: pre-line`) and their labels are set in Public Sans 600.
+- Labels (dateline, category badges, counts) 0.8125–0.875rem, Public Sans 600. Running text never goes below 16 px.
+
+## Layout
+
+- Phone first, one column with a 16 px gutter; content max width 76rem; reading column 44rem.
+- From 60rem: the edition is a two-column desk, a 19rem sticky contents pane and the open item. Only the `:target` item shows (the first one by default), where the browser supports `::details-content`; elsewhere every item stays an open-and-close block and the pane jumps to it.
+- Every link and control is at least 44 px tall, except links inside running text.
+
+## Shapes
+
+Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 px for the AI notice. The wordmark's blocks are 5 px squares turned a few degrees.
+
+## Components
+
+### Wordmark (`src/components/Marca.astro`)
+
+"Peds" on four toy blocks in the category colours, "Letter" in Literata, and a growth curve with one plotted point drawn over the letters with a halo in the cover colour. No person, initials or signature (`AGENTS.md` §4). The favicon (`public/favicon.svg`) is one block with the curve and the point.
+
+### Category badge (`Categoria.astro`) and counts (`Contagem.astro`)
+
+Glyph, label and tint pill. Values outside the four categories render nothing.
+
+### Edition item
+
+Each `##` section of an edition body becomes `<details class="item" id="Item-n">` (`src/markdown/categorize-items.ts`). Its summary holds the badge and the heading; the badge is added only when the heading equals an item title in the frontmatter.
+
+### Contents pane ("Nesta edição")
+
+Desktop only. Lists the body's items with their glyph; the open one is highlighted with a 3 px inner bar in its category colour.
+
+## Do's and Don'ts
+
+- **Do** keep the §4 notices' wording and place: the AI notice right after the home title, the edition title and dateline, or the withdrawn edition's date; the audience notice in every footer.
+- **Do** add a category only with a shape, a label, colour and tint in both themes, and a contrast test pair.
+- **Don't** put a label above a heading; the dateline sits below the title.
+- **Don't** load anything from another origin; `scripts/site_check.py` fails the build.
+- **Don't** add script for theming or reading options; those are F3-12, behind its ADR.
