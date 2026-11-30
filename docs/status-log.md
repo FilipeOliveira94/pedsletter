@@ -6,6 +6,19 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-19: drop report as a GitHub issue (code)
+
+A run of Generate edition that drops an item or the edition now opens one GitHub issue labeled `gate-drop` for triage. `pipeline/generate.py` records an edition drop in `metrics.json` (`edition_dropped`, the gate's fixed reason) and writes `drops=true|false` to the step outputs; a stop that is not a gate drop (cap, API error, internal error, write call cut short) is `false`. A new `report` job runs only on `drops == 'true'`, after a passed or failed `generate`, never on a cancelled run. It is in the `publishing` environment and creates its own App token with `permission-issues: write` only; the `publish` job's token is unchanged. `pipeline/drop_report.py` (`make drop-report`, standard library) reads `metrics.json` and sends the run date and link, whether the edition was written, and per drop the rank, category (only one from `posts.json`), URL (only a plain https URL that passes the names check on its own), check and reason (as code spans). No model text. The names check runs on the title and body before the request; a hit, or no names, sends nothing, fails the job and says so in the job summary by line and list position only. The label is `dropReportLabel` in `src/config/publishing.json`. AGENTS.md §8 (Filipe approved the wording on 2026-11-30), ADR-003, F2-05's acceptance, `docs/accounts.md`, the architecture overview and the operations guide say the App now has Issues too.
+
+Checks:
+
+- Tests written first and seen failing (6 errors, 6 failures): `tests/test_drop_report.py` (an item drop and an edition-field drop give one POST with both rows and the label; item drops on a written edition are reported; no drops send nothing; a URL with a blocked name, or not a plain https URL, is left out and the issue still goes; a body with a name sends nothing, exits 1 and the summary names no name; missing or empty names, a missing token or a malformed run ID, server or repository send nothing; an API error fails; a missing label warns), `tests/test_generate.py` (`drops=false` on a clean run and on a cut write call, `drops=true` on an item drop and on an edition drop, which `edition_dropped` records with no model text) and `tests/test_workflows.py` (the App key reaches exactly the two token steps, the report token asks for issues write and nothing else, each token and the names secret reach only their steps through `env:`, the report job's `if`, environment and `needs`).
+- `make drop-report DROP_REPORT_ARGS="--run-dir … --dry-run"` on a hand-built run folder with three item drops and an edition-field drop printed the title and the five-column table; on the `make generate-dry` folder it printed "no drops; no issue"; with `AUTHORSHIP_BLOCKED_NAMES` unset it exited 2. `make generate-dry` with `GITHUB_OUTPUT` set wrote `drops=false`.
+
+Not verified here, until Filipe adds the App's Issues permission, accepts it on the installation and creates the label (`docs/accounts.md`), and the code merges: the token with issues write, the real issue and its label. The first scheduled run with a drop shows them.
+
+---
+
 ### 2026-11-30 — F2-09: production schedule and run guard (code)
 
 The Generate edition workflow now runs on schedule, Monday, Wednesday and Friday at 06:17 Brasília (`17 9 * * 1,3,5`), with a backup at 08:47 (`47 11 * * 1,3,5`), and by manual dispatch; nothing else triggers it. `concurrency` (one run, a second one waits) and `timeout-minutes` on both jobs were already set.

@@ -111,7 +111,12 @@ After every run, open its job summary (or the PR text) and judge each dropped it
 
 A run that produced no edition is triaged the same way, from its summary's warnings.
 
-Once F2-19 lands, the run also opens a `gate-drop` GitHub issue with the same list: a run whose drops are all correct closes that issue; a wrong block links the new roadmap issue from it (Filipe's decision of 2026-11-29).
+A run that drops an item or the edition also opens one GitHub issue labeled `gate-drop` (F2-19, `pipeline/drop_report.py`): the run date and link, whether the edition was written, and per drop the rank, category, URL, check and reason. Triage from that issue: close it when every block is correct; on a wrong block, link the new roadmap issue from it (Filipe's decision of 2026-11-29). List the open ones with `gh issue list --repo FilipeOliveira94/pedsletter --label gate-drop`.
+
+- A run with no drops opens no issue; its `report` job shows as skipped.
+- A stop that is not a gate drop (the per-run cap, an API error, an internal error, a write call cut short) opens no issue; triage it from the run summary as before.
+- A manual rerun on the same day that drops again opens a second issue.
+- A red `report` job is the drop report, not the edition: the edition PR comes from the `publish` job. Its summary says why: the names check found a name in the issue text (nothing was sent; triage from the run summary), the App lacks the Issues permission (`docs/accounts.md`), or GitHub answered an error. A warning that the issue has no `gate-drop` label means the label is missing.
 
 ## Revoke and replace a key
 

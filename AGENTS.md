@@ -124,7 +124,7 @@ Associating a physician with the site, reviewing and indexing belong to phase 9 
 ## 8. Security, privacy and cost
 
 - Never commit secrets, tokens or credentials. Use `.env.example` for variable names.
-- The bot is a GitHub App installed only on this repository, with access only to contents and pull requests; its token is created per run and expires within the hour, and its private key is a secret of the `publishing` environment that only the generation workflow's `publish` job reads, apart from the Anthropic API key (F2-05).
+- The bot is a GitHub App installed only on this repository, with access only to contents, pull requests and issues (issues only for the F2-19 drop report, through its own job's token); its token is created per run and expires within the hour, and its private key is a secret of the `publishing` environment that only the generation workflow's `publish` and `report` jobs read, apart from the Anthropic API key (F2-05).
 - The Anthropic API key exists only as a secret of the generation workflow. A run checks each request's worst case against the per-run budget and stops at it (F2-12). The API account has a US$30 monthly limit that covers every run, development and eval included (F0-08, ADR-004).
 - Validation workflows run on `pull_request`, so a PR from a fork gets no secret; no workflow runs on `pull_request_target`. A PR from a fork cannot turn on auto-merge.
 - The site collects no personal data and has no analytics for now (F1-09 withdrawn); any future analytics stays cookieless.

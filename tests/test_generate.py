@@ -590,6 +590,36 @@ class NoModelTextTest(RunCase):
         self.assertIn("stopped", summary.read_text())
 
 
+class DropOutputTest(RunCase):
+    """F2-19: the run tells the workflow whether it dropped anything, and records an edition drop."""
+
+    def run_with_output(self, replies: list) -> tuple[int, str, dict]:
+        out_file = self.dir / "github_output.txt"
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out_file)}):
+            code, _ = self.run_gen(replies)
+        return code, out_file.read_text(), json.loads((self.out / "metrics.json").read_text())
+
+    def test_clean_run_says_no_drops(self):
+        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items()))])
+        self.assertEqual((code, text, m["edition_dropped"]), (0, "drops=false\n", None))
+
+    def test_item_drop_says_drops(self):
+        items = good_items() + [item("alerta", 6, resultado="Veja www.evil.example.")]
+        code, text, m = self.run_with_output([self.search_ok(), msg(output(items))])
+        self.assertEqual((code, text), (0, "drops=true\n"))
+        self.assertEqual(len(m["dropped"]), 1)
+
+    def test_edition_drop_is_recorded_and_says_drops(self):
+        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items(), resumo="Leia www.x.example."))])
+        self.assertEqual((code, text), (generate.EXIT_NO_EDITION, "drops=true\n"))
+        self.assertEqual(m["edition_dropped"], "resumo carries a link")
+        self.assertNotIn(MARKER, json.dumps(m))
+
+    def test_stop_that_is_not_a_gate_drop_says_no_drops(self):
+        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items()), stop="max_tokens")])
+        self.assertEqual((code, text, m["edition_dropped"]), (generate.EXIT_NO_EDITION, "drops=false\n", None))
+
+
 class ReplayTest(unittest.TestCase):
     def test_recorded_replies_run_end_to_end_offline(self):
         fixtures = ROOT / "tests/fixtures/generation"
