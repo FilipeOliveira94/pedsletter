@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint pr-paths publish run-guard site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate drop-report generate-dry help hooks install install-python dev build lint pr-paths publish run-guard site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -70,6 +70,9 @@ run-guard: ## Set the run date and stop the run when the day's edition, its bran
 
 publish: ## Open the edition PR with the GitHub App token and turn on auto-merge (F2-05; the publish job; needs BOT_TOKEN; PUBLISH_ARGS="--run-dir DIR")
 	python3 pipeline/publish.py $(PUBLISH_ARGS)
+
+drop-report: ## Open the gate-drop issue for a run that dropped an item or the edition (F2-19; the report job; needs BOT_TOKEN and AUTHORSHIP_BLOCKED_NAMES; DROP_REPORT_ARGS="--run-dir DIR [--dry-run]")
+	python3 pipeline/drop_report.py $(DROP_REPORT_ARGS)
 
 pr-paths: ## Fail a GitHub App PR that touches anything outside src/content/posts/ (F2-05; CI content job; needs PR_AUTHOR; PR_PATHS_ARGS="--base REF")
 	python3 scripts/check_pr_paths.py $(PR_PATHS_ARGS)

@@ -34,12 +34,21 @@
 # CI, whose `content` job fails it if it touches anything outside
 # src/content/posts/ (scripts/check_pr_paths.py).
 #
+# Job `report` (F2-19) runs only when `generate` dropped an item or the edition
+# (its `drops` output), whether `generate` passed or failed, never on a cancelled
+# run. It creates its own App token with issues write only, and
+# pipeline/drop_report.py opens one `gate-drop` issue: the run date and link and,
+# per drop, rank, category, URL, check and reason; no model text. The names
+# check runs on the issue text before it is sent; a hit sends nothing and fails
+# the job. A red `report` job is the drop report, not the edition.
+#
 # Rules (AGENTS.md §8): read-only GITHUB_TOKEN; actions pinned by full commit
 # SHA; checkout keeps no credentials. Each key lives in its own environment that
 # only `main` may deploy to, so no job holds both: the Anthropic API key in
 # `generation`, reaching only the step that spends it; the App's private key in
-# `publishing`, reaching only the token step. The App token reaches only the
-# publish step, through `env:`. Raw model output never reaches the log, the
+# `publishing`, reaching only the two token steps (publish: contents and pull
+# requests; report: issues). Each App token reaches only its job's one step,
+# through `env:`. Raw model output never reaches the log, the
 # summary or the artifact; the edition file is uploaded as data, never run.
 name: Generate edition
 
@@ -73,6 +82,7 @@ jobs:
       actions: read # the guard lists this workflow's earlier scheduled runs
     outputs:
       go: ${{ steps.guard.outputs.go }}
+      drops: ${{ steps.generate.outputs.drops }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +99,7 @@ jobs:
           RUN_DATE: ${{ steps.guard.outputs.date }}
         run: make collect COLLECT_ARGS="--today $RUN_DATE"
       - name: Generate (paid, within the per-run cap)
+        id: generate
         if: steps.guard.outputs.go == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -146,3 +157,33 @@ jobs:
         env:
           BOT_TOKEN: ${{ steps.app-token.outputs.token }}
         run: make publish PUBLISH_ARGS="--run-dir ${{ runner.temp }}/generation-run/run"
+
+  report:
+    name: report
+    needs: generate
+    if: ${{ !cancelled() && needs.generate.outputs.drops == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the run folder
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: generation-run
+          path: ${{ runner.temp }}/generation-run
+      - name: App token for the drop report (issues only)
+        id: issue-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
+      - name: Open the drop report issue
+        env:
+          BOT_TOKEN: ${{ steps.issue-token.outputs.token }}
+          AUTHORSHIP_BLOCKED_NAMES: ${{ secrets.AUTHORSHIP_BLOCKED_NAMES }}
+        run: make drop-report DROP_REPORT_ARGS="--run-dir $RUNNER_TEMP/generation-run/run"
