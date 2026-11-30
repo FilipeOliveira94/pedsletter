@@ -1,20 +1,31 @@
-# Edition generation through the Claude API (F2-12, ADR-004).
+# Edition generation through the Claude API (F2-12, ADR-004), published by a
+# GitHub App PR that GitHub's auto-merge merges (F2-05, ADR-003).
 #
 # Manual dispatch only until F2-09 adds the schedule; nothing else triggers it.
 # GitHub runs `workflow_dispatch` only for workflow files on the default branch.
-# The job collects the tier 1 candidates (free), then makes the two paid calls
-# within the per-run cap of src/config/generation.json, runs the pre-push gate
-# on each item (F2-13: grounding, numbers, doses, names, raw HTML, links; the
-# links are checked from the runner), and uploads the run
-# folder as an artifact: the inputs, the selection log, metrics and the
-# validated edition, kept 7 days. It opens no PR and pushes nothing (F2-05):
-# until then Filipe uploads the edition by hand (waiver W1).
 #
-# Rules (AGENTS.md §8): read-only token; actions pinned by full commit SHA;
-# checkout keeps no credentials. The Anthropic API key is a secret of the
-# `generation` environment, which only `main` may deploy to, and reaches only
-# the step that spends it, through `env:`. Raw model output never reaches the
-# log, the summary or the artifact.
+# Job `generate` collects the tier 1 candidates (free), then makes the two paid
+# calls within the per-run cap of src/config/generation.json, runs the pre-push
+# gate on each item (F2-13: grounding, numbers, doses, names, raw HTML, links;
+# the links are checked from the runner), and uploads the run folder as an
+# artifact: the inputs, the selection log, metrics and the validated edition,
+# kept 7 days. It pushes nothing and fails when no edition is written.
+#
+# Job `publish` runs only when `generate` succeeded. It creates a GitHub App
+# token for this run (it expires within the hour and is revoked when the job
+# ends), and pipeline/publish.py commits the edition on `edition/YYYY-MM-DD`,
+# opens the PR, turns on auto-merge and assigns the repository owner. It never
+# merges: GitHub merges once the required checks pass. The App's PR triggers
+# CI, whose `content` job fails it if it touches anything outside
+# src/content/posts/ (scripts/check_pr_paths.py).
+#
+# Rules (AGENTS.md §8): read-only GITHUB_TOKEN; actions pinned by full commit
+# SHA; checkout keeps no credentials. Each key lives in its own environment that
+# only `main` may deploy to, so no job holds both: the Anthropic API key in
+# `generation`, reaching only the step that spends it; the App's private key in
+# `publishing`, reaching only the token step. The App token reaches only the
+# publish step, through `env:`. Raw model output never reaches the log, the
+# summary or the artifact; the edition file is uploaded as data, never run.
 name: Generate edition
 
 on:
@@ -56,3 +67,32 @@ jobs:
             pipeline/out/run/
           retention-days: 7
           if-no-files-found: warn
+
+  publish:
+    name: publish
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the run folder
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: generation-run
+          path: ${{ runner.temp }}/generation-run
+      - name: App token for this run
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the edition PR with auto-merge
+        env:
+          BOT_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: make publish PUBLISH_ARGS="--run-dir ${{ runner.temp }}/generation-run/run"

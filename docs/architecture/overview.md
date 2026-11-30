@@ -121,7 +121,7 @@ The repository is public, so anyone can open a PR. Only the App's PRs merge by t
 - a PR with a skipped or missing check does not merge;
 - a PR from a fork cannot turn on auto-merge, and the validation workflows run on `pull_request`, so it gets no secret. No workflow runs on `pull_request_target`.
 
-The App token is created on each run, lasts one hour and grants access only to this repository's contents and pull requests. The App's private key is a secret only the generation job can read. Until F2-05 exists, Filipe merges each edition after CI (waiver W1 in `DECISIONS.md`).
+The App token is created on each run, lasts one hour and grants access only to this repository's contents and pull requests. The App's private key is a secret of the `publishing` environment, which only `main` may deploy to and only the generation workflow's `publish` job declares; the Anthropic API key sits in `generation`, so no job holds both. `pipeline/publish.py` commits the edition through the contents API, opens the PR, turns on auto-merge and assigns the repository owner; it never merges. The path check is `scripts/check_pr_paths.py` in the required `content` job. The workflow rules (no `pull_request_target`, no merge call, no skippable required job, each key in one step) are tested in `tests/test_workflows.py`. Until the first App PR merges, Filipe merges each edition after CI (waiver W1 in `DECISIONS.md`).
 
 ### Withdrawal
 

@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint pr-paths publish site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -64,6 +64,12 @@ generate-dry: ## Run the generator offline on recorded fictional replies into pi
 
 content-check: ## Run the F2-13 content checks on every edition; CONTENT_ARGS="--online-since REF" adds links and abstracts for editions changed since REF (network)
 	$(PY) scripts/check_content.py $(CONTENT_ARGS)
+
+publish: ## Open the edition PR with the GitHub App token and turn on auto-merge (F2-05; the publish job; needs BOT_TOKEN; PUBLISH_ARGS="--run-dir DIR")
+	python3 pipeline/publish.py $(PUBLISH_ARGS)
+
+pr-paths: ## Fail a GitHub App PR that touches anything outside src/content/posts/ (F2-05; CI content job; needs PR_AUTHOR; PR_PATHS_ARGS="--base REF")
+	python3 scripts/check_pr_paths.py $(PR_PATHS_ARGS)
 
 check-sources: ## Check that each ADR-001 journal has PubMed records and each tier 2 domain answers (F2-11; network, free)
 	$(PY) pipeline/collect.py --check-sources
