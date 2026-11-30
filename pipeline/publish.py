@@ -78,6 +78,8 @@ class GitHub:
                 status, raw = getattr(r, "status", 200), r.read()
         except urllib.error.HTTPError as e:
             status, raw = e.code, e.read()
+        except OSError as e:  # URLError, a timeout, a reset: no answer at all
+            raise Stop(f"{method} {path.split('?')[0]}: no answer ({type(e).__name__})") from None
         try:
             return status, json.loads(raw or b"{}")
         except ValueError:

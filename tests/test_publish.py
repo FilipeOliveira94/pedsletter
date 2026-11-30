@@ -128,6 +128,33 @@ class HappyPath(unittest.TestCase):
         self.assertNotIn(TOKEN, seen["url"])
 
 
+class NetworkErrors(unittest.TestCase):
+    def test_no_answer_after_the_pr_names_the_pr(self):
+        class Flaky(FakeGitHub):
+            def request(self, method, path, body=None):
+                if path == "/graphql":
+                    self.calls.append((method, path, body))
+                    raise publish.Stop("POST /graphql: no answer (TimeoutError)")
+                return super().request(method, path, body)
+
+        with tempfile.TemporaryDirectory() as t:
+            code, out = publish_with(Flaky(), run_dir(Path(t)))
+        self.assertEqual(code, 1)
+        self.assertIn("no answer", out)
+        self.assertIn("pull/7 stays open", out)
+
+    def test_client_turns_a_network_error_into_a_stop(self):
+        gh = publish.GitHub("https://api.example.test", "owner/repo", TOKEN)
+
+        def opener(req, timeout):
+            raise publish.urllib.error.URLError("unreachable")
+
+        gh.opener = opener
+        with self.assertRaises(publish.Stop) as cm:
+            gh.request("GET", "/repos/owner/repo/git/ref/heads/main?x=1")
+        self.assertEqual(str(cm.exception), "GET /repos/owner/repo/git/ref/heads/main: no answer (URLError)")
+
+
 class Stops(unittest.TestCase):
     """Each stop names the reason and opens no PR."""
 

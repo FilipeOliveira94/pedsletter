@@ -97,8 +97,10 @@ class RequiredChecksNeverSkip(unittest.TestCase):
     def test_path_check_runs_in_a_required_job_on_pull_request(self):
         content = self.ci["jobs"]["content"]
         self.assertIn("content", CFG["requiredChecks"])
-        step = next(s for s in content["steps"] if "make pr-paths" in s.get("run", ""))
+        step = next(s for s in content["steps"] if "check_pr_paths.py" in s.get("run", ""))
         self.assertEqual(step["if"], "github.event_name == 'pull_request'")
+        self.assertIn('git worktree add --detach "$RUNNER_TEMP/base" HEAD^1', step["run"])  # the base's copy
+        self.assertIn('python3 "$check" --base HEAD^1 --repo .', step["run"])
         self.assertEqual(step["env"], {"PR_AUTHOR": "${{ github.event.pull_request.user.login }}"})
         self.assertEqual(content["steps"][0]["with"]["fetch-depth"], 2)  # HEAD^1 is the PR base
 

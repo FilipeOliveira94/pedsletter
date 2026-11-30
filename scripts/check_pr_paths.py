@@ -15,7 +15,12 @@ merges those himself, and only the App's PRs get auto-merge.
 Exit 0 pass, 1 a path outside (each one named), 2 setup error (no author, git
 failed): a missing author fails closed.
 
-Run in CI: PR_AUTHOR=<login> make pr-paths PR_PATHS_ARGS="--base HEAD^1"
+CI runs the base branch's copy of this script and of its config, on the PR
+checkout (`--repo`), so a PR cannot change the check that judges it. The App
+cannot change `.github/workflows/` either: its token has no `workflows`
+permission.
+
+Locally: PR_AUTHOR=<login> make pr-paths PR_PATHS_ARGS="--base origin/main"
 """
 
 from __future__ import annotations
@@ -85,10 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", required=True, help="the PR base commit (CI: HEAD^1 of the merge commit)")
     ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--repo", type=Path, default=Path.cwd(),
+                    help="the checkout to diff (CI runs the base's copy of this script on the PR checkout)")
     args = ap.parse_args(argv)
     bot = load_config()["botLogin"]
     posts_dir = load_config(POSTS_CONFIG)["dir"].rstrip("/")
-    return check(os.environ.get("PR_AUTHOR"), args.base, args.head, posts_dir, bot)
+    return check(os.environ.get("PR_AUTHOR"), args.base, args.head, posts_dir, bot, cwd=args.repo)
 
 
 if __name__ == "__main__":

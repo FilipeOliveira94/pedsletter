@@ -82,13 +82,19 @@ jobs:
           fetch-depth: 2
       - run: make install-python
       # F2-05: a PR opened by the GitHub App fails here when it touches anything
-      # outside src/content/posts/, so auto-merge never merges it. The author
-      # reaches the script through `env:`.
+      # outside src/content/posts/, so auto-merge never merges it. The check and
+      # its config come from the base commit, so the PR cannot edit them; the
+      # author reaches the script through `env:`. Only the PR that adds the check
+      # finds no base copy and runs its own.
       - name: Paths of a GitHub App PR
         if: github.event_name == 'pull_request'
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: make pr-paths PR_PATHS_ARGS="--base HEAD^1"
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          check="$RUNNER_TEMP/base/scripts/check_pr_paths.py"
+          [ -f "$check" ] || check=scripts/check_pr_paths.py
+          python3 "$check" --base HEAD^1 --repo .
       - name: Content checks, offline
         if: github.event_name != 'pull_request'
         run: make content-check
