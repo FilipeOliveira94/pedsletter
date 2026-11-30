@@ -353,6 +353,25 @@ class SiteCheckTest(unittest.TestCase):
                 self.write("sobre/index.html", page(tag))
                 self.assertFails("sobre/index.html", "third-party request")
 
+    def test_url_tricks_browsers_accept_fail(self):
+        for href in ("/\\evil.example/a.css", "\\\\evil.example/a.css", "ht\ntps://evil.example/a.css",
+                     "\x01https://evil.example/a.css", " //evil.example/a.css"):
+            with self.subTest(href=href):
+                self.write("sobre/index.html", page(f'<link rel="stylesheet" href="{href}">'))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_more_resource_elements_fail(self):
+        for tag in ('<video src="https://x.example/v.mp4"></video>', '<video poster="//x.example/p.png"></video>',
+                    '<audio src="https://x.example/a.mp3"></audio>', '<source srcset="/a.png 1x, https://x.example/b.png 2x">',
+                    '<svg><use href="https://x.example/s.svg#i"></use></svg>', '<base href="https://x.example/">'):
+            with self.subTest(tag=tag):
+                self.write("sobre/index.html", page(tag))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_image_set_string_fails(self):
+        self.write("_astro/site.css", '.a{background-image:image-set("https://x.example/a.png" 1x)}')
+        self.assertFails("_astro/site.css", "third-party request")
+
     def test_third_party_url_in_style_fails(self):
         for body in ('<div style="background:url(\'https://x.example/b.png\')">x</div>',
                      "<style>@import url(https://x.example/a.css);</style>",

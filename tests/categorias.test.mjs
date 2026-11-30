@@ -29,6 +29,12 @@ function render(md, artigos) {
 
 const art = (titulo, categoria) => ({ titulo, categoria });
 
+test("astro.config.mjs runs categorizeItems before markDoses", () => {
+  // markDoses adds the dose mark to heading text; matching after it would miss titles with a dose.
+  const config = readFileSync(new URL("../astro.config.mjs", import.meta.url), "utf8");
+  assert.match(config, /hastPlugins:\s*\[categorizeItems,\s*markDoses\]/);
+});
+
 test("the category map holds exactly the categories in posts.json", () => {
   assert.deepEqual(Object.keys(CATEGORIAS).sort(), [...posts.categorias].sort());
   for (const c of posts.categorias) assert.equal(categoriaValida(c), c);

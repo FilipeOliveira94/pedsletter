@@ -10,12 +10,16 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   `<style>`, `<template>`, `<noscript>`, `<title>`, `<textarea>` or an element
   with `hidden` does not count); on a page that has an element with the class
   `aiNoticeBodyClass` (the edition body), the AI notice comes before it (F3-10);
-- no third-party request (F3-10): no `<link href>`, `<script src>`,
-  `<iframe src>`, `<object data>` or `<embed src>` on a page, and no `url()` or
-  `@import` in a `style` attribute, a `<style>` element or a built `.css` file,
-  points to another origin (`scheme:` other than `data:`, or `//host`). Edition
-  images (`<img>`) load from their host, as Filipe decided on 2026-11-28, and
-  links (`<a href>`) are navigation, not requests;
+- no third-party request from the site's own templates and styles (F3-10):
+  no resource attribute (`<link href>`, `<script src>`, `<iframe src>`,
+  `<object data>`, `<embed src>`, `<video src|poster>`, `<audio src>`,
+  `<source src|srcset>`, `<track src>`, `<use href>`, `<image href>`,
+  `<base href>`), and no `url()`, `image-set()` string or `@import` in a
+  `style` attribute, a `<style>` element or a built `.css` file, points to
+  another origin (`scheme:` other than `data:`, or `//host`, after removing the
+  tabs, newlines and control characters browsers drop and reading a backslash as `/`).
+  Edition images (`<img>`) load from their host, as Filipe decided on
+  2026-11-28, and links (`<a href>`) are navigation, not requests;
 - no page outside `scriptAllowedPaths` has a `<script>` element;
 - no sitemap: no `sitemap*.xml`, `sitemap*.xml.gz` or `sitemap*.txt` file, no
   `<link rel="sitemap">`;
@@ -67,9 +71,20 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 CSP_SCRIPT_DIRECTIVES = {"script-src", "script-src-elem", "script-src-attr"}
 ROBOTS_FORBIDDEN = re.compile(r"^\s*(disallow|sitemap)\s*:", re.IGNORECASE)
 # Attributes that make the browser fetch a resource; <img> is left out (see above).
-RESOURCE_ATTRS = {"link": "href", "script": "src", "iframe": "src", "object": "data", "embed": "src"}
-# url(...) and @import "..." in CSS; the captured target is checked by is_external.
-CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+RESOURCE_ATTRS = {
+    "link": ("href",), "script": ("src",), "iframe": ("src",), "object": ("data",), "embed": ("src",),
+    "video": ("src", "poster"), "audio": ("src",), "source": ("src", "srcset"), "track": ("src",),
+    "use": ("href", "xlink:href"), "image": ("href", "xlink:href"), "base": ("href",),
+}
+# url(...), @import "..." and the quoted strings of image-set(...) in CSS; each
+# captured target is checked by is_external.
+CSS_URL = re.compile(
+    r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')"""
+    r"""|image-set\(\s*(?:"([^"]*)"|'([^']*)')""",
+    re.IGNORECASE,
+)
+# Browsers drop tabs and newlines anywhere in a URL and C0 controls or spaces at its ends.
+URL_NOISE = re.compile(r"[\t\n\r]")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 
 
@@ -136,8 +151,13 @@ def normalize(text: str) -> str:
 
 def is_external(url: str) -> bool:
     """A URL the browser would fetch from another origin: `//host` or any scheme but `data:`."""
-    u = url.strip()
+    u = URL_NOISE.sub("", url).strip("\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13"
+                                        "\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f ").replace("\\", "/")
     return u.startswith("//") or (bool(SCHEME.match(u)) and not u.lower().startswith("data:"))
+
+
+def srcset_urls(value: str) -> list[str]:
+    return [c.strip().split()[0] for c in value.split(",") if c.strip()]
 
 
 def css_external(css: str) -> list[str]:
@@ -174,9 +194,9 @@ class PageParser(HTMLParser):
             self.robots.append(a.get("content", ""))
         if tag == "link" and "sitemap" in a.get("rel", "").lower().split():
             self.sitemap_link = True
-        attr = RESOURCE_ATTRS.get(tag)
-        if attr and is_external(a.get(attr, "")):
-            self.external.append(a[attr])
+        for attr in RESOURCE_ATTRS.get(tag, ()):
+            urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
+            self.external.extend(u for u in urls if is_external(u))
         self.external.extend(css_external(a.get("style", "")))
         if tag == "style":
             self._in_style = True

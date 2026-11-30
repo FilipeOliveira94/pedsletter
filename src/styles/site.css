@@ -672,6 +672,23 @@ a.fontes-titulo {
   }
 }
 
+/* Print shows every item open, and no contents pane. */
+@media print {
+  .indice {
+    display: none;
+  }
+  .corpo > .item {
+    display: block !important;
+  }
+  .corpo > .item::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .item > summary::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .item > summary::after {
     transition: transform 0.15s ease-out;
