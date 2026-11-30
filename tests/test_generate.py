@@ -270,6 +270,22 @@ class BudgetTest(RunCase):
         self.assertNotIn("pr-body.md", self.files())
         self.assertIn("per-run cap", json.loads((self.out / "metrics.json").read_text())["outcome"])
 
+    def test_lower_cap_for_one_run_stops_before_any_request(self):  # F2-09, the low-budget trial
+        code, fake = self.run_gen([self.search_ok()], "--cap-usd", "0.01")
+        self.assertEqual((code, fake.requests), (generate.EXIT_BUDGET, []))
+        self.assertNotIn("pr-body.md", self.files())
+        metrics = json.loads((self.out / "metrics.json").read_text())
+        self.assertEqual(metrics["cap_usd"], 0.01)
+        self.assertIn("per-run cap", metrics["outcome"])
+        self.assertTrue(any("lowered" in w for w in metrics["warnings"]), metrics["warnings"])
+
+    def test_cap_above_the_config_or_not_a_positive_number_is_refused(self):
+        for value in ("1.01", "5", "0", "-0.5", "nan", "inf", "abc", ""):
+            with self.subTest(value=value):
+                code, fake = self.run_gen([self.search_ok()], "--cap-usd", value)
+                self.assertEqual((code, fake.requests), (generate.EXIT_SETUP, []))
+                self.assertNotIn("pr-body.md", self.files())
+
     def test_write_call_refused_when_search_spend_leaves_no_room(self):
         gen = copy.deepcopy(GEN)
         old = generate.load_json

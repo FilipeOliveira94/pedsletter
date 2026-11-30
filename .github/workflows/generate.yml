@@ -1,10 +1,25 @@
 # Edition generation through the Claude API (F2-12, ADR-004), published by a
 # GitHub App PR that GitHub's auto-merge merges (F2-05, ADR-003).
 #
-# Manual dispatch only until F2-09 adds the schedule; nothing else triggers it.
-# GitHub runs `workflow_dispatch` only for workflow files on the default branch.
+# Triggers (F2-09): the schedule, Monday, Wednesday and Friday at 06:17 Brasília
+# time (09:17 UTC; Brasília has no daylight saving time), a backup at 08:47, and
+# manual dispatch; nothing else. GitHub runs both only from the default branch,
+# and may delay or drop a scheduled run when busy: the backup covers that. It is
+# not a retry: the run guard stops it when a scheduled run already ran that day,
+# whatever its outcome, so each slot makes at most one paid run. After a failed
+# run, the owner dispatches by hand (docs/operations.md). One run at a time: a
+# second one waits, it is not cancelled.
 #
-# Job `generate` collects the tier 1 candidates (free), then makes the two paid
+# Job `generate` first runs the guard (pipeline/run_guard.py, read-only token):
+# it sets the run date (Brasília), and stops the run green, with nothing done,
+# when the day's edition is on `main`, its branch `edition/YYYY-MM-DD` exists or
+# (scheduled runs only) a scheduled run already ran that day. An API error fails
+# the job before any paid step. Every later step and the `publish` job run only
+# when the guard said go. The dispatch input `cap_usd` lowers the per-run cap for
+# that run only (the low-budget trial); it reaches only the paid step, through
+# `env:`, and is checked as a number there and again by generate.py.
+#
+# Then `generate` collects the tier 1 candidates (free), then makes the two paid
 # calls within the per-run cap of src/config/generation.json, runs the pre-push
 # gate on each item (F2-13: grounding, numbers, doses, names, raw HTML, links;
 # the links are checked from the runner), and uploads the run folder as an
@@ -29,7 +44,16 @@
 name: Generate edition
 
 on:
+  schedule:
+    - cron: "17 9 * * 1,3,5"  # 06:17 Brasília, Mon/Wed/Fri: the run
+    - cron: "47 11 * * 1,3,5"  # 08:47 Brasília: the backup, 2 h 30 later
   workflow_dispatch:
+    inputs:
+      cap_usd:
+        description: "Lower per-run cap in US$ for this run only (e.g. 0.01 for the low-budget trial); empty keeps src/config/generation.json"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -44,21 +68,46 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: generation
+    permissions:
+      contents: read
+      actions: read # the guard lists this workflow's earlier scheduled runs
+    outputs:
+      go: ${{ steps.guard.outputs.go }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make install-python
-      - run: make collect
+      - name: Run date, and stop if the day is done
+        id: guard
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make run-guard
+      - if: steps.guard.outputs.go == 'true'
+        run: make install-python
+      - if: steps.guard.outputs.go == 'true'
+        env:
+          RUN_DATE: ${{ steps.guard.outputs.date }}
+        run: make collect COLLECT_ARGS="--today $RUN_DATE"
       - name: Generate (paid, within the per-run cap)
+        if: steps.guard.outputs.go == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # F2-13: the names check of the pre-push gate (a repository secret, as for CI's
           # authorship job); without it the run stops before any paid call.
           AUTHORSHIP_BLOCKED_NAMES: ${{ secrets.AUTHORSHIP_BLOCKED_NAMES }}
-        run: make generate GENERATE_ARGS="--out pipeline/out/run"
+          CAP_USD: ${{ inputs.cap_usd }}
+        run: |
+          args="--out pipeline/out/run"
+          if [ -n "$CAP_USD" ]; then
+            if ! [[ "$CAP_USD" =~ ^[0-9]{1,3}(\.[0-9]{1,4})?$ ]]; then
+              echo "::error::cap_usd must be a plain number such as 0.01; no request sent"
+              exit 1
+            fi
+            args="$args --cap-usd $CAP_USD"
+          fi
+          make generate GENERATE_ARGS="$args"
       - name: Upload the run folder
-        if: always()
+        if: always() && steps.guard.outputs.go == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generation-run
@@ -71,6 +120,7 @@ jobs:
   publish:
     name: publish
     needs: generate
+    if: needs.generate.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: publishing

@@ -31,7 +31,7 @@ The run opens no PR and pushes nothing (F2-05 does that).
 
 Usage (from the repository root, after make install):
   .venv/bin/python pipeline/generate.py [--candidates FILE | --collect] [--today YYYY-MM-DD]
-      [--out DIR] [--key-file FILE] [--keep-notes] [--extra-candidates FILE]
+      [--out DIR] [--key-file FILE] [--keep-notes] [--extra-candidates FILE] [--cap-usd N]
   .venv/bin/python pipeline/generate.py --replies DIR   # offline, recorded replies, no API call
 
 Exit codes: 0 edition written; 1 setup or internal error; 2 no edition; 3 search
@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import string
 import sys
@@ -319,12 +320,28 @@ def selection_metrics(log: list[dict]) -> dict:
             "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r]}
 
 
+def lower_cap(value: str, config_cap: float) -> float:
+    """A per-run cap for one run (the workflow's `cap_usd` dispatch input, F2-09): only ever lower."""
+    try:
+        cap = float(value)
+    except ValueError:
+        cap = math.nan
+    if not (math.isfinite(cap) and 0 < cap <= config_cap):
+        raise RunStopped(EXIT_SETUP, f"--cap-usd must be a number above 0 and at most the config cap "
+                                     f"US${config_cap:.2f}; no request sent")
+    return cap
+
+
 def run(args, client=None, links=None) -> int:
     gen = load_json(GENERATION_CONFIG)
     sources = vp.load_config(vp.SOURCES_CONFIG)
     posts = vp.load_config(vp.POSTS_CONFIG)
     warnings: list[str] = []
-    budget = bd.RunBudget(gen["prices"], gen["budget"]["perRunCapUsd"])
+    cap = gen["budget"]["perRunCapUsd"]
+    if getattr(args, "cap_usd", None) is not None:
+        cap = lower_cap(args.cap_usd, cap)
+        warnings.append(f"per-run cap lowered to US${cap:.2f} for this run (--cap-usd)")
+    budget = bd.RunBudget(gen["prices"], cap)
     out = args.out or OUT / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     metrics: dict = {"date": None, "outcome": "", "turns": budget.turns, "warnings": warnings,
                      "models": {k: gen["calls"][k]["model"] for k in gen["calls"]},
@@ -484,6 +501,7 @@ def main(argv: list[str] | None = None, client=None, links=None) -> int:
     p.add_argument("--keep-notes", action="store_true", help="keep call A's notes (local recorded windows only)")
     p.add_argument("--extra-candidates", type=Path, default=None, help="development only: add these candidates")
     p.add_argument("--replies", type=Path, default=None, help="offline: answer from recorded replies, no API call")
+    p.add_argument("--cap-usd", default=None, help="a lower per-run cap for this run only (the low-budget trial)")
     args = p.parse_args(argv)
     if args.replies:  # fictional replies and links: no network either
         client, links = ReplayClient(args.replies), lk.OfflineLinks()

@@ -1,9 +1,11 @@
 {
-  "_comment": "Publishing by GitHub App PR with GitHub's auto-merge (F2-05, ADR-003). Read by pipeline/publish.py, scripts/check_pr_paths.py and tests/test_workflows.py. botLogin: the App's bot account, the author of every edition PR the generation workflow opens; the path check fails such a PR when it touches anything outside the posts dir (src/config/posts.json). branchPrefix: the edition branch is branchPrefix + YYYY-MM-DD. mergeMethod: the method auto-merge uses (Filipe, 2026-11-30: merge commit). requiredChecks: the CI job names the protect-main ruleset requires (docs/accounts.md); a job-level `if` would let a skipped job count as passed, so tests/test_workflows.py forbids one on these jobs. apiUrl: used only when GITHUB_API_URL is not set (local runs).",
+  "_comment": "Publishing by GitHub App PR with GitHub's auto-merge (F2-05, ADR-003). Read by pipeline/publish.py, scripts/check_pr_paths.py and tests/test_workflows.py. botLogin: the App's bot account, the author of every edition PR the generation workflow opens; the path check fails such a PR when it touches anything outside the posts dir (src/config/posts.json). branchPrefix: the edition branch is branchPrefix + YYYY-MM-DD. mergeMethod: the method auto-merge uses (Filipe, 2026-11-30: merge commit). requiredChecks: the CI job names the protect-main ruleset requires (docs/accounts.md); a job-level `if` would let a skipped job count as passed, so tests/test_workflows.py forbids one on these jobs. apiUrl: used only when GITHUB_API_URL is not set (local runs). timeZone: the run date of a generation run is the date in this zone (F2-09; Brasília has no daylight saving time since 2019). workflowFile: the generation workflow, whose earlier scheduled runs pipeline/run_guard.py reads.",
   "botLogin": "pedsletter-bot[bot]",
   "baseBranch": "main",
   "branchPrefix": "edition/",
   "mergeMethod": "MERGE",
   "requiredChecks": ["build", "docs-lint", "authorship", "content"],
-  "apiUrl": "https://api.github.com"
+  "apiUrl": "https://api.github.com",
+  "timeZone": "America/Sao_Paulo",
+  "workflowFile": "generate.yml"
 }

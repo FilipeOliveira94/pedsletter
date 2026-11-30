@@ -7,6 +7,10 @@
 - Each key reaches one step: the Anthropic API key the paid generate step, the App's private key
   the token step; the App token only the publish step. The two keys sit in separate environments.
 - Every action is pinned by a full commit SHA.
+
+F2-09: the generation workflow runs on schedule (Monday, Wednesday and Friday mornings, Brasília
+time, plus a backup run 2 to 3 hours later) and by manual dispatch, nothing else; one run at a time,
+every job with a timeout; the run guard comes first and gates every later step and the publish job.
 """
 
 from __future__ import annotations
@@ -129,15 +133,80 @@ class Secrets(unittest.TestCase):
         self.assertEqual(jobs["generate"]["environment"], "generation")
         self.assertEqual(jobs["publish"]["environment"], "publishing")
         self.assertEqual(jobs["publish"]["needs"], "generate")
-        self.assertNotIn("if", jobs["publish"])  # runs only when generate succeeded
+        # Runs only when generate succeeded (implicit success()) and the guard said go (F2-09).
+        self.assertEqual(jobs["publish"]["if"], "needs.generate.outputs.go == 'true'")
 
     def test_tokens_are_read_only_by_default(self):
         for path in WORKFLOWS:
             wf = load(path)
             self.assertEqual(wf.get("permissions"), {"contents": "read"}, path.name)
             for job_id, job in wf["jobs"].items():
-                self.assertIn(job.get("permissions", {"contents": "read"}), ({"contents": "read"}, {}),
-                              f"{path.name} {job_id}")
+                allowed = [{"contents": "read"}, {}]
+                if (path.name, job_id) == ("generate.yml", "generate"):  # the guard reads earlier runs (F2-09)
+                    allowed.append({"contents": "read", "actions": "read"})
+                self.assertIn(job.get("permissions", {"contents": "read"}), allowed, f"{path.name} {job_id}")
+
+
+class Schedule(unittest.TestCase):
+    gen = load(ROOT / ".github/workflows/generate.yml")
+    steps = gen["jobs"]["generate"]["steps"]
+
+    @staticmethod
+    def minutes(cron: str) -> tuple[int, str]:
+        minute, hour, dom, month, dow = cron.split()
+        assert (dom, month) == ("*", "*"), cron
+        return int(hour) * 60 + int(minute), dow
+
+    def test_only_schedule_and_dispatch_trigger_it(self):
+        self.assertEqual(set(triggers(self.gen)), {"schedule", "workflow_dispatch"})
+
+    def test_two_crons_monday_wednesday_friday_morning_then_a_backup_2_to_3_hours_later(self):
+        crons = [c["cron"] for c in triggers(self.gen)["schedule"]]
+        self.assertEqual(len(crons), 2)
+        (first, d1), (second, d2) = sorted(self.minutes(c) for c in crons)
+        self.assertEqual((d1, d2), ("1,3,5", "1,3,5"))
+        self.assertTrue(9 * 60 <= first < 15 * 60, crons)  # 06:00 to 11:59 in Brasília (UTC-3)
+        self.assertTrue(120 <= second - first <= 180, crons)
+
+    def test_one_run_at_a_time_and_every_job_has_a_timeout(self):
+        self.assertEqual(self.gen["concurrency"], {"group": "generate", "cancel-in-progress": False})
+        for job_id, job in self.gen["jobs"].items():
+            self.assertIsInstance(job.get("timeout-minutes"), int, job_id)
+
+    def test_guard_comes_first_and_gates_every_later_step(self):
+        self.assertTrue(self.steps[0]["uses"].startswith("actions/checkout@"))
+        guard = self.steps[1]
+        self.assertEqual((guard["id"], guard["run"]), ("guard", "make run-guard"))
+        self.assertEqual(self.gen["jobs"]["generate"]["outputs"], {"go": "${{ steps.guard.outputs.go }}"})
+        for step in self.steps[2:]:
+            with self.subTest(step=step.get("name") or step.get("run")):
+                self.assertIn("steps.guard.outputs.go == 'true'", step.get("if", ""))
+                self.assertNotIn("failure()", step.get("if", ""))
+
+    def test_only_the_guard_holds_the_workflow_token(self):
+        self.assertEqual(steps_with("github.token"), [("generate.yml", "generate", "guard")])
+
+    def test_guard_date_reaches_the_collector_through_env(self):
+        step = next(s for s in self.steps if "make collect" in s.get("run", ""))
+        self.assertEqual(step["env"], {"RUN_DATE": "${{ steps.guard.outputs.date }}"})
+        self.assertEqual(step["run"], 'make collect COLLECT_ARGS="--today $RUN_DATE"')
+
+    def test_cap_input_reaches_only_the_paid_step_through_env(self):
+        inputs = triggers(self.gen)["workflow_dispatch"]["inputs"]
+        self.assertEqual(set(inputs), {"cap_usd"})
+        self.assertIs(inputs["cap_usd"]["required"], False)
+        self.assertEqual(steps_with("inputs.cap_usd"),
+                         [("generate.yml", "generate", "Generate (paid, within the per-run cap)")])
+        step = next(s for s in self.steps if s.get("name") == "Generate (paid, within the per-run cap)")
+        self.assertEqual(step["env"]["CAP_USD"], "${{ inputs.cap_usd }}")
+        self.assertNotIn("${{", step["run"])  # untrusted text never inside run:
+        self.assertIn('[[ "$CAP_USD" =~ ^[0-9]{1,3}(\.[0-9]{1,4})?$ ]]', step["run"])
+
+    def test_no_expression_inside_run(self):
+        for job_id, job in self.gen["jobs"].items():
+            for step in job["steps"]:
+                if "run" in step and job_id == "generate":
+                    self.assertNotIn("${{", step["run"], step.get("name"))
 
 
 class Pinning(unittest.TestCase):
