@@ -14,8 +14,12 @@ output that:
 - the withdrawn edition's page shows "Edição retirada", the date and the
   escaped reason, and nothing of its title, summary, tags, body or sources
   appears in any built file (F2-07);
+- each body section is an item that opens and closes, with the category
+  badge of the frontmatter item whose title it carries, and the contents pane
+  links each one; a section that matches no item has no badge (F3-10);
+- the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - `404.html` exists, with noindex and the audience notice (F2-07);
-- the home lists the published edition;
+- the home lists the published edition, with its items per category (F3-10);
 - the RSS feed lists the published edition with its link, the summary's dose
   marked, its markup escaped and the AI notice, and nothing of the withdrawn
   one (F1-08); every page links the feed for autodiscovery.
@@ -123,6 +127,17 @@ def check(dist: Path) -> list[str]:
     ids = re.findall(r'\sid="([^"]+)"', page)
     need(len(ids) == len(set(ids)), f"edition: duplicate ids {sorted(i for i in set(ids) if ids.count(i) > 1)}")
 
+    # Items and category badges (F3-10): "Artigo fictício A" is an artigo; the
+    # body's own "## Fontes" section matches no item and gets no badge.
+    need('<details class="item cat-artigo" id="Item-1"><summary><span class="cat cat-artigo">' in page,
+         "edition: first section is not an artigo item with its badge")
+    need('<details class="item" id="Item-2"><summary><h2' in page, "edition: unmatched section has a badge or no item")
+    need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
+         "edition: category labels missing")
+    for anchor in ("#Item-1", "#Item-2"):
+        need(f'href="{anchor}"' in page, f"edition: contents pane does not link {anchor}")
+    need('aria-label="Itens por categoria"' in page, "edition: category count missing")
+
     # Dose marks: exactly the two doses, each titled and followed by the mark.
     parser = DoseParser()
     parser.feed(page)
@@ -146,6 +161,8 @@ def check(dist: Path) -> list[str]:
         need("Fixture de teste &lt;b&gt;retirada&lt;/b&gt;." in gone, "withdrawn page: escaped reason missing")
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
+        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', "<details", "Nesta edição"):
+            need(marker not in gone, f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
@@ -169,6 +186,7 @@ def check(dist: Path) -> list[str]:
     # Home lists the published edition.
     need(f'href="/edicoes/{PUBLISHED}/"' in home, "home: no link to the published edition")
     need("Edição de teste de 16/11/2026" in home, "home: published edition title missing")
+    need("1 artigo</li>" in home and "1 alerta</li>" in home, "home: category count of the edition missing")
     need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
          "home: no feed autodiscovery link")
 

@@ -1,0 +1,679 @@
+/* PedsLetter visual identity (F3-10). DESIGN.md records the system.
+   Fonts are self-hosted (public/fonts, SIL OFL); nothing loads from another
+   origin, and scripts/site_check.py fails a build that does.
+   Light and dark follow the system setting. The [data-theme] selectors are
+   the only hook for F3-12's toggle; nothing sets the attribute yet. */
+
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---- Tokens ---------------------------------------------------------- */
+:root {
+  --serifa: "Literata", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --fundo: #ffffff;
+  --superficie: #f6f3fb;
+  --texto: #241a3d;
+  --suave: #5e5470;
+  --linha: #e2d8f6;
+  --destaque: #5b2bb8;
+  --capa: #5b2bb8;
+  --capa-texto: #ffffff;
+  --capa-suave: #e2d8f6;
+  --capa-linha: #7f55cc;
+  --foco: #f0377f;
+
+  --artigo: #5b2bb8;
+  --artigo-t: #eee7fb;
+  --diretriz: #0b6b5f;
+  --diretriz-t: #e1f4f0;
+  --alerta: #9a4a00;
+  --alerta-t: #fcebd9;
+  --noticia: #a81e58;
+  --noticia-t: #fbe4ee;
+
+  /* Wordmark on the cover. */
+  --marca-1: #ffffff;
+  --marca-2: #6fd8c6;
+  --marca-3: #ffb77a;
+  --marca-4: #ff8fba;
+  --marca-ponto: #ff8fba;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fundo: #120b20;
+    --superficie: #1a1229;
+    --texto: #f1ecfa;
+    --suave: #b3a8c9;
+    --linha: #2b1e4a;
+    --destaque: #c9adff;
+    --capa: #2b1e4a;
+    --capa-texto: #f1ecfa;
+    --capa-suave: #c9bedf;
+    --capa-linha: #42306f;
+    --foco: #ff6fa6;
+    --artigo: #c9adff;
+    --artigo-t: #35265c;
+    --diretriz: #6fd8c6;
+    --diretriz-t: #0f2e2b;
+    --alerta: #ffb77a;
+    --alerta-t: #3a2410;
+    --noticia: #ff8fba;
+    --noticia-t: #3b1427;
+    --marca-1: #c9adff;
+    --marca-ponto: #ff6fa6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fundo: #120b20;
+  --superficie: #1a1229;
+  --texto: #f1ecfa;
+  --suave: #b3a8c9;
+  --linha: #2b1e4a;
+  --destaque: #c9adff;
+  --capa: #2b1e4a;
+  --capa-texto: #f1ecfa;
+  --capa-suave: #c9bedf;
+  --capa-linha: #42306f;
+  --foco: #ff6fa6;
+  --artigo: #c9adff;
+  --artigo-t: #35265c;
+  --diretriz: #6fd8c6;
+  --diretriz-t: #0f2e2b;
+  --alerta: #ffb77a;
+  --alerta-t: #3a2410;
+  --noticia: #ff8fba;
+  --noticia-t: #3b1427;
+  --marca-1: #c9adff;
+  --marca-ponto: #ff6fa6;
+  color-scheme: dark;
+}
+
+.cat-artigo { --c: var(--artigo); --t: var(--artigo-t); }
+.cat-diretriz { --c: var(--diretriz); --t: var(--diretriz-t); }
+.cat-alerta { --c: var(--alerta); --t: var(--alerta-t); }
+.cat-noticia { --c: var(--noticia); --t: var(--noticia-t); }
+
+/* ---- Base ------------------------------------------------------------ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Sizes are in rem, so the reader's browser font size and zoom scale the
+   whole page; a size or width control is F3-12. */
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--serifa);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+::selection {
+  background: var(--artigo-t);
+  color: var(--texto);
+}
+a {
+  color: var(--destaque);
+  text-underline-offset: 0.18em;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* ---- Cover: header bar, then the page's own opening ------------------ */
+.capa {
+  background: var(--capa);
+  color: var(--capa-texto);
+  padding: 0 1rem;
+}
+.capa-in,
+main,
+.rodape p {
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  min-height: 3.5rem;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.marca-svg {
+  display: block;
+  height: 2.25rem;
+  width: auto;
+}
+.marca-bloco {
+  font-family: var(--serifa);
+  font-weight: 600;
+  font-size: 22px;
+  fill: var(--capa);
+}
+.marca-palavra {
+  font-family: var(--serifa);
+  font-weight: 600;
+  font-size: 42px;
+  letter-spacing: -0.5px;
+  fill: var(--capa-texto);
+}
+.marca-halo,
+.marca-curva {
+  fill: none;
+  stroke-linecap: round;
+}
+.marca-halo {
+  stroke: var(--capa);
+  stroke-width: 7.6;
+}
+.marca-curva {
+  stroke: var(--capa-texto);
+  stroke-width: 2.6;
+}
+.marca-ponto {
+  fill: var(--marca-ponto);
+  stroke: var(--capa);
+  stroke-width: 2.5;
+}
+.principal ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.principal a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  color: var(--capa-texto);
+  font-family: var(--sans);
+  font-size: 1rem;
+  text-decoration: none;
+}
+.principal a:hover {
+  text-decoration: underline;
+}
+.principal li:last-child a {
+  padding-right: 0;
+}
+.abertura {
+  padding: 1rem 0 1.4rem;
+  border-top: 1px solid var(--capa-linha);
+}
+/* The dateline under a cover title. */
+.olho {
+  margin: 0 0 0.25rem;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--capa-suave);
+}
+.abertura h1 {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 1.65rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.lema {
+  margin: 0;
+  font-style: italic;
+  color: var(--capa-suave);
+}
+
+/* ---- Page body ------------------------------------------------------- */
+main {
+  /* Border-box: 76rem of content, aligned with the cover above. */
+  max-width: 78rem;
+  padding: 0 1rem 2.5rem;
+}
+main > h1 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  font-weight: 600;
+}
+.texto,
+main > p,
+main > ul {
+  max-width: 68ch;
+}
+.aviso-ia {
+  max-width: 68ch;
+  margin: 1.25rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--superficie);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.rodape {
+  border-top: 1px solid var(--linha);
+  padding: 1rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.rodape p {
+  margin: 0 auto;
+}
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* ---- Category marks -------------------------------------------------- */
+.cat,
+.contagem li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  background: var(--t);
+  color: var(--c);
+  font-family: var(--sans);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.cat {
+  padding: 0.15rem 0.6rem 0.15rem 0.45rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cat svg,
+.contagem svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  fill: currentColor;
+}
+.contagem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.contagem li {
+  padding: 0.15rem 0.65rem 0.15rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* ---- Home: editions as cards ----------------------------------------- */
+.secao-titulo {
+  margin: 0.5rem 0 0.75rem;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.edicoes {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cartao {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.miolo {
+  padding: 0.75rem 0.9rem 0.95rem;
+}
+.cartao .meta {
+  margin: 0 0 0.4rem;
+}
+.cartao h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.cartao h3 a {
+  display: block;
+  min-height: 44px;
+  color: var(--texto);
+  text-decoration: none;
+}
+.cartao h3 a:hover {
+  text-decoration: underline;
+}
+.cartao h3,
+.resumo {
+  max-width: 68ch;
+}
+.resumo {
+  margin: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+/* ---- Edition --------------------------------------------------------- */
+.indice {
+  display: none;
+}
+.leitura {
+  max-width: 44rem;
+}
+.corpo > p {
+  margin: 0 0 1rem;
+}
+/* On the phone each item opens and closes (<details>, no JavaScript). */
+.item {
+  border-top: 1px solid var(--linha);
+}
+.item:last-child {
+  border-bottom: 1px solid var(--linha);
+}
+.item > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.4rem 0.75rem;
+  min-height: 44px;
+  padding: 0.9rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+.item > summary::-webkit-details-marker {
+  display: none;
+}
+.item > summary > * {
+  grid-column: 1;
+}
+.item > summary > .cat {
+  justify-self: start;
+}
+.item > summary::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0 0.3rem;
+  border-right: 2px solid var(--suave);
+  border-bottom: 2px solid var(--suave);
+  transform: rotate(45deg);
+}
+.item[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.item h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.item > :not(summary) {
+  margin: 0 0 1rem;
+}
+/* The generator writes "Por que importa:", "O que foi feito:", "Resultado:"
+   and "Limitações:" on their own lines of one paragraph; keep those breaks. */
+.corpo p {
+  white-space: pre-line;
+}
+.corpo strong {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.95em;
+}
+.corpo a,
+.fontes a {
+  overflow-wrap: anywhere;
+}
+/* The generator ends each item with "Fonte: <link>"; give that link a full
+   tap target on the phone. */
+@media (max-width: 59.99rem) {
+  .item > p:last-child a {
+    display: inline-block;
+    padding: 0.55rem 0;
+  }
+}
+.fontes-secao h2 {
+  margin: 2rem 0 0.75rem;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.fontes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fontes li {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--linha);
+}
+.fontes .cat {
+  margin-bottom: 0.3rem;
+}
+.fontes-titulo {
+  display: block;
+}
+a.fontes-titulo {
+  min-height: 44px;
+}
+.meta {
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+
+/* Dose mark (F1-04): dotted underline and the visible "confira no artigo". */
+.dose {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.dose-aviso {
+  font-size: 0.85em;
+  color: var(--suave);
+}
+.dose-aviso::before {
+  content: "(";
+}
+.dose-aviso::after {
+  content: ")";
+}
+
+/* ---- Desktop --------------------------------------------------------- */
+@media (min-width: 40rem) {
+  .abertura h1 {
+    font-size: 2.1rem;
+  }
+  .edicoes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .edicoes > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 60rem) {
+  .marca-svg {
+    height: 2.75rem;
+  }
+  .abertura {
+    padding: 1.4rem 0 2rem;
+  }
+  .abertura h1 {
+    font-size: 2.5rem;
+    max-width: 46rem;
+  }
+  .edicao-grade {
+    display: grid;
+    grid-template-columns: 19rem minmax(0, 44rem);
+    gap: 3rem;
+    align-items: start;
+  }
+  /* The contents pane on the left, the open item on the right. */
+  .indice {
+    display: block;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    margin-top: 1.25rem;
+    padding: 0.9rem 0.75rem 0.5rem;
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+    background: var(--superficie);
+  }
+  .indice h2 {
+    margin: 0 0 0.4rem;
+    padding: 0 0.25rem;
+    color: var(--suave);
+    font-family: var(--sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .indice ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .indice a {
+    display: grid;
+    grid-template-columns: 1rem 1fr;
+    gap: 0.6rem;
+    align-items: start;
+    min-height: 44px;
+    padding: 0.55rem 0.5rem;
+    border-radius: 6px;
+    color: var(--texto);
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .indice a:hover {
+    background: var(--fundo);
+  }
+  .indice svg {
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-top: 0.3rem;
+    fill: var(--c, var(--suave));
+  }
+  .indice .rotulo-oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* One item at a time on desktop, chosen in the contents pane (:target).
+   Only where the browser can show a closed <details> body; elsewhere the
+   items stay open-and-close and the pane jumps to them. */
+@media (min-width: 60rem) {
+  @supports selector(::details-content) {
+    .corpo > .item {
+      display: none;
+      border: 0;
+    }
+    .corpo > .item:target,
+    .corpo:not(:has(> .item:target)) > .item:first-of-type {
+      display: block;
+    }
+    .corpo > .item::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+    .corpo > .item > summary {
+      pointer-events: none;
+      cursor: auto;
+    }
+    .corpo > .item > summary::after {
+      display: none;
+    }
+    .corpo > .item h2 {
+      font-size: 1.5rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .item > summary::after {
+    transition: transform 0.15s ease-out;
+  }
+}
