@@ -1,0 +1,139 @@
+// Unit tests for the category branding of edition items (F3-10), run by
+// `make test` with Node's built-in runner; Node strips the types from the .ts
+// sources. The edition body is AI-written Markdown, so these cases cover the
+// untrusted paths: escaped markup, unmatched headings, unknown categories,
+// duplicate titles and smart punctuation.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { markdownToHtml } from "satteri";
+import { CATEGORIAS, categoriaValida, contagem, itemId, normalizarTitulo } from "../src/lib/categorias.ts";
+import { categorizeItems } from "../src/markdown/categorize-items.ts";
+import { escapeHtml } from "../src/markdown/escape-html.ts";
+
+const posts = JSON.parse(readFileSync(new URL("../src/config/posts.json", import.meta.url), "utf8"));
+
+// The pipeline of astro.config.mjs minus markDoses (it imports JSON config, which
+// plain Node cannot); the fixture build checks the two together. Smart
+// punctuation is on, as in Astro.
+function render(md, artigos) {
+  const astro = { frontmatter: artigos === undefined ? {} : { artigos }, headings: [] };
+  const { html, data } = markdownToHtml(md, {
+    mdastPlugins: [escapeHtml],
+    hastPlugins: [categorizeItems],
+    features: { gfm: true, smartPunctuation: true },
+    data: { astro },
+  });
+  return { html, itens: data.astro.frontmatter.itensCorpo };
+}
+
+const art = (titulo, categoria) => ({ titulo, categoria });
+
+test("the category map holds exactly the categories in posts.json", () => {
+  assert.deepEqual(Object.keys(CATEGORIAS).sort(), [...posts.categorias].sort());
+  for (const c of posts.categorias) assert.equal(categoriaValida(c), c);
+  for (const bad of ["Artigo", "artigo ", "outro", "", "x\" onload=\"", null, 3, {}]) {
+    assert.equal(categoriaValida(bad), undefined, String(bad));
+  }
+});
+
+test("a heading that matches an item title gets its badge, class and id", () => {
+  const { html, itens } = render("Abertura.\n\n## Primeiro\n\nTexto um.\n\n## Segundo\n\nTexto dois.\n", [
+    art("Primeiro", "artigo"),
+    art("Segundo", "alerta"),
+  ]);
+  assert.match(html, /^<p>Abertura.<\/p>/);
+  assert.match(html, /<details class="item cat-artigo" id="Item-1"><summary><span class="cat cat-artigo">/);
+  assert.match(html, /<details class="item cat-alerta" id="Item-2"><summary><span class="cat cat-alerta">/);
+  assert.match(html, /<span class="cat-rotulo">Artigo<\/span>/);
+  assert.match(html, /<span class="cat-rotulo">Alerta<\/span>/);
+  assert.match(html, /<\/summary>\s*<p>Texto um.<\/p>\s*<\/details>/);
+  assert.deepEqual(itens, [
+    { id: "Item-1", titulo: "Primeiro", categoria: "artigo" },
+    { id: "Item-2", titulo: "Segundo", categoria: "alerta" },
+  ]);
+});
+
+test("a heading that matches no item gets a section but no badge", () => {
+  const { html, itens } = render("## Fontes\n\nSeção do corpo.\n", [art("Outro", "artigo")]);
+  assert.match(html, /<details class="item" id="Item-1"><summary><h2/);
+  assert.doesNotMatch(html, /class="cat /);
+  assert.deepEqual(itens, [{ id: "Item-1", titulo: "Fontes", categoria: null }]);
+});
+
+test("an unknown categoria gives no badge and never reaches a class name", () => {
+  const { html, itens } = render("## Título\n\nx\n", [art("Título", 'artigo" onclick="x')]);
+  assert.doesNotMatch(html, /onclick/);
+  assert.doesNotMatch(html, /class="cat /);
+  assert.match(html, /<details class="item" id="Item-1">/);
+  assert.equal(itens[0].categoria, null);
+});
+
+test("escaped markup in a heading still matches the literal title and stays text", () => {
+  const { html, itens } = render("## Uso de <b>X</b> & Y\n\nx\n", [art("Uso de <b>X</b> & Y", "noticia")]);
+  assert.doesNotMatch(html, /<b>/);
+  assert.match(html, /&lt;b&gt;X&lt;\/b&gt; &amp; Y<\/h2>/);
+  assert.equal(itens[0].categoria, "noticia");
+});
+
+test("smart punctuation in the heading does not break the match", () => {
+  const titulo = `Estudo "PROSpect" -- o 'efeito'... e mais`;
+  const { itens } = render(`## ${titulo}\n\nx\n`, [art(titulo, "artigo")]);
+  assert.equal(itens[0].categoria, "artigo");
+  assert.equal(itens[0].titulo, titulo);
+  assert.equal(normalizarTitulo("“a” – ‘b’ … c"), normalizarTitulo(`"a" -- 'b' ... c`));
+});
+
+test("generator escapes (md()) still match the title", () => {
+  // pipeline/edition.py escapes Markdown specials in the heading.
+  const { itens } = render("## Ensaio \\*duplo\\* \\[cego\\] 1\\. fase\n\nx\n", [art("Ensaio *duplo* [cego] 1. fase", "artigo")]);
+  assert.equal(itens[0].categoria, "artigo");
+});
+
+test("duplicate titles map in order and every section id is unique", () => {
+  const { html, itens } = render("## Igual\n\na\n\n## Igual\n\nb\n\n## Igual\n\nc\n", [
+    art("Igual", "artigo"),
+    art("Igual", "diretriz"),
+  ]);
+  assert.deepEqual(
+    itens.map((i) => [i.id, i.categoria]),
+    [["Item-1", "artigo"], ["Item-2", "diretriz"], ["Item-3", null]],
+  );
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, ids.join(","));
+  assert.ok(!ids.includes("fontes-da-edicao"));
+});
+
+test("section ids cannot collide with heading slugs", () => {
+  const { html } = render("## Item-1\n\na\n\n## Fontes da edição\n\nb\n", []);
+  assert.match(html, /<details class="item" id="Item-1">/);
+  assert.equal(itemId(1), "Item-1");
+  // Heading slugs are lower case, so "Item-n" never equals one.
+  assert.doesNotMatch(html, /<h2 id="Item-/);
+});
+
+test("missing or malformed artigos never throw and give no badge", () => {
+  for (const artigos of [undefined, null, "x", [null, 3, { titulo: 5, categoria: "artigo" }]]) {
+    const { html, itens } = render("## A\n\nx\n", artigos);
+    assert.doesNotMatch(html, /class="cat /);
+    assert.equal(itens.length, 1);
+  }
+});
+
+test("a body with no level-2 heading is left as it is", () => {
+  const { html, itens } = render("Só um parágrafo.\n\n### Subtítulo\n", [art("A", "artigo")]);
+  assert.doesNotMatch(html, /<details/);
+  assert.deepEqual(itens, []);
+});
+
+test("contagem counts known categories in the fixed order and skips unknown ones", () => {
+  assert.deepEqual(
+    contagem([art("a", "noticia"), art("b", "artigo"), art("c", "artigo"), art("d", "outro"), art("e", "alerta")]),
+    [
+      { categoria: "artigo", n: 2, rotulo: "2 artigos" },
+      { categoria: "alerta", n: 1, rotulo: "1 alerta" },
+      { categoria: "noticia", n: 1, rotulo: "1 notícia" },
+    ],
+  );
+  assert.deepEqual(contagem([]), []);
+});
