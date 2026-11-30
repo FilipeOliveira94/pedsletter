@@ -8,7 +8,14 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   `aiNoticePaths` also carries the AI notice (text after HTML parsing, with
   entities decoded and whitespace collapsed; text inside `<script>`,
   `<style>`, `<template>`, `<noscript>`, `<title>`, `<textarea>` or an element
-  with `hidden` does not count);
+  with `hidden` does not count); on a page that has an element with the class
+  `aiNoticeBodyClass` (the edition body), the AI notice comes before it (F3-10);
+- no third-party request (F3-10): no `<link href>`, `<script src>`,
+  `<iframe src>`, `<object data>` or `<embed src>` on a page, and no `url()` or
+  `@import` in a `style` attribute, a `<style>` element or a built `.css` file,
+  points to another origin (`scheme:` other than `data:`, or `//host`). Edition
+  images (`<img>`) load from their host, as Filipe decided on 2026-11-28, and
+  links (`<a href>`) are navigation, not requests;
 - no page outside `scriptAllowedPaths` has a `<script>` element;
 - no sitemap: no `sitemap*.xml`, `sitemap*.xml.gz` or `sitemap*.txt` file, no
   `<link rel="sitemap">`;
@@ -59,6 +66,11 @@ INERT = {"template", "noscript"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 CSP_SCRIPT_DIRECTIVES = {"script-src", "script-src-elem", "script-src-attr"}
 ROBOTS_FORBIDDEN = re.compile(r"^\s*(disallow|sitemap)\s*:", re.IGNORECASE)
+# Attributes that make the browser fetch a resource; <img> is left out (see above).
+RESOURCE_ATTRS = {"link": "href", "script": "src", "iframe": "src", "object": "data", "embed": "src"}
+# url(...) and @import "..." in CSS; the captured target is checked by is_external.
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 
 
 class SetupError(Exception):
@@ -86,6 +98,7 @@ class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
     script_allowed_paths: list[str] = field(default_factory=list)
+    ai_notice_body_class: str = ""
     feed: FeedRules | None = None
     dose: re.Pattern[str] | None = None
     dose_mark: str = ""
@@ -103,6 +116,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"]},
             ai_notice_paths=list(paths["aiNoticePaths"]),
             script_allowed_paths=list(paths["scriptAllowedPaths"]),
+            ai_notice_body_class=str(paths["aiNoticeBodyClass"]),
             feed=FeedRules(str(feed["siteUrl"]).rstrip("/"), str(feed["path"]), int(feed["limite"])),
             dose=re.compile("|".join(f"(?:{p})" for p in doses["patterns"]), re.IGNORECASE),
             dose_mark=str(doses["mark"]),
@@ -120,13 +134,28 @@ def normalize(text: str) -> str:
     return SPACES.sub(" ", text).strip()
 
 
+def is_external(url: str) -> bool:
+    """A URL the browser would fetch from another origin: `//host` or any scheme but `data:`."""
+    u = url.strip()
+    return u.startswith("//") or (bool(SCHEME.match(u)) and not u.lower().startswith("data:"))
+
+
+def css_external(css: str) -> list[str]:
+    return [u for m in CSS_URL.finditer(css) for u in [next(g for g in m.groups() if g is not None)] if is_external(u)]
+
+
 class PageParser(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, body_class: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.text: list[str] = []
         self.robots: list[str] = []
         self.scripts = 0
         self.sitemap_link = False
+        self.external: list[str] = []
+        self.body_class = body_class
+        # Visible text collected before the first element with body_class, or None.
+        self.text_before_body: str | None = None
+        self._in_style = False
         # Every open non-void element as (tag, hides text, makes a meta inert),
         # innermost last, so an end tag closes the element a browser would.
         self._stack: list[tuple[str, bool, bool]] = []
@@ -145,6 +174,15 @@ class PageParser(HTMLParser):
             self.robots.append(a.get("content", ""))
         if tag == "link" and "sitemap" in a.get("rel", "").lower().split():
             self.sitemap_link = True
+        attr = RESOURCE_ATTRS.get(tag)
+        if attr and is_external(a.get(attr, "")):
+            self.external.append(a[attr])
+        self.external.extend(css_external(a.get("style", "")))
+        if tag == "style":
+            self._in_style = True
+        if (self.body_class and self.text_before_body is None
+                and self.body_class in a.get("class", "").split()):
+            self.text_before_body = " ".join(self.text)
         hidden = tag in HIDDEN_TEXT or "hidden" in a
         if tag not in VOID:
             self._stack.append((tag, hidden, tag in INERT))
@@ -154,12 +192,16 @@ class PageParser(HTMLParser):
         self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "style":
+            self._in_style = False
         for i in range(len(self._stack) - 1, -1, -1):
             if self._stack[i][0] == tag:
                 del self._stack[i:]
                 break
 
     def handle_data(self, data: str) -> None:
+        if self._in_style:
+            self.external.extend(css_external(data))
         if not self._hidden():
             self.text.append(data)
 
@@ -169,7 +211,7 @@ def matches(rel: str, patterns: list[str]) -> bool:
 
 
 def check_page(rel: str, source: str, rules: Rules) -> list[Finding]:
-    parser = PageParser()
+    parser = PageParser(rules.ai_notice_body_class)
     parser.feed(source)
     parser.close()
     out: list[Finding] = []
@@ -179,8 +221,13 @@ def check_page(rel: str, source: str, rules: Rules) -> list[Finding]:
     text = normalize(" ".join(parser.text))
     if normalize(rules.avisos["publico"]) not in text:
         out.append(Finding(rel, "audience notice missing"))
-    if matches(rel, rules.ai_notice_paths) and normalize(rules.avisos["curadoriaIA"]) not in text:
+    ai = normalize(rules.avisos["curadoriaIA"])
+    if matches(rel, rules.ai_notice_paths) and ai not in text:
         out.append(Finding(rel, "AI notice missing"))
+    elif parser.text_before_body is not None and ai in text and ai not in normalize(parser.text_before_body):
+        out.append(Finding(rel, "AI notice after the body"))
+    for url in parser.external:
+        out.append(Finding(rel, f"third-party request: {url}"))
     if parser.scripts and not matches(rel, rules.script_allowed_paths):
         out.append(Finding(rel, f"{parser.scripts} <script> element(s) outside the calculators"))
     if parser.sitemap_link:
@@ -317,6 +364,8 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
         if path.suffix.lower() == ".html":
             pages += 1
             findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules))
+        elif path.suffix.lower() == ".css":
+            findings.extend(Finding(rel, f"third-party request: {u}") for u in css_external(path.read_text(encoding="utf-8")))
     if not pages:
         findings.append(Finding(".", "no HTML page in the build"))
     findings.extend(check_robots(dist))

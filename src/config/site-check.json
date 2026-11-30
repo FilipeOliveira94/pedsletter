@@ -1,8 +1,9 @@
 {
-  "_comment": "Path rules for scripts/site_check.py (F1-03). Paths are relative to dist/ and use fnmatch globs, where * also crosses /. aiNoticePaths covers the home and every edition (F1-04); phase 5 adds the calculator pages to scriptAllowedPaths.",
+  "_comment": "Path rules for scripts/site_check.py (F1-03). Paths are relative to dist/ and use fnmatch globs, where * also crosses /. aiNoticePaths covers the home and every edition (F1-04); phase 5 adds the calculator pages to scriptAllowedPaths. On a page with an element of class aiNoticeBodyClass (the edition body), the AI notice must come before it (F3-10).",
   "aiNoticePaths": [
     "index.html",
     "edicoes/*/index.html"
   ],
-  "scriptAllowedPaths": []
+  "scriptAllowedPaths": [],
+  "aiNoticeBodyClass": "corpo"
 }
