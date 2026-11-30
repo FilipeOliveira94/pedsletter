@@ -58,6 +58,8 @@ rounded:
   pill: "999px"
   card: "10px"
   notice: "8px"
+  list-row: "6px"
+  focus: "4px"
 spacing:
   gutter: "16px"
   item: "14px"
