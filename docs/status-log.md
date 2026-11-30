@@ -17,6 +17,7 @@ The operations guide is [`docs/operations.md`](operations.md): the incident orde
 Checks:
 
 - `tests/check_fixture_site.py` was extended first and run against the old pages: it failed on the missing withdrawn page and the missing `404.html`. With the new pages, `make fixture-check` passes: the withdrawn page shows the heading, the date 18/11/2026 and the reason with its `<b>` escaped; the withdrawn edition's title, summary marker, tag, body marker, article title and URL appear in no HTML, XML, text or JSON file of the build; `404.html` has noindex and the audience notice.
+- On the branch's Cloudflare preview (`feat-f2-07-edition-withdrawa.pedsletter.pages.dev`, commit `6f26f77`), `/edicoes/nao-existe/` answers 404 with "Página não encontrada" and `X-Robots-Tag: noindex, nofollow`; the home page and the 2026-11-30 edition still answer 200.
 - A fixture with a blank `motivoRetirada` stops the fixture build with "motivoRetirada is required when status is retirado".
 - The guide's read-only commands were run once: `gh workflow list`, `gh run list --workflow generate.yml`, `gh pr list --author app/pedsletter-bot`, the run's artifact list (`generation-run`, kept 7 days) and the `generation` environment's secret names. The commands that change state (`gh workflow disable`, `gh secret set`, `gh pr close`) were checked against `--help` only.
 
