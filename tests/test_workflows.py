@@ -4,13 +4,18 @@
 - CI's required jobs (src/config/publishing.json) can never end up skipped, which GitHub counts
   as passed: no path or branch filter on `pull_request`, no job-level `if`, `needs` or
   `continue-on-error`, no step that may fail silently.
-- Each key reaches one step: the Anthropic API key the paid generate step, the App's private key
-  the token step; the App token only the publish step. The two keys sit in separate environments.
+- Each key reaches only the steps that need it: the Anthropic API key the paid generate step; the
+  App's private key the two token steps, each asking only for its job's permissions (publish:
+  contents and pull requests; report: issues, F2-19); each App token only its job's one step. The
+  two keys sit in separate environments.
 - Every action is pinned by a full commit SHA.
 
 F2-09: the generation workflow runs on schedule (Monday, Wednesday and Friday mornings, Brasília
 time, plus a backup run 2 to 3 hours later) and by manual dispatch, nothing else; one run at a time,
 every job with a timeout; the run guard comes first and gates every later step and the publish job.
+
+F2-19: the `report` job runs only when the run dropped an item or the edition, and never on a
+cancelled run; the names secret reaches only its report step and the paid step.
 """
 
 from __future__ import annotations
@@ -114,19 +119,37 @@ class Secrets(unittest.TestCase):
 
     def test_api_key_reaches_only_the_paid_step(self):
         self.assertEqual(steps_with("secrets.ANTHROPIC_API_KEY"),
-                         [("generate.yml", "generate", "Generate (paid, within the per-run cap)")])
+                         [("generate.yml", "generate", "generate")])  # the paid step
 
-    def test_app_key_reaches_only_the_token_step(self):
-        self.assertEqual(steps_with("secrets.BOT_APP_PRIVATE_KEY"), [("generate.yml", "publish", "app-token")])
-        step = next(s for s in self.gen["jobs"]["publish"]["steps"] if s.get("id") == "app-token")
-        self.assertTrue(step["uses"].startswith("actions/create-github-app-token@"))
-        perms = {k: v for k, v in step["with"].items() if k.startswith("permission-")}
-        self.assertEqual(perms, {"permission-contents": "write", "permission-pull-requests": "write"})  # no workflows
-        self.assertEqual(step["with"]["repositories"], "${{ github.event.repository.name }}")
+    def test_app_key_reaches_only_the_two_token_steps(self):
+        self.assertEqual(steps_with("secrets.BOT_APP_PRIVATE_KEY"),
+                         [("generate.yml", "publish", "app-token"), ("generate.yml", "report", "issue-token")])
+        wanted = {("publish", "app-token"): {"permission-contents": "write", "permission-pull-requests": "write"},
+                  ("report", "issue-token"): {"permission-issues": "write"}}  # F2-19: issues and nothing else
+        for (job, sid), want in wanted.items():
+            with self.subTest(job=job):
+                step = next(s for s in self.gen["jobs"][job]["steps"] if s.get("id") == sid)
+                self.assertTrue(step["uses"].startswith("actions/create-github-app-token@"))
+                perms = {k: v for k, v in step["with"].items() if k.startswith("permission-")}
+                self.assertEqual(perms, want)  # no workflows, no contents on the issue token
+                self.assertEqual(step["with"]["repositories"], "${{ github.event.repository.name }}")
 
     def test_app_token_reaches_only_the_publish_step(self):
         self.assertEqual(steps_with("steps.app-token.outputs.token"),
                          [("generate.yml", "publish", "Open the edition PR with auto-merge")])
+
+    def test_issue_token_reaches_only_the_report_step(self):
+        self.assertEqual(steps_with("steps.issue-token.outputs.token"),
+                         [("generate.yml", "report", "Open the drop report issue")])
+        step = next(s for s in self.gen["jobs"]["report"]["steps"] if s.get("name") == "Open the drop report issue")
+        self.assertEqual(step["env"], {"BOT_TOKEN": "${{ steps.issue-token.outputs.token }}",
+                                       "AUTHORSHIP_BLOCKED_NAMES": "${{ secrets.AUTHORSHIP_BLOCKED_NAMES }}"})
+        self.assertEqual(step["run"], 'make drop-report DROP_REPORT_ARGS="--run-dir $RUNNER_TEMP/generation-run/run"')
+
+    def test_names_secret_reaches_only_the_paid_and_report_steps(self):
+        hits = [h for h in steps_with("secrets.AUTHORSHIP_BLOCKED_NAMES") if h[0] == "generate.yml"]
+        self.assertEqual(hits, [("generate.yml", "generate", "generate"),
+                                ("generate.yml", "report", "Open the drop report issue")])
 
     def test_keys_live_in_separate_main_only_environments(self):
         jobs = self.gen["jobs"]
@@ -135,6 +158,11 @@ class Secrets(unittest.TestCase):
         self.assertEqual(jobs["publish"]["needs"], "generate")
         # Runs only when generate succeeded (implicit success()) and the guard said go (F2-09).
         self.assertEqual(jobs["publish"]["if"], "needs.generate.outputs.go == 'true'")
+        # F2-19: the report runs after a failed run too (an edition drop fails it), never when cancelled,
+        # and only when the run says it dropped something; `drops` is set only when the guard said go.
+        self.assertEqual(jobs["report"]["environment"], "publishing")
+        self.assertEqual(jobs["report"]["needs"], "generate")
+        self.assertEqual(jobs["report"]["if"], "${{ !cancelled() && needs.generate.outputs.drops == 'true' }}")
 
     def test_tokens_are_read_only_by_default(self):
         for path in WORKFLOWS:
@@ -177,7 +205,8 @@ class Schedule(unittest.TestCase):
         self.assertTrue(self.steps[0]["uses"].startswith("actions/checkout@"))
         guard = self.steps[1]
         self.assertEqual((guard["id"], guard["run"]), ("guard", "make run-guard"))
-        self.assertEqual(self.gen["jobs"]["generate"]["outputs"], {"go": "${{ steps.guard.outputs.go }}"})
+        self.assertEqual(self.gen["jobs"]["generate"]["outputs"], {"go": "${{ steps.guard.outputs.go }}",
+                                                                  "drops": "${{ steps.generate.outputs.drops }}"})
         for step in self.steps[2:]:
             with self.subTest(step=step.get("name") or step.get("run")):
                 self.assertIn("steps.guard.outputs.go == 'true'", step.get("if", ""))
@@ -196,7 +225,7 @@ class Schedule(unittest.TestCase):
         self.assertEqual(set(inputs), {"cap_usd"})
         self.assertIs(inputs["cap_usd"]["required"], False)
         self.assertEqual(steps_with("inputs.cap_usd"),
-                         [("generate.yml", "generate", "Generate (paid, within the per-run cap)")])
+                         [("generate.yml", "generate", "generate")])  # the paid step
         step = next(s for s in self.steps if s.get("name") == "Generate (paid, within the per-run cap)")
         self.assertEqual(step["env"]["CAP_USD"], "${{ inputs.cap_usd }}")
         self.assertNotIn("${{", step["run"])  # untrusted text never inside run:
@@ -205,7 +234,7 @@ class Schedule(unittest.TestCase):
     def test_no_expression_inside_run(self):
         for job_id, job in self.gen["jobs"].items():
             for step in job["steps"]:
-                if "run" in step and job_id == "generate":
+                if "run" in step and job_id in ("generate", "report"):
                     self.assertNotIn("${{", step["run"], step.get("name"))
 
 

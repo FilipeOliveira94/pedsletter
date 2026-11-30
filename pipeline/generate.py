@@ -27,7 +27,9 @@ costs, never model text. The run folder keeps the inputs (candidates, search
 result URLs and titles), the selection log and the validated edition. Call A's
 notes are kept only with `--keep-notes` (local recorded windows, never in CI).
 
-The run opens no PR and pushes nothing (F2-05 does that).
+The run opens no PR and pushes nothing (F2-05 does that). In Actions it writes
+`drops=true|false` to `GITHUB_OUTPUT`: true when it dropped an item or the edition
+(`metrics.json` `dropped`, `edition_dropped`), for the `report` job (F2-19).
 
 Usage (from the repository root, after make install):
   .venv/bin/python pipeline/generate.py [--candidates FILE | --collect] [--today YYYY-MM-DD]
@@ -347,7 +349,8 @@ def run(args, client=None, links=None) -> int:
                      "models": {k: gen["calls"][k]["model"] for k in gen["calls"]},
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
-                     "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": []}
+                     "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
+                     "edition_dropped": None}
     code = EXIT_OK
     started = time.monotonic()
     try:
@@ -404,7 +407,7 @@ def run(args, client=None, links=None) -> int:
                                     gate, found, links)
         except edition.InvalidEdition as e:
             log = getattr(e, "log", [])
-            metrics.update(ranked=len(log), **selection_metrics(log))
+            metrics.update(ranked=len(log), edition_dropped=str(e), **selection_metrics(log))
             if log:
                 (out / "selection.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
             raise RunStopped(EXIT_NO_EDITION, f"no edition: {e}")
@@ -442,6 +445,9 @@ def run(args, client=None, links=None) -> int:
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(text)
+    if os.environ.get("GITHUB_OUTPUT"):  # F2-19: the workflow's `report` job runs only on drops
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"drops={'true' if metrics['dropped'] or metrics['edition_dropped'] else 'false'}\n")
     for w_ in warnings:
         print(f"::warning::{w_}")
     print(f"generate: {metrics['outcome']}; run cost {_money(budget.spent)}; {wall}s; out: {out}")
