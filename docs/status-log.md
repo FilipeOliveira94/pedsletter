@@ -6,6 +6,24 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-09: production schedule and run guard (code)
+
+The Generate edition workflow now runs on schedule, Monday, Wednesday and Friday at 06:17 Brasília (`17 9 * * 1,3,5`), with a backup at 08:47 (`47 11 * * 1,3,5`), and by manual dispatch; nothing else triggers it. `concurrency` (one run, a second one waits) and `timeout-minutes` on both jobs were already set.
+
+Its first step, `pipeline/run_guard.py` (`make run-guard`, standard library, read-only `GITHUB_TOKEN` with `contents: read` and `actions: read`), sets the run date in Brasília time (`timeZone` in `src/config/publishing.json`) and passes it to the collector (`make collect COLLECT_ARGS="--today …"`), whose candidates file carries it to the generator and the edition file name. It ends the run green with nothing done when the day's edition is on `main`, the branch `edition/YYYY-MM-DD` exists, or, for a scheduled run, an earlier scheduled run (lower run number) already ran that day, whatever its outcome (Filipe, 2026-11-30: the backup is not a retry, so each slot makes at most one paid run and the ADR-004 split is unchanged). An API error fails the job before any paid step. Every later step and the `publish` job run only on the guard's go. The file lookup is shared with `pipeline/publish.py`.
+
+The dispatch input `cap_usd` lowers the per-run cap for one run, for the low-budget trial: it reaches only the paid step through `env:`, is matched against a plain-number pattern there, and `generate.py --cap-usd` accepts only a finite number above 0 and at most the config cap, else it stops before any request.
+
+Checks:
+
+- Tests written first and seen failing (17 errors and failures): `tests/test_workflows.py` (exactly the two triggers; two crons on Monday, Wednesday and Friday, the first between 06:00 and 11:59 Brasília, the second 120 to 180 minutes later; one run at a time and a timeout on every job; the guard first, gating every later step and `publish`; the guard's token and date, and the cap input, each reach only their step through `env:`), `tests/test_run_guard.py` (the Brasília date at the cron times and at 02:30 UTC; edition on `main`, withdrawn or not, branch, earlier scheduled run of any outcome each stop; a manual run, yesterday's run, the run itself or a later scheduled run (higher run number, for a first run GitHub delayed to the backup's time) do not; 401, 403, 500, a network error or an unreadable runs answer fail closed; missing environment stops before any call) and `tests/test_generate.py` (`--cap-usd 0.01` sends no request and exits 4 with no PR text; above the config cap, 0, negative, `nan`, `inf`, `abc` or empty exit 1 with no request).
+- `make test`: 358 Python and 6 Node tests pass. `make lint`, `make build`, `make site-check`, `make docs-lint`, `make generate-dry` and `make authorship` (with the blocked names) pass.
+- The guard against the real GitHub API, read-only, from WSL: on 2026-11-30 it stopped on `src/content/posts/2026-11-30-resumo.md` for both events; for 2026-12-01 it said go; the runs query with the `created` filter returned the day's dispatch run, which the scheduled-run check ignored.
+
+Not verified here, until the code merges (GitHub runs a schedule only from the default branch): the scheduled runs, the real edition, the backup run's stop, the low-budget dispatch and its failure notice, and the invalid-file PR. Fork PRs: Filipe chose GitHub's docs and the settings read back as evidence on 2026-11-30, since there is no second account. A second PR records the trial.
+
+---
+
 ### 2026-11-30 — F2-07: withdrawn-edition page, 404 page and operations guide
 
 A withdrawn edition (`status: retirado`) now has a page at its URL: "Edição retirada", the date, the AI notice and the reason, without the title, summary, tags, body or sources (`src/pages/edicoes/[id].astro`). A withdrawn edition without a reason stops the build; `make validate-posts` already rejects that file on the PR. Home and RSS already left withdrawn editions out (F1-04, F1-08). No page lists tags yet.

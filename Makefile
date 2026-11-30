@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint pr-paths publish site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate generate-dry help hooks install install-python dev build lint pr-paths publish run-guard site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -49,8 +49,8 @@ fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cac
 validate-posts: ## Check the frontmatter of every edition in src/content/posts/ (F2-01; needs make install)
 	$(PY) scripts/validate_posts.py
 
-collect: ## Collect the tier 1 candidates of today's windows into pipeline/out/candidates.json (F2-11; network, free)
-	$(PY) pipeline/collect.py
+collect: ## Collect the tier 1 candidates of today's windows into pipeline/out/candidates.json (F2-11; network, free; COLLECT_ARGS="--today YYYY-MM-DD")
+	$(PY) pipeline/collect.py $(COLLECT_ARGS)
 
 generate: ## Generate an edition from pipeline/out/candidates.json through the Claude API (F2-12; PAID, needs ANTHROPIC_API_KEY; GENERATE_ARGS passes flags)
 	$(PY) pipeline/generate.py $(GENERATE_ARGS)
@@ -64,6 +64,9 @@ generate-dry: ## Run the generator offline on recorded fictional replies into pi
 
 content-check: ## Run the F2-13 content checks on every edition; CONTENT_ARGS="--online-since REF" adds links and abstracts for editions changed since REF (network)
 	$(PY) scripts/check_content.py $(CONTENT_ARGS)
+
+run-guard: ## Set the run date and stop the run when the day's edition, its branch or a scheduled run exists (F2-09; the generate job's first step; needs GITHUB_TOKEN)
+	python3 pipeline/run_guard.py
 
 publish: ## Open the edition PR with the GitHub App token and turn on auto-merge (F2-05; the publish job; needs BOT_TOKEN; PUBLISH_ARGS="--run-dir DIR")
 	python3 pipeline/publish.py $(PUBLISH_ARGS)

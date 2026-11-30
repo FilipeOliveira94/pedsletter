@@ -91,6 +91,19 @@ def _fail(what: str, status: int, data: dict) -> Stop:
     return Stop(f"{what}: HTTP {status} {str(data.get('message', ''))[:200]}".rstrip())
 
 
+def edition_name(date: str) -> str:
+    """The edition file name for a run date (generate.py writes it through edition.file_name)."""
+    return f"{date}-resumo.md"
+
+
+def edition_on_base(gh: GitHub, base: str, path: str) -> bool:
+    """Whether `path` is on `base`; any answer but 200 or 404 raises Stop (also used by run_guard.py)."""
+    status, data = gh.request("GET", f"/repos/{gh.repo}/contents/{quote(path)}?ref={quote(base)}")
+    if status not in (200, 404):
+        raise _fail(f"look for {path} on {base}", status, data)
+    return status == 200
+
+
 def find_edition(run_dir: Path) -> tuple[str, Path, str]:
     """The run date, the edition file and the PR body of an accepted run."""
     try:
@@ -126,11 +139,8 @@ def publish(gh: GitHub, cfg: dict, posts_dir: str, run_dir: Path, owner: str) ->
         if status != 200:
             raise _fail(f"read {base}", status, data)
         sha = data["object"]["sha"]
-        status, data = gh.request("GET", f"{repo}/contents/{qpath}?ref={quote(base)}")
-        if status == 200:
+        if edition_on_base(gh, base, path):
             raise Stop(f"{path} is already on {base}")
-        if status != 404:
-            raise _fail(f"look for {path} on {base}", status, data)
         status, data = gh.request("POST", f"{repo}/git/refs", {"ref": f"refs/heads/{branch}", "sha": sha})
         if status != 201:
             raise _fail(f"create branch {branch} (a branch left by an earlier run stops this one)", status, data)

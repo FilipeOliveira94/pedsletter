@@ -13,6 +13,20 @@ Something wrong is on the site, or a run is about to publish something wrong. In
 3. **Fix the repository**: withdraw, correct or delete the edition in a PR (below). Its merge deploys the fixed site.
 4. Turn the schedule back on only once `main` is fixed and the production site shows it.
 
+## Schedule
+
+The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). GitHub may start a scheduled run late, or drop it when busy; the backup covers a dropped run.
+
+The first step of every run, the run guard, sets the run date (Brasília) and ends the run green, with nothing done and nothing spent, when:
+
+- `main` already has that day's edition, published or withdrawn;
+- the branch `edition/YYYY-MM-DD` exists (an open or parked edition PR, or a branch left by an earlier run);
+- for a scheduled run only: another scheduled run already ran that day, whatever its outcome. The backup is not a retry, so each slot makes at most one paid run.
+
+The job summary names the reason. After a failed scheduled run (the per-run cap, no valid item, an API error), nothing runs again until the next slot; dispatch by hand to try again the same day (below). A run that failed inside `publish` after creating its branch leaves the branch, which stops every later run of that day until it is deleted.
+
+GitHub turns off the schedule of a public repository after 60 days with no activity in it. Merged editions count as activity; if the schedule was turned off, `gh workflow enable generate.yml` turns it back on.
+
 ## Pause the schedule
 
 ```sh
@@ -21,7 +35,7 @@ gh workflow enable generate.yml    # back on
 gh workflow list                   # "Generate edition" shows as active or disabled_manually
 ```
 
-The workflow is dispatch-only until F2-09 adds the schedule; disabling it stops both. A run already going finishes; cancel it with `gh run cancel <run id>` (`gh run list --workflow generate.yml` lists runs).
+Disabling stops both the schedule and manual runs. A run already going finishes; cancel it with `gh run cancel <run id>` (`gh run list --workflow generate.yml` lists runs).
 
 An edition PR opened by the App merges by itself once the checks pass. To stop one, open the PR and click "Disable auto-merge", or close it:
 
@@ -37,7 +51,9 @@ gh pr close <number> --delete-branch     # the edition never reaches main
 3. Follow it with `gh run list --workflow generate.yml` and `gh run view <run id>`. The job summary gives tokens, searches, cost and the dropped items; the PR text repeats them.
 4. A run with an accepted edition opens the PR `edition/YYYY-MM-DD` with auto-merge on. A run with no valid item, or that hits the per-run cap, opens no PR.
 
-Before a second run on the same day, check that `main` has no edition for that day and that no branch `edition/YYYY-MM-DD` is left from an earlier run (`gh pr list --author app/pedsletter-bot --state all`). The `publish` job stops on either, but only after the paid calls of `generate` have run. Delete a leftover branch in the GitHub UI first.
+A manual run goes through the same guard, except the check for an earlier scheduled run: it ends with nothing done when `main` has the day's edition or the branch `edition/YYYY-MM-DD` exists. To run again after a run that left a branch, delete the branch first (`gh pr list --author app/pedsletter-bot --state all` finds its PR; delete the branch in the GitHub UI).
+
+To run with a lower per-run cap, for example the low-budget trial: `gh workflow run generate.yml -f cap_usd=0.01`. The value must be a plain number above 0 and at most the cap in `src/config/generation.json`; a cap below the first request's worst case stops the run before any request, with no cost and no PR, and the job fails.
 
 ## Manual submission
 
