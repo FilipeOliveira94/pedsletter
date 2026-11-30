@@ -6,6 +6,27 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F3-10: visual identity and mobile layout
+
+The site has a new look, chosen with Filipe through `/impeccable init` (`PRODUCT.md`), two rendered directions (he picked the journal-issue one with the other's left contents pane) and four logo rounds. `DESIGN.md` records the system.
+
+- One violet palette, light and dark, following `prefers-color-scheme`; the dark tokens repeat under `:root[data-theme="dark"]` for F3-12's toggle, and nothing sets that attribute yet.
+- Literata and Public Sans, latin subset, self-hosted in `public/fonts/` with their SIL OFL licences.
+- Wordmark: "Peds" on four blocks in the category colours that climb like steps, a growth curve rising behind "Letter". Favicon: the four category blocks and the curve. No person, initials or signature.
+- Categories: `artigo` circle, `diretriz` square, `alerta` triangle, `noticia` diamond, each with a label and a colour. A Sätteri plugin (`src/markdown/categorize-items.ts`) turns each `##` section of an edition into an item, with the badge when its heading equals an item title in the frontmatter, and sets the four summary fields as bullets.
+- One item at a time (`:target`): on the phone the "Nesta edição" list opens an item alone, with "Voltar para a lista"; on a desktop the list is a sticky pane beside the open item. The sources show only the open item's; print shows every item.
+- `scripts/site_check.py` now fails a page or built CSS that loads anything from another origin, and an edition whose AI notice comes after its body.
+
+Checks:
+
+- Tests written first and seen failing: `tests/categorias.test.mjs` (16 Node tests), the third-party and notice-order cases in `tests/test_site_check.py`, and the item, badge and withdrawn-page checks in `tests/check_fixture_site.py`. `tests/test_contrast.py` checks every text pair at 4.5:1 and every mark at 3:1 in both themes (lowest text pair 5.37:1 light, 6.89:1 dark).
+- `make test` (401 Python, 22 Node), `make lint`, `make build`, `make site-check`, `make fixture-check`, `make docs-lint` and `make authorship` (with the blocked names) pass.
+- In the browser, on the built site and the fixture build, light and dark, at 360 and 1280 px: no horizontal scroll, running text at least 16 px and no link under 44 px on every page and every open item, no request to another origin; the phone list opens one item and goes back, and the desktop pane picks the item and its source. Screenshots stay outside the repository; the PR has the statement table.
+
+Not verified here: the Cloudflare preview of the PR, and browsers other than Chromium (a browser without `:has()` shows the list and every item).
+
+---
+
 ### 2026-11-30 — Redesign issues F3-10, F3-11 and F3-12 opened
 
 Filipe asked for a redesign (the site reads as too bland) and chose, on 2026-11-30, three issues in phase 3: F3-10 (visual identity, category branding, logo and mobile layout), F3-11 (category and tag pages and a Related section) and F3-12 (search and a theme toggle). Search and the toggle need JavaScript, which §5 of `AGENTS.md` rules out outside the calculators, so F3-12 starts with an ADR that Filipe approves before any code. The "resolutions" Filipe named are the existing `diretriz` category; no schema change. Checked with `make docs-lint`.

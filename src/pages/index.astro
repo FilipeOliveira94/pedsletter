@@ -1,9 +1,10 @@
 ---
 import { getCollection } from "astro:content";
 import AvisoIA from "../components/AvisoIA.astro";
+import Contagem from "../components/Contagem.astro";
 import Base from "../layouts/Base.astro";
 import { site } from "../config/site";
-import { formatarData } from "../lib/format";
+import { formatarData, formatarDiaSemana } from "../lib/format";
 
 // Only published editions; a withdrawn one leaves the home page (its URL says so, F2-07).
 const edicoes = (await getCollection("posts", ({ data }) => data.status === "publicado")).sort(
@@ -12,23 +13,36 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
 ---
 
 <Base>
-  <h1>{site.title}</h1>
+  <div class="abertura" slot="abertura">
+    <h1>{site.title}</h1>
+    <p class="lema">
+      Artigos, diretrizes, alertas e notícias de pediatria, com link para a fonte. Segunda, quarta e sexta.
+    </p>
+  </div>
   <AvisoIA />
   {
     edicoes.length === 0 ? (
       <p>Nenhuma edição publicada ainda.</p>
     ) : (
-      <ul class="edicoes">
-        {edicoes.map((e) => (
-          <li>
-            <p class="data">{formatarData(e.data.data)}</p>
-            <h2>
-              <a href={`/edicoes/${e.id}/`}>{e.data.titulo}</a>
-            </h2>
-            <p>{e.data.resumo}</p>
-          </li>
-        ))}
-      </ul>
+      <section aria-labelledby="edicoes-titulo">
+        <h2 class="secao-titulo" id="edicoes-titulo">Edições</h2>
+        <ul class="edicoes">
+          {edicoes.map((e) => (
+            <li class="cartao">
+              <div class="miolo">
+                <h3>
+                  <a href={`/edicoes/${e.id}/`}>{e.data.titulo}</a>
+                </h3>
+                <p class="meta">
+                  {formatarData(e.data.data)} · {formatarDiaSemana(e.data.data)}
+                </p>
+                <p class="resumo">{e.data.resumo}</p>
+                <Contagem artigos={e.data.artigos} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     )
   }
 </Base>

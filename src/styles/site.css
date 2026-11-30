@@ -1,0 +1,719 @@
+/* PedsLetter visual identity (F3-10). DESIGN.md records the system.
+   Fonts are self-hosted (public/fonts, SIL OFL); nothing loads from another
+   origin, and scripts/site_check.py fails a build that does.
+   Light and dark follow the system setting. The [data-theme] selectors are
+   the only hook for F3-12's toggle; nothing sets the attribute yet. */
+
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/public-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---- Tokens ---------------------------------------------------------- */
+:root {
+  --serifa: "Literata", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --fundo: #ffffff;
+  --superficie: #f6f3fb;
+  --texto: #241a3d;
+  --suave: #5e5470;
+  --linha: #e2d8f6;
+  --destaque: #5b2bb8;
+  --capa: #5b2bb8;
+  --capa-texto: #ffffff;
+  --capa-suave: #e2d8f6;
+  --capa-linha: #7f55cc;
+  --foco: #f0377f;
+
+  --artigo: #5b2bb8;
+  --artigo-t: #eee7fb;
+  --diretriz: #0b6b5f;
+  --diretriz-t: #e1f4f0;
+  --alerta: #9a4a00;
+  --alerta-t: #fcebd9;
+  --noticia: #a81e58;
+  --noticia-t: #fbe4ee;
+
+  /* Wordmark on the cover. */
+  --marca-1: #ffffff;
+  --marca-2: #6fd8c6;
+  --marca-3: #ffb77a;
+  --marca-4: #ff8fba;
+  --marca-ponto: #ff8fba;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fundo: #120b20;
+    --superficie: #1a1229;
+    --texto: #f1ecfa;
+    --suave: #b3a8c9;
+    --linha: #2b1e4a;
+    --destaque: #c9adff;
+    --capa: #2b1e4a;
+    --capa-texto: #f1ecfa;
+    --capa-suave: #c9bedf;
+    --capa-linha: #42306f;
+    --foco: #ff6fa6;
+    --artigo: #c9adff;
+    --artigo-t: #35265c;
+    --diretriz: #6fd8c6;
+    --diretriz-t: #0f2e2b;
+    --alerta: #ffb77a;
+    --alerta-t: #3a2410;
+    --noticia: #ff8fba;
+    --noticia-t: #3b1427;
+    --marca-1: #c9adff;
+    --marca-ponto: #ff6fa6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fundo: #120b20;
+  --superficie: #1a1229;
+  --texto: #f1ecfa;
+  --suave: #b3a8c9;
+  --linha: #2b1e4a;
+  --destaque: #c9adff;
+  --capa: #2b1e4a;
+  --capa-texto: #f1ecfa;
+  --capa-suave: #c9bedf;
+  --capa-linha: #42306f;
+  --foco: #ff6fa6;
+  --artigo: #c9adff;
+  --artigo-t: #35265c;
+  --diretriz: #6fd8c6;
+  --diretriz-t: #0f2e2b;
+  --alerta: #ffb77a;
+  --alerta-t: #3a2410;
+  --noticia: #ff8fba;
+  --noticia-t: #3b1427;
+  --marca-1: #c9adff;
+  --marca-ponto: #ff6fa6;
+  color-scheme: dark;
+}
+
+.cat-artigo { --c: var(--artigo); --t: var(--artigo-t); }
+.cat-diretriz { --c: var(--diretriz); --t: var(--diretriz-t); }
+.cat-alerta { --c: var(--alerta); --t: var(--alerta-t); }
+.cat-noticia { --c: var(--noticia); --t: var(--noticia-t); }
+
+/* ---- Base ------------------------------------------------------------ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Sizes are in rem, so the reader's browser font size and zoom scale the
+   whole page; a size or width control is F3-12. */
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--serifa);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+::selection {
+  background: var(--artigo-t);
+  color: var(--texto);
+}
+a {
+  color: var(--destaque);
+  text-underline-offset: 0.18em;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* ---- Cover: header bar, then the page's own opening ------------------ */
+.capa {
+  background: var(--capa);
+  color: var(--capa-texto);
+  padding: 0 1rem;
+}
+.capa-in,
+main,
+.rodape p {
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  min-height: 3.5rem;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.marca-svg {
+  display: block;
+  height: 2.25rem;
+  width: auto;
+}
+.marca-bloco {
+  font-family: var(--serifa);
+  font-weight: 600;
+  font-size: 22px;
+  stroke: none;
+  fill: var(--capa);
+}
+/* "Letter" is drawn over the curve with a halo in the cover colour, so the
+   curve shows only between the letters. */
+.marca-palavra {
+  font-family: var(--serifa);
+  font-weight: 600;
+  font-size: 42px;
+  letter-spacing: -0.5px;
+  fill: var(--capa-texto);
+  stroke: var(--capa);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.marca-curva {
+  fill: none;
+  stroke-linecap: round;
+  stroke: var(--capa-texto);
+  stroke-width: 2.6;
+}
+.marca-ponto {
+  fill: var(--marca-ponto);
+  stroke: var(--capa);
+  stroke-width: 2.5;
+}
+.principal ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.principal a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  color: var(--capa-texto);
+  font-family: var(--sans);
+  font-size: 1rem;
+  text-decoration: none;
+}
+.principal a:hover {
+  text-decoration: underline;
+}
+.principal li:last-child a {
+  padding-right: 0;
+}
+.abertura {
+  padding: 1rem 0 1.4rem;
+  border-top: 1px solid var(--capa-linha);
+}
+/* The dateline under a cover title. */
+.olho {
+  margin: 0 0 0.25rem;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--capa-suave);
+}
+.abertura h1 {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 1.65rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.lema {
+  margin: 0;
+  font-style: italic;
+  color: var(--capa-suave);
+}
+
+/* ---- Page body ------------------------------------------------------- */
+main {
+  /* Border-box: 76rem of content, aligned with the cover above. */
+  max-width: 78rem;
+  padding: 0 1rem 2.5rem;
+}
+main > h1 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  font-weight: 600;
+}
+.texto,
+main > p,
+main > ul {
+  max-width: 68ch;
+}
+.aviso-ia {
+  max-width: 68ch;
+  margin: 1.25rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--superficie);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.rodape {
+  border-top: 1px solid var(--linha);
+  padding: 1rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.rodape p {
+  margin: 0 auto;
+}
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* ---- Category marks -------------------------------------------------- */
+.cat,
+.contagem li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  background: var(--t);
+  color: var(--c);
+  font-family: var(--sans);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.cat {
+  padding: 0.15rem 0.6rem 0.15rem 0.45rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cat svg,
+.contagem svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  fill: currentColor;
+}
+.contagem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.contagem li {
+  padding: 0.15rem 0.65rem 0.15rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* ---- Home: editions as cards ----------------------------------------- */
+.secao-titulo {
+  margin: 0.5rem 0 0.75rem;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.edicoes {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cartao {
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.miolo {
+  padding: 0.75rem 0.9rem 0.95rem;
+}
+.cartao .meta {
+  margin: 0 0 0.4rem;
+}
+.cartao h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.cartao h3 a {
+  display: block;
+  min-height: 44px;
+  color: var(--texto);
+  text-decoration: none;
+}
+.cartao h3 a:hover {
+  text-decoration: underline;
+}
+.cartao h3,
+.resumo {
+  max-width: 68ch;
+}
+.resumo {
+  margin: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+/* ---- Edition --------------------------------------------------------- */
+/* One item at a time, picked in the list (#Lista) through :target, with no
+   JavaScript. On the phone the list and the open item take turns ("Voltar
+   para a lista" goes back); on a desktop the list stays on the left. A
+   browser without :has() shows the list and every item. */
+.leitura {
+  max-width: 44rem;
+}
+.corpo > p {
+  margin: 0 0 1rem;
+}
+.indice {
+  margin: 0.5rem 0 1.5rem;
+}
+.indice h2 {
+  margin: 0 0 0.5rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.indice ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linha);
+}
+.indice li {
+  border-bottom: 1px solid var(--linha);
+}
+.indice a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-height: 44px;
+  padding: 0.85rem 0;
+  color: var(--texto);
+  text-decoration: none;
+}
+.indice a > * {
+  grid-column: 1;
+}
+.indice a > .cat {
+  justify-self: start;
+}
+.indice-titulo {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* A chevron: tapping opens the item. */
+.indice a::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-top: 2px solid var(--suave);
+  border-right: 2px solid var(--suave);
+  transform: rotate(45deg);
+}
+.voltar-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.voltar-lista::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-bottom: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.item-cab {
+  margin: 0.5rem 0 1rem;
+}
+.item-cab .cat {
+  margin-bottom: 0.5rem;
+}
+.item h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.item > p,
+.item > ul {
+  margin: 0 0 1rem;
+}
+/* The generator's four labelled fields, one per bullet. */
+.campos {
+  padding-left: 1.2rem;
+}
+.campos li {
+  margin: 0 0 0.75rem;
+}
+.campos li::marker {
+  color: var(--c, var(--destaque));
+}
+/* A paragraph of several lines that is not a field list keeps its breaks. */
+.corpo p {
+  white-space: pre-line;
+}
+.corpo strong {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.95em;
+}
+.corpo a,
+.fontes a {
+  overflow-wrap: anywhere;
+}
+/* On the phone the edition's opening paragraph comes before the list. */
+@media (max-width: 59.99rem) {
+  .edicao-grade {
+    display: flex;
+    flex-direction: column;
+  }
+  .leitura,
+  .corpo {
+    display: contents;
+  }
+  .corpo > p {
+    order: -1;
+  }
+}
+/* The generator ends each item with "Fonte: <link>"; give that link a full
+   tap target on the phone. */
+@media (max-width: 59.99rem) {
+  .item > p:last-child a {
+    display: inline-block;
+    padding: 0.55rem 0;
+  }
+}
+@supports selector(:has(*)) {
+  .corpo > .item {
+    display: none;
+  }
+  .corpo > .item:target {
+    display: block;
+  }
+  @media (max-width: 59.99rem) {
+    .edicao:has(.item:target) .indice,
+    .edicao:has(.item:target) .corpo > :not(.item) {
+      display: none;
+    }
+  }
+  @media (min-width: 60rem) {
+    .edicao:not(:has(.item:target)) .corpo > .item:first-of-type {
+      display: block;
+    }
+    .voltar-lista {
+      display: none;
+    }
+  }
+}
+.fontes-secao h2 {
+  margin: 2rem 0 0.75rem;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.fontes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fontes li {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--linha);
+}
+.fontes .cat {
+  margin-bottom: 0.3rem;
+}
+.fontes-titulo {
+  display: block;
+}
+a.fontes-titulo {
+  min-height: 44px;
+}
+.meta {
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+
+/* Dose mark (F1-04): dotted underline and the visible "confira no artigo". */
+.dose {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.dose-aviso {
+  font-size: 0.85em;
+  color: var(--suave);
+}
+.dose-aviso::before {
+  content: "(";
+}
+.dose-aviso::after {
+  content: ")";
+}
+
+/* ---- Desktop --------------------------------------------------------- */
+@media (min-width: 40rem) {
+  .abertura h1 {
+    font-size: 2.1rem;
+  }
+  .edicoes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .edicoes > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 60rem) {
+  .marca-svg {
+    height: 2.75rem;
+  }
+  .abertura {
+    padding: 1.4rem 0 2rem;
+  }
+  .abertura h1 {
+    font-size: 2.5rem;
+    max-width: 46rem;
+  }
+  .edicao-grade {
+    display: grid;
+    grid-template-columns: 19rem minmax(0, 44rem);
+    gap: 3rem;
+    align-items: start;
+  }
+  /* The list becomes a pane on the left, beside the open item. */
+  .indice {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    margin: 1.25rem 0 0;
+    padding: 0.9rem 0.75rem 0.5rem;
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+    background: var(--superficie);
+  }
+  .indice h2 {
+    padding: 0 0.25rem;
+  }
+  .indice ol,
+  .indice li {
+    border: 0;
+  }
+  .indice a {
+    padding: 0.55rem 0.5rem;
+    border-radius: 6px;
+  }
+  .indice a::after {
+    display: none;
+  }
+  .indice a:hover {
+    background: var(--fundo);
+  }
+  .indice .cat {
+    font-size: 0.75rem;
+  }
+  .indice-titulo {
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .item h2 {
+    font-size: 1.5rem;
+  }
+}
+
+/* Print shows every item and source, and no list. */
+@media print {
+  .indice,
+  .voltar-lista {
+    display: none !important;
+  }
+  .corpo > *,
+  .fontes li {
+    display: block !important;
+  }
+}

@@ -2,8 +2,12 @@
 import type { GetStaticPaths } from "astro";
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import AvisoIA from "../../components/AvisoIA.astro";
+import Categoria from "../../components/Categoria.astro";
+import Contagem from "../../components/Contagem.astro";
 import Base from "../../layouts/Base.astro";
-import { formatarData, linkSeguro } from "../../lib/format";
+import { categoriaValida, type ItemCorpo } from "../../lib/categorias";
+import { LISTA_ID } from "../../markdown/categorize-items";
+import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
 
 // Every edition gets a page. A withdrawn one (status: retirado) shows only
 // "Edição retirada", the date and the reason, never its title or content (F2-07).
@@ -24,47 +28,118 @@ const retirada = status === "retirado";
 if (retirada && !motivoRetirada?.trim()) {
   throw new Error(`${edicao.id}: motivoRetirada is required when status is retirado`);
 }
-const Content = retirada ? undefined : (await render(edicao)).Content;
+const renderizada = retirada ? undefined : await render(edicao);
+const Content = renderizada?.Content;
+
+// The body's item sections, as src/markdown/categorize-items.ts found them
+// (F3-10): the list shows exactly these, with their anchors, and each source
+// is tied to the item that matched it.
+const brutos: unknown = renderizada?.remarkPluginFrontmatter["itensCorpo"];
+const itens: ItemCorpo[] = Array.isArray(brutos)
+  ? brutos.flatMap((i: Partial<ItemCorpo>) =>
+      typeof i?.id === "string" && /^Item-\d+$/.test(i.id) && typeof i.titulo === "string"
+        ? [
+            {
+              id: i.id,
+              titulo: i.titulo,
+              categoria: categoriaValida(i.categoria) ?? null,
+              artigo: Number.isInteger(i.artigo) && (i.artigo as number) >= 0 ? (i.artigo as number) : null,
+            },
+          ]
+        : [],
+    )
+  : [];
+const itemDaFonte = new Map(itens.flatMap((i) => (i.artigo === null ? [] : [[i.artigo, i.id] as const])));
+// Page rules, built only from the validated "Item-n" ids: the open item (its
+// :target, else the first on a desktop) is highlighted in the list, and the
+// sources show only its own (a source tied to no item always shows).
+const outras = (id: string) => `.fontes li[data-item]:not([data-item="${id}"])`;
+const regras = itens
+  .map((i, n) => {
+    const link = `.indice a[href="#${i.id}"]`;
+    const alvo = `.edicao:has(#${i.id}:target)`;
+    const destaque = `${alvo} ${link}` + (n === 0 ? `, .edicao:not(:has(.item:target)) ${link}` : "");
+    const padrao = n === 0 ? `.edicao:not(:has(.item:target)) ${outras(i.id)} { display: none; }` : "";
+    return (
+      `${alvo} ${outras(i.id)} { display: none; } ` +
+      `@media (min-width: 60rem) { ${padrao} ${destaque} { background: var(--fundo); box-shadow: inset 3px 0 0 var(--c, var(--destaque)); font-weight: 600; } }`
+    );
+  })
+  .join(" ");
+const total = artigos.length;
 ---
 
 {
   retirada ? (
     <Base title="Edição retirada">
-      <article>
+      <div class="abertura" slot="abertura">
         <h1>Edição retirada</h1>
-        <p class="data">{formatarData(data)}</p>
+        <p class="olho data">{formatarData(data)}</p>
+      </div>
+      <article class="texto">
         <AvisoIA />
         <p>Motivo da retirada: {motivoRetirada}</p>
         <p>
-          <a href="/">Voltar para as edições</a>
+          <a class="voltar" href="/">Voltar para as edições</a>
         </p>
       </article>
     </Base>
   ) : (
     <Base title={titulo}>
-      <article>
+      <div class="abertura" slot="abertura">
         <h1>{titulo}</h1>
-        <p class="data">{formatarData(data)}</p>
+        <p class="olho data">
+          {formatarData(data)} · {formatarDiaSemana(data)} · {total} {total === 1 ? "item" : "itens"}
+        </p>
+        <Contagem artigos={artigos} />
+      </div>
+      <article class="edicao">
         <AvisoIA />
-        <div class="corpo">{Content && <Content />}</div>
-        <section aria-labelledby="fontes-da-edicao">
-          <h2 id="fontes-da-edicao">Fontes</h2>
-          <ul class="fontes">
-            {artigos.map((a) => {
-              const href = linkSeguro(a.url);
-              return (
-                <li>
-                  {href ? <a href={href}>{a.titulo}</a> : <span>{a.titulo}</span>}
-                  <br />
-                  <span class="meta">
-                    {a.fonte} · {a.tipo} · {a.acesso}
-                    {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        {regras && <style is:inline set:html={regras} />}
+        <div class="edicao-grade">
+          {itens.length > 0 && (
+            <nav class="indice" id={LISTA_ID} aria-labelledby="indice-titulo">
+              <h2 id="indice-titulo">Nesta edição</h2>
+              <ol>
+                {itens.map((i) => (
+                  <li class={i.categoria ? `cat-${i.categoria}` : undefined}>
+                    <a href={`#${i.id}`}>
+                      <Categoria categoria={i.categoria} />
+                      <span class="indice-titulo">{i.titulo}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <div class="leitura">
+            <div class="corpo">{Content && <Content />}</div>
+            <section class="fontes-secao" aria-labelledby="fontes-da-edicao">
+              <h2 id="fontes-da-edicao">Fontes</h2>
+              <ul class="fontes">
+                {artigos.map((a, n) => {
+                  const href = linkSeguro(a.url);
+                  return (
+                    <li data-item={itemDaFonte.get(n)}>
+                      <Categoria categoria={a.categoria} />
+                      {href ? (
+                        <a class="fontes-titulo" href={href}>
+                          {a.titulo}
+                        </a>
+                      ) : (
+                        <span class="fontes-titulo">{a.titulo}</span>
+                      )}
+                      <span class="meta">
+                        {a.fonte} · {a.tipo} · {a.acesso}
+                        {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
+        </div>
       </article>
     </Base>
   )

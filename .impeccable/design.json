@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T00:00:00Z",
+  "title": "Design System: PedsLetter",
+  "extensions": {
+    "colorMeta": {
+      "violet": {
+        "role": "primary",
+        "displayName": "Issue Violet",
+        "canonical": "#5b2bb8"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Page Ground",
+        "canonical": "#ffffff"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#241a3d"
+      },
+      "artigo": {
+        "role": "category",
+        "displayName": "Artigo (circle)",
+        "canonical": "#5b2bb8"
+      },
+      "diretriz": {
+        "role": "category",
+        "displayName": "Diretriz (square)",
+        "canonical": "#0b6b5f"
+      },
+      "alerta": {
+        "role": "category",
+        "displayName": "Alerta (triangle)",
+        "canonical": "#9a4a00"
+      },
+      "noticia": {
+        "role": "category",
+        "displayName": "Notícia (diamond)",
+        "canonical": "#a81e58"
+      }
+    },
+    "themes": {
+      "dark": "prefers-color-scheme: dark, and :root[data-theme=\"dark\"] (F3-12 hook)"
+    },
+    "breakpoints": {
+      "tablet": "40rem",
+      "desk": "60rem"
+    },
+    "motion": {
+      "disclosure-chevron": "transform 0.15s ease-out, only with prefers-reduced-motion: no-preference"
+    },
+    "focus": {
+      "ring": "3px solid var(--foco), offset 2px"
+    },
+    "narrative": {
+      "northStar": "the journal issue in your pocket",
+      "keyCharacteristics": [
+        "One palette, light and dark, following the system setting",
+        "Four categories told apart by shape and label; colour reinforces",
+        "Reading first: Literata 17 px, 68ch measure, rem sizes",
+        "No JavaScript and no third-party request"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+---
+// Category badge (F3-10): glyph and label; the colour only reinforces them.
+// Renders nothing for a value outside the four categories.
+import { CATEGORIAS, categoriaValida } from "../lib/categorias";
+
+interface Props {
+  categoria: unknown;
+}
+
+const c = categoriaValida(Astro.props.categoria);
+---
+
+{
+  c && (
+    <span class={`cat cat-${c}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d={CATEGORIAS[c].glifo} />
+      </svg>
+      <span class="cat-rotulo">{CATEGORIAS[c].rotulo}</span>
+    </span>
+  )
+}

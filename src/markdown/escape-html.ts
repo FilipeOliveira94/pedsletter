@@ -6,7 +6,7 @@
 //   text stays as plain text, the same rule as the sources list (linkSeguro).
 //   Images load from their host, as Filipe decided on 2026-11-28.
 // Local types only: the project imports nothing from satteri itself.
-import { linkSeguro } from "../lib/format";
+import { linkSeguro } from "../lib/format.ts";
 
 interface MdNode {
   type: string;

@@ -1,0 +1,25 @@
+---
+// Items per category of one edition (F3-10), built from its frontmatter.
+import { CATEGORIAS, contagem } from "../lib/categorias";
+
+interface Props {
+  artigos: readonly { categoria: unknown }[];
+}
+
+const linhas = contagem(Astro.props.artigos);
+---
+
+{
+  linhas.length > 0 && (
+    <ul class="contagem" aria-label="Itens por categoria">
+      {linhas.map((l) => (
+        <li class={`cat-${l.categoria}`}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d={CATEGORIAS[l.categoria].glifo} />
+          </svg>
+          {l.rotulo}
+        </li>
+      ))}
+    </ul>
+  )
+}

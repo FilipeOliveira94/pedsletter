@@ -335,6 +335,80 @@ class SiteCheckTest(unittest.TestCase):
         self.write("_headers", HEADERS + f"/{FEED}\n  ! X-Robots-Tag\n")
         self.assertFails("_headers", "detaches x-robots-tag")
 
+    # Third-party requests (F3-10): the site loads nothing from another origin.
+    def test_third_party_stylesheet_fails(self):
+        self.write("sobre/index.html", page(head='<meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=X">'))
+        self.assertFails("sobre/index.html", "third-party request")
+
+    def test_protocol_relative_and_uppercase_scheme_fail(self):
+        self.write("sobre/index.html", page(head='<meta name="robots" content="noindex"><link rel="preload" as="font" href="//cdn.example/f.woff2">'))
+        self.assertFails("sobre/index.html", "//cdn.example/f.woff2")
+        self.write("sobre/index.html", page(head='<meta name="robots" content="noindex"><link rel="icon" href="HTTPS://cdn.example/i.svg">'))
+        self.assertFails("sobre/index.html", "HTTPS://cdn.example/i.svg")
+
+    def test_third_party_script_iframe_object_embed_fail(self):
+        for tag in ('<script src="https://x.example/a.js"></script>', '<iframe src="https://x.example/"></iframe>',
+                    '<object data="https://x.example/o"></object>', '<embed src="https://x.example/e">'):
+            with self.subTest(tag=tag):
+                self.write("sobre/index.html", page(tag))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_url_tricks_browsers_accept_fail(self):
+        for href in ("/\\evil.example/a.css", "\\\\evil.example/a.css", "ht\ntps://evil.example/a.css",
+                     "\x01https://evil.example/a.css", " //evil.example/a.css"):
+            with self.subTest(href=href):
+                self.write("sobre/index.html", page(f'<link rel="stylesheet" href="{href}">'))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_more_resource_elements_fail(self):
+        for tag in ('<video src="https://x.example/v.mp4"></video>', '<video poster="//x.example/p.png"></video>',
+                    '<audio src="https://x.example/a.mp3"></audio>', '<source srcset="/a.png 1x, https://x.example/b.png 2x">',
+                    '<svg><use href="https://x.example/s.svg#i"></use></svg>', '<base href="https://x.example/">'):
+            with self.subTest(tag=tag):
+                self.write("sobre/index.html", page(tag))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_image_set_string_fails(self):
+        self.write("_astro/site.css", '.a{background-image:image-set("https://x.example/a.png" 1x)}')
+        self.assertFails("_astro/site.css", "third-party request")
+
+    def test_third_party_url_in_style_fails(self):
+        for body in ('<div style="background:url(\'https://x.example/b.png\')">x</div>',
+                     "<style>@import url(https://x.example/a.css);</style>",
+                     '<style>@import "https://x.example/b.css";</style>',
+                     "<style>@font-face{src:url( HTTP://x.example/f.woff2 )}</style>"):
+            with self.subTest(body=body):
+                self.write("sobre/index.html", page(body))
+                self.assertFails("sobre/index.html", "third-party request")
+
+    def test_third_party_url_in_built_css_fails(self):
+        self.write("_astro/site.css", "@font-face{font-family:A;src:url(https://x.example/f.woff2) format('woff2')}")
+        self.assertFails("_astro/site.css", "third-party request")
+        self.write("_astro/site.css", '@import "//x.example/a.css";')
+        self.assertFails("_astro/site.css", "third-party request")
+
+    def test_local_and_data_urls_pass(self):
+        self.write("_astro/site.css", "@font-face{src:url(/fonts/a.woff2) format('woff2')}.a{background:url(data:image/svg+xml;utf8,<svg/>)}"
+                   ".b{background:url('../img/x.svg')}")
+        self.write("sobre/index.html", page('<p><a href="https://doi.org/x">fonte</a></p><style>.x{background:url(/a.svg)}</style>',
+                   head='<meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/_astro/site.css">'))
+        self.assertEqual(self.findings(), [])
+
+    def test_body_image_from_its_host_passes(self):
+        # Edition images load from their host (Filipe's decision of 2026-11-28, F1-04).
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p><img src="https://x.example/fig.png" alt=""></p></div>', ai=True))
+        self.assertEqual(self.findings(), [])
+
+    # AI notice place (F3-10): on an edition it comes before the body.
+    def test_ai_notice_after_body_fails(self):
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div><p>' + CURADORIA + "</p>"))
+        self.assertFails("edicoes/e1/index.html", "AI notice after the body")
+
+    def test_ai_notice_before_body_passes(self):
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>', ai=True))
+        self.assertEqual(self.findings(), [])
+
+
 
 class RealConfigTest(unittest.TestCase):
     def test_notices_load_from_shared_json(self):
@@ -348,6 +422,9 @@ class RealConfigTest(unittest.TestCase):
         self.assertTrue(SITE.startswith("https://"))
         self.assertEqual((FEED, RULES.feed.limit), ("rss.xml", 20))
         self.assertEqual(RULES.dose_mark, "confira no artigo")
+
+    def test_ai_notice_body_class(self):
+        self.assertEqual(RULES.ai_notice_body_class, "corpo")
 
 
 if __name__ == "__main__":
