@@ -116,8 +116,8 @@ class Secrets(unittest.TestCase):
         self.assertEqual(steps_with("secrets.BOT_APP_PRIVATE_KEY"), [("generate.yml", "publish", "app-token")])
         step = next(s for s in self.gen["jobs"]["publish"]["steps"] if s.get("id") == "app-token")
         self.assertTrue(step["uses"].startswith("actions/create-github-app-token@"))
-        self.assertEqual(step["with"]["permission-contents"], "write")
-        self.assertEqual(step["with"]["permission-pull-requests"], "write")
+        perms = {k: v for k, v in step["with"].items() if k.startswith("permission-")}
+        self.assertEqual(perms, {"permission-contents": "write", "permission-pull-requests": "write"})  # no workflows
         self.assertEqual(step["with"]["repositories"], "${{ github.event.repository.name }}")
 
     def test_app_token_reaches_only_the_publish_step(self):
