@@ -23,8 +23,8 @@ Checks:
 
 Drills, by Filipe on 2026-11-30 (`docs/operations.md`, "Drills"):
 
-- Withdrawal, on the branch `drill/F2-07-edition-withdrawal` (never merged). With the fixture edition added (`d6be8ba`, preview `7dfd9dd8`), it was on the home page. Withdrawn with the reason "Drill" (`68f3854`, preview `1be2890a`): the home page and `rss.xml` no longer mention it, and `/edicoes/2026-11-16-resumo/` shows "Edição retirada", 16/11/2026, the AI notice and "Motivo da retirada: Drill" (`curl`). Filipe first read the edition as gone, because nothing links to it any more; the guide now says to type the URL.
-- API key: the free `count_tokens` check with the new key answered 200.
+- Withdrawal, on the branch `drill/F2-07-edition-withdrawal` (never merged). With the fixture edition added (`d6be8ba`, preview `7dfd9dd8`), it was on the home page. Withdrawn with the reason "Drill" (`68f3854`, preview `1be2890a`): the home page and `rss.xml` no longer mention it, and `/edicoes/2026-11-16-resumo/` shows "Edição retirada", 16/11/2026, the AI notice and "Motivo da retirada: Drill" (`curl`). Filipe first read the edition as gone, because nothing links to it any more; the guide now says to type the URL. With the file deleted (`0a17079`, preview `096cb9f8`), the same URL answers 404 with "Página não encontrada" (`curl`).
+- API key: Filipe created a new key, checked it with the free `count_tokens` request (200), stored it as the `generation` secret `ANTHROPIC_API_KEY` and deleted the old key, which then answered 401. The next real run proves the stored secret.
 
 Not checked yet: the 404 on production, which follows the merge.
 
