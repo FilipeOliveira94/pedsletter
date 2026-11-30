@@ -1,0 +1,147 @@
+# Operations guide
+
+How to run, pause, correct and withdraw editions, roll back the site, triage a run and revoke the keys (F2-07). Every step here is one the repository owner does; agents never merge, deploy or change secrets.
+
+Commands run from a clone of the repository with `gh` logged in. The workflow file is `.github/workflows/generate.yml` ("Generate edition"); the site is the Cloudflare Pages project `pedsletter` (`docs/accounts.md`).
+
+## In an incident
+
+Something wrong is on the site, or a run is about to publish something wrong. In this order:
+
+1. **Pause the schedule** (below), so no new run starts, and stop any open App PR from merging.
+2. **Roll back the deploy** (below), so the site goes back to the last good version in seconds, without touching the repository.
+3. **Fix the repository**: withdraw, correct or delete the edition in a PR (below). Its merge deploys the fixed site.
+4. Turn the schedule back on only once `main` is fixed and the production site shows it.
+
+## Pause the schedule
+
+```sh
+gh workflow disable generate.yml   # no scheduled or manual run starts
+gh workflow enable generate.yml    # back on
+gh workflow list                   # "Generate edition" shows as active or disabled_manually
+```
+
+The workflow is dispatch-only until F2-09 adds the schedule; disabling it stops both. A run already going finishes; cancel it with `gh run cancel <run id>` (`gh run list --workflow generate.yml` lists runs).
+
+An edition PR opened by the App merges by itself once the checks pass. To stop one, open the PR and click "Disable auto-merge", or close it:
+
+```sh
+gh pr list --author app/pedsletter-bot   # open App PRs
+gh pr close <number>                     # the edition never reaches main
+```
+
+## Manual generation run
+
+1. Before a paid run, check two things in the Claude Console (AGENTS.md §8): the API credits (Plans & Billing), and the workspace's rate limit for web search tool uses.
+2. Start it: `gh workflow run generate.yml`, or Actions → Generate edition → Run workflow on `main`.
+3. Follow it with `gh run list --workflow generate.yml` and `gh run view <run id>`. The job summary gives tokens, searches, cost and the dropped items; the PR text repeats them.
+4. A run with an accepted edition opens the PR `edition/YYYY-MM-DD` with auto-merge on. A run with no valid item, or that hits the per-run cap, opens no PR.
+
+A run stops if `main` already has that day's edition, or if a branch `edition/YYYY-MM-DD` from a failed run of the same day is still there; delete that branch in the GitHub UI to run again.
+
+## Manual submission
+
+For an edition that should go out without the App PR, such as one the publish job failed to open:
+
+1. Download the run folder: `gh run download <run id> -n generation-run -D /tmp/generation-run`. It keeps 7 days.
+2. Check that `run/metrics.json` has `"edition_accepted": true`, and take the edition file from `run/` (named `YYYY-MM-DD-resumo.md`).
+3. Copy it unchanged to `src/content/posts/` on a new branch, push and open a PR. The required checks (`build`, `docs-lint`, `authorship`, `content`) run as on an App PR; the App path check does not apply to an owner's PR.
+4. Merge once the checks pass. Never hand-edit the file to make a check pass: a failing check is a block, to triage (below).
+
+## Withdraw an edition
+
+The default way to take an edition down (`docs/architecture/overview.md`, "Withdrawal").
+
+1. On a new branch, edit the edition's frontmatter in `src/content/posts/YYYY-MM-DD-resumo.md`:
+
+   ```yaml
+   status: retirado
+   motivoRetirada: "Erro em um dos resumos."
+   ```
+
+   The reason is shown on the site. Write it in Portuguese, in a generic voice: no person's name, no dose, no number from the articles (AGENTS.md §4). The body and the other fields stay as they are.
+2. Push and open a PR. `make validate-posts` fails a `retirado` file without a reason. Merge once the checks pass.
+3. Once Cloudflare deploys `main`, check the site:
+   - the edition URL shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources;
+   - the home page and `/rss.xml` no longer list it.
+
+The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
+
+**Delete the file instead** when the content must not stay visible at all, even its date and reason: remove `src/content/posts/YYYY-MM-DD-resumo.md` in a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
+
+Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
+
+## Correct an edition
+
+For a small error (a typo, a wrong source name, a broken sentence):
+
+1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed.
+2. Merge once the checks pass.
+
+When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
+
+## Roll back the deploy
+
+Cloudflare dashboard → Workers & Pages → `pedsletter` → Deployments. On the last good production deployment, open the "⋯" menu → "Rollback to this deployment". The site serves it in seconds. Production deployments are kept 30 days (`docs/accounts.md`, "Free-plan limits").
+
+The next merge to `main` deploys again and replaces the rollback. So pause the schedule and stop open App PRs first, and make the fix the next merge. If a merge must not deploy yet, turn off Settings → Build → Branch control → "Enable automatic production branch deployments" until it is ready.
+
+## Triage after each run
+
+After every run, open its job summary (or the PR text) and judge each dropped item, whatever check dropped it (numbers, titles, links, doses, names, edition fields):
+
+- **Correct block:** the check did its job (the number is not in the abstract, the dose has no attribution, the link is dead). Nothing to change.
+- **Wrong block:** the item was fine and the check dropped it. Open a roadmap issue for the check, with a fixture taken from that run's folder (`gh run download <run id> -n generation-run`; `run/selection.json` has each ranked item and the reason it was dropped). Do it within 7 days, before the artifact expires.
+
+A run that produced no edition is triaged the same way, from its summary's warnings.
+
+Once F2-19 lands, the run also opens a `gate-drop` GitHub issue with the same list: a run whose drops are all correct closes that issue; a wrong block links the new roadmap issue from it (Filipe's decision of 2026-11-29).
+
+## Revoke and replace a key
+
+### Claude API key
+
+The key is the `ANTHROPIC_API_KEY` secret of the `generation` environment, in the Console workspace `pedsletter` (`docs/accounts.md`).
+
+1. Claude Console → workspace `pedsletter` → API keys → Create key. Copy it once.
+2. Check the new key with a free request (token counting is not billed); `read -rs` keeps it out of the shell history:
+
+   ```sh
+   read -rs KEY
+   curl -s -o /dev/null -w '%{http_code}\n' https://api.anthropic.com/v1/messages/count_tokens \
+     -H "x-api-key: $KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+     -d '{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"ok"}]}'
+   ```
+
+   `200` means the key works.
+3. Store it: `gh secret set ANTHROPIC_API_KEY --env generation`, and paste the key at the prompt. Then `unset KEY`.
+4. In the Console, delete the old key. Running step 2 with the old key now answers `401`.
+5. The next generation run proves the stored secret: its `Generate` step passes the first paid call.
+
+### GitHub App private key
+
+The key is the `BOT_APP_PRIVATE_KEY` secret of the `publishing` environment (`docs/accounts.md`, "GitHub App setup").
+
+1. GitHub → Settings → Developer settings → GitHub Apps → `pedsletter-bot` → Private keys → Generate a private key. A `.pem` file downloads.
+2. Store it and delete the local file:
+
+   ```sh
+   gh secret set BOT_APP_PRIVATE_KEY --env publishing < pedsletter-bot.*.private-key.pem
+   rm pedsletter-bot.*.private-key.pem
+   ```
+
+3. On the same page, delete the old key. Tokens it already made expire within the hour.
+4. The next run's `publish` job proves it: the "App token for this run" step passes.
+
+If the key may have leaked and no run should publish meanwhile, pause the schedule first.
+
+## Drills
+
+- **API key:** revoke and replace the Claude API key with the steps above. The free check proves the new key and refuses the old one; the next real run proves the secret, at no extra cost (Filipe, 2026-11-30).
+- **Withdrawal:** on a drill branch, never merged, so production never sees the test edition (Filipe, 2026-11-30). Cloudflare builds a preview for every pushed branch (`docs/accounts.md`):
+  1. Copy `tests/fixtures/posts/2026-11-16-resumo.md` to `src/content/posts/2026-11-16-resumo.md`, commit and push the branch. On the preview, the edition shows on the home page and its URL.
+  2. Withdraw it as in "Withdraw an edition", commit and push. On the preview, the URL shows "Edição retirada", the date and the reason; the home page and `/rss.xml` no longer list it.
+  3. Delete the file, commit and push. On the preview, the URL answers 404.
+  4. Delete the drill branch.
+
+Record each drill's date and result in `docs/status-log.md`.

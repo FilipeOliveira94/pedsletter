@@ -11,7 +11,10 @@ output that:
   https keeps its text and loses its link; footnotes stay off; ids are unique;
 - a dose in the body carries the "confira no artigo" mark and a plain number,
   a percentage and a lab value do not;
-- the withdrawn edition has no page and no home entry;
+- the withdrawn edition's page shows "Edição retirada", the date and the
+  escaped reason, and nothing of its title, summary, tags, body or sources
+  appears in any built file (F2-07);
+- `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition;
 - the RSS feed lists the published edition with its link, the summary's dose
   marked, its markup escaped and the AI notice, and nothing of the withdrawn
@@ -132,13 +135,36 @@ def check(dist: Path) -> list[str]:
     for plain in ("120 crianças", "95%", "10 g/dL"):
         need(plain in page, f"edition: plain text {plain!r} missing or altered")
 
-    # Withdrawn edition: no page, nowhere on the home.
-    need(not (dist / "edicoes" / WITHDRAWN).exists(), "withdrawn edition has a page")
+    # Withdrawn edition (F2-07): its URL says "Edição retirada", the date and the
+    # reason (escaped), and nothing of its content appears in any built file.
+    withdrawn_path = dist / "edicoes" / WITHDRAWN / "index.html"
+    need(withdrawn_path.is_file(), f"edicoes/{WITHDRAWN}/index.html missing")
+    if withdrawn_path.is_file():
+        gone = withdrawn_path.read_text(encoding="utf-8")
+        need("<h1>Edição retirada</h1>" in gone, "withdrawn page: heading 'Edição retirada' missing")
+        need("18/11/2026" in gone, "withdrawn page: date 18/11/2026 missing (day shift?)")
+        need("Fixture de teste &lt;b&gt;retirada&lt;/b&gt;." in gone, "withdrawn page: escaped reason missing")
+        need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
+        need('href="/"' in gone, "withdrawn page: no link to the home page")
     home = (dist / "index.html").read_text(encoding="utf-8")
-    need(WITHDRAWN not in home and "Edição de teste retirada" not in home, "home lists the withdrawn edition")
-    for path in dist.rglob("*.html"):
-        need("MARCADOR-CONTEUDO-RETIRADO" not in path.read_text(encoding="utf-8"),
-             f"{path.relative_to(dist)}: withdrawn content rendered")
+    need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
+    withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
+                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c")
+    for path in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")):
+        text = path.read_text(encoding="utf-8")
+        for marker in withdrawn_content:
+            need(marker not in text, f"{path.relative_to(dist)}: withdrawn content {marker!r} present")
+
+    # 404 page (F2-07): Cloudflare Pages serves the home page with 200 for an
+    # unknown path unless the build has a top-level 404.html.
+    not_found = dist / "404.html"
+    need(not_found.is_file(), "404.html missing")
+    if not_found.is_file():
+        nf = not_found.read_text(encoding="utf-8")
+        need("Página não encontrada" in nf, "404: heading missing")
+        need('<meta name="robots" content="noindex, nofollow">' in nf, "404: noindex meta missing")
+        need(avisos["publico"] in nf, "404: audience notice missing")
+        need('href="/edicoes/' not in nf, "404: links an edition")
 
     # Home lists the published edition.
     need(f'href="/edicoes/{PUBLISHED}/"' in home, "home: no link to the published edition")

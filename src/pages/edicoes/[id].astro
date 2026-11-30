@@ -5,9 +5,10 @@ import AvisoIA from "../../components/AvisoIA.astro";
 import Base from "../../layouts/Base.astro";
 import { formatarData, linkSeguro } from "../../lib/format";
 
-// Only published editions get a page; F2-07 adds the withdrawn-edition page.
+// Every edition gets a page. A withdrawn one (status: retirado) shows only
+// "Edição retirada", the date and the reason, never its title or content (F2-07).
 export const getStaticPaths = (async () => {
-  const edicoes = await getCollection("posts", ({ data }) => data.status === "publicado");
+  const edicoes = await getCollection("posts");
   return edicoes.map((edicao) => ({ params: { id: edicao.id }, props: { edicao } }));
 }) satisfies GetStaticPaths;
 
@@ -16,37 +17,55 @@ interface Props {
 }
 
 const { edicao } = Astro.props;
-const { Content } = await render(edicao);
-const { titulo, data, artigos } = edicao.data;
+const { titulo, data, artigos, status, motivoRetirada } = edicao.data;
+const retirada = status === "retirado";
+// validate_posts.py (a required check) rejects a withdrawn edition without a
+// reason; this stops the build if that check was bypassed.
+if (retirada && !motivoRetirada?.trim()) {
+  throw new Error(`${edicao.id}: motivoRetirada is required when status is retirado`);
+}
+const Content = retirada ? undefined : (await render(edicao)).Content;
 ---
 
-<Base title={titulo}>
-  <article>
-    <h1>{titulo}</h1>
-    <p class="data">{formatarData(data)}</p>
-    <AvisoIA />
-    <div class="corpo">
-      <Content />
-    </div>
-    <section aria-labelledby="fontes-da-edicao">
-      <h2 id="fontes-da-edicao">Fontes</h2>
-      <ul class="fontes">
-        {
-          artigos.map((a) => {
-            const href = linkSeguro(a.url);
-            return (
-              <li>
-                {href ? <a href={href}>{a.titulo}</a> : <span>{a.titulo}</span>}
-                <br />
-                <span class="meta">
-                  {a.fonte} · {a.tipo} · {a.acesso}
-                  {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
-                </span>
-              </li>
-            );
-          })
-        }
-      </ul>
-    </section>
-  </article>
-</Base>
+{
+  retirada ? (
+    <Base title="Edição retirada">
+      <article>
+        <h1>Edição retirada</h1>
+        <p class="data">{formatarData(data)}</p>
+        <AvisoIA />
+        <p>Motivo da retirada: {motivoRetirada}</p>
+        <p>
+          <a href="/">Voltar para as edições</a>
+        </p>
+      </article>
+    </Base>
+  ) : (
+    <Base title={titulo}>
+      <article>
+        <h1>{titulo}</h1>
+        <p class="data">{formatarData(data)}</p>
+        <AvisoIA />
+        <div class="corpo">{Content && <Content />}</div>
+        <section aria-labelledby="fontes-da-edicao">
+          <h2 id="fontes-da-edicao">Fontes</h2>
+          <ul class="fontes">
+            {artigos.map((a) => {
+              const href = linkSeguro(a.url);
+              return (
+                <li>
+                  {href ? <a href={href}>{a.titulo}</a> : <span>{a.titulo}</span>}
+                  <br />
+                  <span class="meta">
+                    {a.fonte} · {a.tipo} · {a.acesso}
+                    {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </article>
+    </Base>
+  )
+}

@@ -5,7 +5,7 @@ import Base from "../layouts/Base.astro";
 import { site } from "../config/site";
 import { formatarData } from "../lib/format";
 
-// Only published editions; a withdrawn one leaves the home page (F2-07 adds its page).
+// Only published editions; a withdrawn one leaves the home page (its URL says so, F2-07).
 const edicoes = (await getCollection("posts", ({ data }) => data.status === "publicado")).sort(
   (a, b) => b.data.data.getTime() - a.data.data.getTime(),
 );

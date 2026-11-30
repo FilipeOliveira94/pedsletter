@@ -6,6 +6,24 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-07: withdrawn-edition page, 404 page and operations guide
+
+A withdrawn edition (`status: retirado`) now has a page at its URL: "Edição retirada", the date, the AI notice and the reason, without the title, summary, tags, body or sources (`src/pages/edicoes/[id].astro`). A withdrawn edition without a reason stops the build; `make validate-posts` already rejects that file on the PR. Home and RSS already left withdrawn editions out (F1-04, F1-08). No page lists tags yet.
+
+`src/pages/404.astro` builds `dist/404.html`. Before it, production answered `https://pedsletter.pages.dev/edicoes/nao-existe/` with status 200 and the home page (`curl`, 2026-11-30): Cloudflare Pages serves the root `index.html` for unknown paths when the build has no `404.html`.
+
+The operations guide is [`docs/operations.md`](operations.md): the incident order, pausing the schedule, a manual run, manual submission, withdrawal, correction, deploy rollback, triage after each run, and revoking the Claude API key and the GitHub App private key.
+
+Checks:
+
+- `tests/check_fixture_site.py` was extended first and run against the old pages: it failed on the missing withdrawn page and the missing `404.html`. With the new pages, `make fixture-check` passes: the withdrawn page shows the heading, the date 18/11/2026 and the reason with its `<b>` escaped; the withdrawn edition's title, summary marker, tag, body marker, article title and URL appear in no HTML, XML, text or JSON file of the build; `404.html` has noindex and the audience notice.
+- A fixture with a blank `motivoRetirada` stops the fixture build with "motivoRetirada is required when status is retirado".
+- The guide's read-only commands were run once: `gh workflow list`, `gh run list --workflow generate.yml`, `gh pr list --author app/pedsletter-bot`, the run's artifact list (`generation-run`, kept 7 days) and the `generation` environment's secret names. The commands that change state (`gh workflow disable`, `gh secret set`, `gh pr close`) were checked against `--help` only.
+
+Not checked yet: the 404 on production, which follows the merge; Filipe's withdrawal drill on a branch preview and his API key drill (`docs/operations.md`, "Drills").
+
+---
+
 ### 2026-11-30 — F2-05: first App PR, auto-merged
 
 Filipe dispatched Generate edition on `main` (run 46429367583). `generate` collected 40 candidates and got 46 search results from 5 searches; 9 items were ranked, 6 placed, and one dropped by the gate (a number not in the abstract). It wrote `2026-11-30-resumo.md` for an estimated US$0.2815, against the US$1.00 cap. `publish` then opened PR #37.

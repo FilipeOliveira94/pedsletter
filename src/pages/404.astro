@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+
+// Builds dist/404.html. Without it, Cloudflare Pages answers an unknown path,
+// such as a deleted edition, with the home page and status 200 (F2-07).
+---
+
+<Base title="Página não encontrada">
+  <h1>Página não encontrada</h1>
+  <p>Esta página não existe ou foi removida.</p>
+  <p><a href="/">Voltar para as edições</a></p>
+</Base>
