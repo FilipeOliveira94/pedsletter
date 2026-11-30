@@ -137,7 +137,7 @@ The base is a violet ink and accent family supplied by Filipe. WCAG AA is checke
 ## Layout
 
 - Phone first, one column with a 16 px gutter; content max width 76rem; reading column 44rem.
-- One item at a time, picked through `:target` (the list links to `#Item-n`). On a phone the list and the open item take turns; from 60rem the list is a 19rem sticky pane on the left and the first item shows by default. The sources show only the open item's. A browser without `:has()` shows the list and every item.
+- One item at a time, picked through `:target` (the list links to `#Item-n`). On a phone the list and the open item take turns (an open item hides the list and the edition's opening paragraph; the cover, the AI notice and the footer stay); from 60rem the list is a 19rem sticky pane on the left and the first item shows by default. The sources show only the open item's. A browser without `:has()` shows the list and every item.
 - Every link and control is at least 44 px tall, except links inside running text.
 
 ## Shapes

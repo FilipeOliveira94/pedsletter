@@ -138,6 +138,8 @@ def check(dist: Path) -> list[str]:
     need('<nav class="indice" id="Lista"' in page, "edition: the list has no id Lista")
     need('<li data-item="Item-1">' in page, "edition: the first source is not tied to its item")
     need(page.count("<li data-item=") == 1, "edition: a source with no body section is tied to an item")
+    need('.edicao:has(#Item-1:target) .fontes li[data-item]:not([data-item="Item-1"]) { display: none; }' in page,
+         "edition: no rule hides the other sources when Item-1 is open")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):
