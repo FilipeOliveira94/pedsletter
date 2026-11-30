@@ -6,6 +6,12 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — Redesign issues F3-10, F3-11 and F3-12 opened
+
+Filipe asked for a redesign (the site reads as too bland) and chose, on 2026-11-30, three issues in phase 3: F3-10 (visual identity, category branding, logo and mobile layout), F3-11 (category and tag pages and a Related section) and F3-12 (search and a theme toggle). Search and the toggle need JavaScript, which §5 of `AGENTS.md` rules out outside the calculators, so F3-12 starts with an ADR that Filipe approves before any code. The "resolutions" Filipe named are the existing `diretriz` category; no schema change. Checked with `make docs-lint`.
+
+---
+
 ### 2026-11-30 — F2-19: drop report as a GitHub issue (code)
 
 A run of Generate edition that drops an item or the edition now opens one GitHub issue labeled `gate-drop` for triage. `pipeline/generate.py` records an edition drop in `metrics.json` (`edition_dropped`, the gate's fixed reason) and writes `drops=true|false` to the step outputs; a stop that is not a gate drop (cap, API error, internal error, write call cut short) is `false`. A new `report` job runs only on `drops == 'true'`, after a passed or failed `generate`, never on a cancelled run. It is in the `publishing` environment and creates its own App token with `permission-issues: write` only; the `publish` job's token is unchanged. `pipeline/drop_report.py` (`make drop-report`, standard library) reads `metrics.json` and sends the run date and link, whether the edition was written, and per drop the rank, category (only one from `posts.json`), URL (only a plain https URL that passes the names check on its own), check and reason (as code spans; the host the allow list refused, which the model chose, is replaced). No model text. The names check runs on the title and body before the request; a hit, or no names, sends nothing, fails the job and says so in the job summary by line and list position only. The label is `dropReportLabel` in `src/config/publishing.json`. AGENTS.md §8 (Filipe approved the wording on 2026-11-30), ADR-003, F2-05's acceptance, `docs/accounts.md`, the architecture overview and the operations guide say the App now has Issues too.
