@@ -27,7 +27,7 @@ An edition PR opened by the App merges by itself once the checks pass. To stop o
 
 ```sh
 gh pr list --author app/pedsletter-bot   # open App PRs
-gh pr close <number>                     # the edition never reaches main
+gh pr close <number> --delete-branch     # the edition never reaches main
 ```
 
 ## Manual generation run
@@ -37,7 +37,7 @@ gh pr close <number>                     # the edition never reaches main
 3. Follow it with `gh run list --workflow generate.yml` and `gh run view <run id>`. The job summary gives tokens, searches, cost and the dropped items; the PR text repeats them.
 4. A run with an accepted edition opens the PR `edition/YYYY-MM-DD` with auto-merge on. A run with no valid item, or that hits the per-run cap, opens no PR.
 
-A run stops if `main` already has that day's edition, or if a branch `edition/YYYY-MM-DD` from a failed run of the same day is still there; delete that branch in the GitHub UI to run again.
+Before a second run on the same day, check that `main` has no edition for that day and that no branch `edition/YYYY-MM-DD` is left from an earlier run (`gh pr list --author app/pedsletter-bot --state all`). The `publish` job stops on either, but only after the paid calls of `generate` have run. Delete a leftover branch in the GitHub UI first.
 
 ## Manual submission
 
@@ -108,12 +108,13 @@ The key is the `ANTHROPIC_API_KEY` secret of the `generation` environment, in th
 
    ```sh
    read -rs KEY
-   curl -s -o /dev/null -w '%{http_code}\n' https://api.anthropic.com/v1/messages/count_tokens \
-     -H "x-api-key: $KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+   printf 'header = "x-api-key: %s"\n' "$KEY" | curl -s -o /dev/null -w '%{http_code}\n' -K - \
+     https://api.anthropic.com/v1/messages/count_tokens \
+     -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
      -d '{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"ok"}]}'
    ```
 
-   `200` means the key works.
+   `200` means the key works. The key goes to `curl` on standard input, so it never shows in the process list.
 3. Store it: `gh secret set ANTHROPIC_API_KEY --env generation`, and paste the key at the prompt. Then `unset KEY`.
 4. In the Console, delete the old key. Running step 2 with the old key now answers `401`.
 5. The next generation run proves the stored secret: its `Generate` step passes the first paid call.
@@ -126,8 +127,8 @@ The key is the `BOT_APP_PRIVATE_KEY` secret of the `publishing` environment (`do
 2. Store it and delete the local file:
 
    ```sh
-   gh secret set BOT_APP_PRIVATE_KEY --env publishing < pedsletter-bot.*.private-key.pem
-   rm pedsletter-bot.*.private-key.pem
+   gh secret set BOT_APP_PRIVATE_KEY --env publishing < pedsletter-bot.*.private-key.pem \
+     && rm pedsletter-bot.*.private-key.pem
    ```
 
 3. On the same page, delete the old key. Tokens it already made expire within the hour.
