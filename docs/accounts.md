@@ -8,7 +8,7 @@ What F0-01 checked on 2026-11-28: the accounts the project runs on, the reposito
 | --- | --- | --- |
 | GitHub repository [FilipeOliveira94/pedsletter](https://github.com/FilipeOliveira94/pedsletter) | Public, GitHub Free | `gh api repos/FilipeOliveira94/pedsletter` → `visibility: public` |
 | Claude API, workspace `pedsletter` | The production key lives in this workspace, the same one the F0-08 and F2-16 trials used (Filipe, 2026-11-29). The organization's US$30 monthly limit is still set (Filipe, 2026-11-29). The key is the `ANTHROPIC_API_KEY` secret of the GitHub Environment `generation`, which only `main` may deploy to (F2-12) | Filipe in the Console; the environment is set when F2-12 merges |
-| GitHub App `pedsletter-bot` (F2-05) | Created by Filipe with the steps below: no webhook; repository permissions Contents and Pull requests read and write (Metadata read, which GitHub adds); installed only on this repository. Its Client ID is the variable `BOT_APP_CLIENT_ID` and its private key the secret `BOT_APP_PRIVATE_KEY` of the GitHub Environment `publishing`, which only `main` may deploy to. Bot login `pedsletter-bot[bot]` (`src/config/publishing.json`) | Pending: Filipe creates it; checked with the commands under "GitHub App setup" |
+| GitHub App `pedsletter-bot` (F2-05) | Created by Filipe with the steps below: no webhook; repository permissions Contents and Pull requests read and write (Metadata read, which GitHub adds); installed only on this repository. Its Client ID is the variable `BOT_APP_CLIENT_ID` and its private key the secret `BOT_APP_PRIVATE_KEY` of the GitHub Environment `publishing`, which only `main` may deploy to. Bot login `pedsletter-bot[bot]` (`src/config/publishing.json`) | Filipe created it on 2026-11-30, installed only on `pedsletter` (his read of the installation page); the `publishing` environment holds `BOT_APP_PRIVATE_KEY` and `BOT_APP_CLIENT_ID` (`gh api`, 2026-11-30). The App's page confirms the slug `pedsletter-bot` |
 | Cloudflare Pages project `pedsletter` (`pedsletter.pages.dev`) | Free plan, linked to this repository by the Cloudflare Git integration; deployments paused by F0-01 and turned back on by Filipe on 2026-11-28 for F1-01, with the build settings below | F0-01: the `Cloudflare Pages` check run (app `cloudflare-workers-and-pages`) on `main` at `09061f2` failed, and the site answered 522. F1-01: that check run passed on the PR #19 branch, and its preview answers 200 (`docs/status-log.md`) |
 
 The project was created with no build command and the output directory `dist`. The build Cloudflare runs when a project is created, on `09061f2`, failed. F1-01 set the build and turned deployments back on, with a preview per branch, none for forks, and `noindex` (section below). Production serves the site once F1-01 merges and `main` builds.
@@ -32,7 +32,7 @@ Read with `gh api` on 2026-11-28. None was changed by F0-01.
 | Environment `generation` | Deployment branches: `main` only. Secret `ANTHROPIC_API_KEY` (F2-12) | Only the `generate` job of the Generate edition workflow declares it |
 | Environment `publishing` | Created by F2-05 on 2026-11-30: deployment branches `main` only. Secret `BOT_APP_PRIVATE_KEY` and variable `BOT_APP_CLIENT_ID` set by Filipe | Only the `publish` job declares it, so no job holds both keys (Filipe, 2026-11-30) |
 
-Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. The App commits the edition through the contents API, so GitHub makes and signs the commit as the App. The first App PR shows whether it still merges with no approval and no bypass; if it does not, turning the flag off is a ruleset change for Filipe.
+Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. The App commits the edition through the contents API, so GitHub makes and signs the commit as the App. Settled on 2026-11-30: the first App PR (#37) merged with no approval and no bypass, so the flag stays on.
 
 Commands:
 
@@ -58,13 +58,14 @@ gh secret set BOT_APP_PRIVATE_KEY --env publishing --repo FilipeOliveira94/pedsl
 gh variable set BOT_APP_CLIENT_ID --env publishing --repo FilipeOliveira94/pedsletter --body '<Client ID>'
 ```
 
-Checks (an installation of the App lists one repository and the two permissions):
+Checks. GitHub lists an App's installations only to an App token, not to the `gh` login, so the installation is read in the UI: Settings → Applications → Installed GitHub Apps → `pedsletter-bot` → Configure shows "Only select repositories: pedsletter" and the two permissions. The environment is read with `gh`:
 
 ```sh
-gh api /user/installations -q '.installations[] | select(.app_slug=="pedsletter-bot") | {id, repository_selection, permissions}'
-gh api /user/installations/<id>/repositories -q '.repositories[].full_name'
 gh api repos/FilipeOliveira94/pedsletter/environments/publishing/secrets -q '.secrets[].name'
+gh api repos/FilipeOliveira94/pedsletter/environments/publishing/variables -q '.variables[].name'
 ```
+
+The variable holds the App's Client ID (it starts with `Iv`), not the numeric App ID. The App is private to this account, so `gh api /apps/pedsletter-bot` answers 404; its page is <https://github.com/apps/pedsletter-bot>.
 
 Each run of the Generate edition workflow creates a token for this one repository with only those two permissions (`actions/create-github-app-token`); it expires within the hour and is revoked when the job ends. The workflow rules are tested in `tests/test_workflows.py`.
 

@@ -6,6 +6,21 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-05: first App PR, auto-merged
+
+Filipe dispatched Generate edition on `main` (run 46429367583). `generate` collected 40 candidates and got 46 search results from 5 searches; 9 items were ranked, 6 placed, and one dropped by the gate (a number not in the abstract). It wrote `2026-11-30-resumo.md` for an estimated US$0.2815, against the US$1.00 cap. `publish` then opened PR #37.
+
+Checks, read with `gh` after the run:
+
+- PR #37 author `app/pedsletter-bot`; head `edition/2026-11-30`. One commit, by `pedsletter-bot[bot]`, signed by GitHub (verification `valid`), changing only `src/content/posts/2026-11-30-resumo.md`. Assignee: the repository owner. The PR body is the run report (counts, costs, the dropped URL), with no model text.
+- Auto-merge was enabled by the App (merge commit) when the PR opened. The App's PR triggered CI: `build`, `docs-lint`, `content` and `authorship` passed. In `content`, the path check printed "1 changed path(s), all under src/content/posts/", and the online content check passed for 1 file.
+- GitHub merged it at 13:35:44 UTC, 43 seconds after it opened, with no review, as merge commit `33b978d`; `require_extra_approval_for_unattributed_changes` did not hold the App's signed commit. GitHub deleted `edition/2026-11-30`.
+- Cloudflare Pages deployed `33b978d` (check run success at 13:36:38 UTC). The edition page answers 200 with its title, and the home page links it.
+
+Waiver W1 ends here (`DECISIONS.md`): editions publish by App PR with no manual merge. Not checked: whether a failing check notifies Filipe, the live fork trial and the schedule; F2-09 runs them.
+
+---
+
 ### 2026-11-30 — F2-05: publishing by GitHub App PR with auto-merge (code)
 
 Settings, with Filipe's approval: `allow_auto_merge` turned on (read back `true`), so auto-merge is available on this repository; a new GitHub Environment `publishing`, deployable from `main` only, for the App's private key, apart from `generation` and its API key.
@@ -15,7 +30,7 @@ The Generate edition workflow gets a `publish` job after `generate`. It runs onl
 Checks:
 
 - `make test`: new `tests/test_publish.py` (fake API: the call sequence, no merge endpoint, each stop before the PR, auto-merge and assignment refusals named), `tests/test_check_pr_paths.py` (throwaway git repositories: config, workflow, rename out and in, deletion, look-alike prefix, symbolic link, odd file name, other authors, missing author) and `tests/test_workflows.py` (no `pull_request_target`, no merge call, required jobs with no filter, `if`, `needs` or `continue-on-error`, each key in one step, SHA pins). Injecting `pull_request_target` and a job-level `if` into `ci.yml` made the workflow tests fail.
-- Not verified here: the App does not exist yet, and `workflow_dispatch` reads the `publishing` secret only from `main`. The first real dispatch after merge (one paid run) checks that the App PR triggers the four checks, that auto-merge waits and merges, the owner's assignment notice and the unattributed-changes flag. Whether a failing check's notice reaches Filipe, and the live fork trial, are F2-09's. Waiver W1 ends when that first App PR merges.
+- Filipe created the App `pedsletter-bot` on 2026-11-30, installed only on this repository, and set `BOT_APP_PRIVATE_KEY` and `BOT_APP_CLIENT_ID` in `publishing` (names read with `gh api`; the variable holds a Client ID). Not verified here: `workflow_dispatch` reads the `publishing` secret only from `main`. The first real dispatch after merge (one paid run) checks that the App PR triggers the four checks, that auto-merge waits and merges, the owner's assignment notice and the unattributed-changes flag. Whether a failing check's notice reaches Filipe, and the live fork trial, are F2-09's. Waiver W1 ends when that first App PR merges.
 
 ---
 

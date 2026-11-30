@@ -58,7 +58,7 @@ flowchart LR
 | 3. Pre-push gate | Script, without the model | Each item checked (links, numbers, dose, names); failing items dropped and named; under the minimum, no edition (F2-13) |
 | 4. Submission | Bot via the GitHub App, or Filipe via "Upload files" | PR with the file in `src/content/posts/`; the job turns on auto-merge for its own PRs |
 | 5. Validation | CI, as the ruleset's required checks | Format, links, duplicates and names checked again; an App PR outside `src/content/posts/` fails |
-| 6. Merge | GitHub's auto-merge, once every required check passes | File on `main`. Filipe merges his own uploads, and every edition until F2-05 (waiver W1) |
+| 6. Merge | GitHub's auto-merge, once every required check passes | File on `main`. Filipe merges his own uploads. The first App PR merged by itself on 2026-11-30 (PR #37), which ended waiver W1 |
 | 7. Publishing | Cloudflare Pages | Edition live |
 | 8. Failure | GitHub notifies Filipe (F2-09 tests that the notice arrives) | An open PR or no PR, nothing published |
 
@@ -121,7 +121,7 @@ The repository is public, so anyone can open a PR. Only the App's PRs merge by t
 - a PR with a skipped or missing check does not merge;
 - a PR from a fork cannot turn on auto-merge, and the validation workflows run on `pull_request`, so it gets no secret. No workflow runs on `pull_request_target`.
 
-The App token is created on each run, lasts one hour and grants access only to this repository's contents and pull requests. The App's private key is a secret of the `publishing` environment, which only `main` may deploy to and only the generation workflow's `publish` job declares; the Anthropic API key sits in `generation`, so no job holds both. `pipeline/publish.py` commits the edition through the contents API, opens the PR, turns on auto-merge and assigns the repository owner; it never merges. The path check is `scripts/check_pr_paths.py` in the required `content` job. The workflow rules (no `pull_request_target`, no merge call, no skippable required job, each key in one step) are tested in `tests/test_workflows.py`. Until the first App PR merges, Filipe merges each edition after CI (waiver W1 in `DECISIONS.md`).
+The App token is created on each run, lasts one hour and grants access only to this repository's contents and pull requests. The App's private key is a secret of the `publishing` environment, which only `main` may deploy to and only the generation workflow's `publish` job declares; the Anthropic API key sits in `generation`, so no job holds both. `pipeline/publish.py` commits the edition through the contents API, opens the PR, turns on auto-merge and assigns the repository owner; it never merges. The path check is `scripts/check_pr_paths.py` in the required `content` job. The workflow rules (no `pull_request_target`, no merge call, no skippable required job, each key in one step) are tested in `tests/test_workflows.py`. The first App PR (#37, 2026-11-30) merged by itself 43 seconds after it opened, once the four required checks passed, which ended waiver W1 (`DECISIONS.md`).
 
 ### Withdrawal
 
