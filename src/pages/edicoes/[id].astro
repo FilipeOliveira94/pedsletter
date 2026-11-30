@@ -5,7 +5,8 @@ import AvisoIA from "../../components/AvisoIA.astro";
 import Categoria from "../../components/Categoria.astro";
 import Contagem from "../../components/Contagem.astro";
 import Base from "../../layouts/Base.astro";
-import { CATEGORIAS, categoriaValida, type ItemCorpo } from "../../lib/categorias";
+import { categoriaValida, type ItemCorpo } from "../../lib/categorias";
+import { LISTA_ID } from "../../markdown/categorize-items";
 import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
 
 // Every edition gets a page. A withdrawn one (status: retirado) shows only
@@ -31,26 +32,40 @@ const renderizada = retirada ? undefined : await render(edicao);
 const Content = renderizada?.Content;
 
 // The body's item sections, as src/markdown/categorize-items.ts found them
-// (F3-10): the contents pane lists exactly these, with their anchors.
+// (F3-10): the list shows exactly these, with their anchors, and each source
+// is tied to the item that matched it.
 const brutos: unknown = renderizada?.remarkPluginFrontmatter["itensCorpo"];
 const itens: ItemCorpo[] = Array.isArray(brutos)
   ? brutos.flatMap((i: Partial<ItemCorpo>) =>
       typeof i?.id === "string" && /^Item-\d+$/.test(i.id) && typeof i.titulo === "string"
-        ? [{ id: i.id, titulo: i.titulo, categoria: categoriaValida(i.categoria) ?? null }]
+        ? [
+            {
+              id: i.id,
+              titulo: i.titulo,
+              categoria: categoriaValida(i.categoria) ?? null,
+              artigo: Number.isInteger(i.artigo) && (i.artigo as number) >= 0 ? (i.artigo as number) : null,
+            },
+          ]
         : [],
     )
   : [];
-// Highlights the open item in the pane: the :target one, else the first.
-const destaque = itens
+const itemDaFonte = new Map(itens.flatMap((i) => (i.artigo === null ? [] : [[i.artigo, i.id] as const])));
+// Page rules, built only from the validated "Item-n" ids: the open item (its
+// :target, else the first on a desktop) is highlighted in the list, and the
+// sources show only its own (a source tied to no item always shows).
+const outras = (id: string) => `.fontes li[data-item]:not([data-item="${id}"])`;
+const regras = itens
   .map((i, n) => {
     const link = `.indice a[href="#${i.id}"]`;
-    const alvo = `.edicao:has(#${i.id}:target) ${link}`;
-    return n === 0 ? `${alvo}, .edicao:not(:has(.item:target)) ${link}` : alvo;
+    const alvo = `.edicao:has(#${i.id}:target)`;
+    const destaque = `${alvo} ${link}` + (n === 0 ? `, .edicao:not(:has(.item:target)) ${link}` : "");
+    const padrao = n === 0 ? `.edicao:not(:has(.item:target)) ${outras(i.id)} { display: none; }` : "";
+    return (
+      `${alvo} ${outras(i.id)} { display: none; } ` +
+      `@media (min-width: 60rem) { ${padrao} ${destaque} { background: var(--fundo); box-shadow: inset 3px 0 0 var(--c, var(--destaque)); font-weight: 600; } }`
+    );
   })
-  .join(", ");
-const regras = destaque
-  ? `@media (min-width: 60rem) { ${destaque} { background: var(--fundo); box-shadow: inset 3px 0 0 var(--c, var(--destaque)); font-weight: 600; } }`
-  : "";
+  .join(" ");
 const total = artigos.length;
 ---
 
@@ -83,19 +98,14 @@ const total = artigos.length;
         {regras && <style is:inline set:html={regras} />}
         <div class="edicao-grade">
           {itens.length > 0 && (
-            <nav class="indice" aria-labelledby="indice-titulo">
+            <nav class="indice" id={LISTA_ID} aria-labelledby="indice-titulo">
               <h2 id="indice-titulo">Nesta edição</h2>
               <ol>
                 {itens.map((i) => (
                   <li class={i.categoria ? `cat-${i.categoria}` : undefined}>
                     <a href={`#${i.id}`}>
-                      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                        <path d={i.categoria ? CATEGORIAS[i.categoria].glifo : "M5 7h6v2H5z"} />
-                      </svg>
-                      <span>
-                        {i.categoria && <span class="rotulo-oculto">{CATEGORIAS[i.categoria].rotulo}: </span>}
-                        {i.titulo}
-                      </span>
+                      <Categoria categoria={i.categoria} />
+                      <span class="indice-titulo">{i.titulo}</span>
                     </a>
                   </li>
                 ))}
@@ -107,10 +117,10 @@ const total = artigos.length;
             <section class="fontes-secao" aria-labelledby="fontes-da-edicao">
               <h2 id="fontes-da-edicao">Fontes</h2>
               <ul class="fontes">
-                {artigos.map((a) => {
+                {artigos.map((a, n) => {
                   const href = linkSeguro(a.url);
                   return (
-                    <li>
+                    <li data-item={itemDaFonte.get(n)}>
                       <Categoria categoria={a.categoria} />
                       {href ? (
                         <a class="fontes-titulo" href={href}>

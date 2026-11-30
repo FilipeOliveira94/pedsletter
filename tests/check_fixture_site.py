@@ -14,9 +14,10 @@ output that:
 - the withdrawn edition's page shows "Edição retirada", the date and the
   escaped reason, and nothing of its title, summary, tags, body or sources
   appears in any built file (F2-07);
-- each body section is an item that opens and closes, with the category
-  badge of the frontmatter item whose title it carries, and the contents pane
-  links each one; a section that matches no item has no badge (F3-10);
+- each body section is an item with a link back to the list and the category
+  badge of the frontmatter item whose title it carries, the list links each
+  one, and each source is tied to its item; a section that matches no item
+  has no badge (F3-10);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition, with its items per category (F3-10);
@@ -129,9 +130,14 @@ def check(dist: Path) -> list[str]:
 
     # Items and category badges (F3-10): "Artigo fictício A" is an artigo; the
     # body's own "## Fontes" section matches no item and gets no badge.
-    need('<details class="item cat-artigo" id="Item-1"><summary><span class="cat cat-artigo">' in page,
-         "edition: first section is not an artigo item with its badge")
-    need('<details class="item" id="Item-2"><summary><h2' in page, "edition: unmatched section has a badge or no item")
+    need('<section class="item cat-artigo" id="Item-1"><a class="voltar-lista" href="#Lista">Voltar para a lista</a>'
+         '<header class="item-cab"><span class="cat cat-artigo">' in page,
+         "edition: first section is not an artigo item with its back link and badge")
+    need('<section class="item" id="Item-2"><a class="voltar-lista" href="#Lista">Voltar para a lista</a>'
+         '<header class="item-cab"><h2' in page, "edition: unmatched section has a badge or no item")
+    need('<nav class="indice" id="Lista"' in page, "edition: the list has no id Lista")
+    need('<li data-item="Item-1">' in page, "edition: the first source is not tied to its item")
+    need(page.count("<li data-item=") == 1, "edition: a source with no body section is tied to an item")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):
@@ -161,7 +167,7 @@ def check(dist: Path) -> list[str]:
         need("Fixture de teste &lt;b&gt;retirada&lt;/b&gt;." in gone, "withdrawn page: escaped reason missing")
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
-        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', "<details", "Nesta edição"):
+        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item"):
             need(marker not in gone, f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")

@@ -85,14 +85,14 @@ The source of truth is `src/styles/site.css`; this file explains it. Product fac
 
 ## Overview
 
-**Creative North Star: "the journal issue in your pocket."** Each edition opens like an issue: a violet cover holds the title, the dateline and what kinds of item it carries; below it, items open and close. On a desktop the issue becomes a reading desk: the contents pane on the left, one open item on the right.
+**Creative North Star: "the journal issue in your pocket."** Each edition opens like an issue: a violet cover holds the title, the dateline and what kinds of item it carries; below it, a list of the items. On a phone, tapping one opens it alone and "Voltar para a lista" goes back; on a desktop the list stays on the left beside the one open item.
 
 **Key Characteristics:**
 
 - One palette, light and dark, following the system setting. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, the hook F3-12's toggle will set; a test keeps the two identical.
 - Four item categories, each with a shape, a label and a colour. Shape and label carry the meaning; colour only reinforces it.
 - Reading first: running text at 17 px in Literata, lines of at most 68 characters, sizes in rem so the browser's font size and zoom scale everything.
-- No JavaScript and no third-party request: fonts are self-hosted, and every interaction is HTML (`<details>`, anchors, `:target`).
+- No JavaScript and no third-party request: fonts are self-hosted, and every interaction is HTML and CSS (anchors and `:target`).
 
 ## Colors
 
@@ -129,13 +129,13 @@ The base is a violet ink and accent family supplied by Filipe. WCAG AA is checke
 
 - Edition title 2.5rem desktop, 2.1rem tablet, 1.65rem phone, weight 600.
 - Item title 1.2rem (1.5rem when it is the one open item on desktop), weight 600.
-- Body 1.0625rem / 1.65. The summary fields ("Por que importa:", "O que foi feito:", "Resultado:", "Limitações:") keep their line breaks (`white-space: pre-line`) and their labels are set in Public Sans 600.
+- Body 1.0625rem / 1.65. The summary fields ("Por que importa:", "O que foi feito:", "Resultado:", "Limitações:") are a bulleted list, one field per bullet, with the label in Public Sans 600 and the bullet in the category colour.
 - Labels (dateline, category badges, counts) 0.8125–0.875rem, Public Sans 600. Running text never goes below 16 px.
 
 ## Layout
 
 - Phone first, one column with a 16 px gutter; content max width 76rem; reading column 44rem.
-- From 60rem: the edition is a two-column desk, a 19rem sticky contents pane and the open item. Only the `:target` item shows (the first one by default), where the browser supports `::details-content`; elsewhere every item stays an open-and-close block and the pane jumps to it.
+- One item at a time, picked through `:target` (the list links to `#Item-n`). On a phone the list and the open item take turns; from 60rem the list is a 19rem sticky pane on the left and the first item shows by default. The sources show only the open item's. A browser without `:has()` shows the list and every item.
 - Every link and control is at least 44 px tall, except links inside running text.
 
 ## Shapes
@@ -154,11 +154,11 @@ Glyph, label and tint pill. Values outside the four categories render nothing.
 
 ### Edition item
 
-Each `##` section of an edition body becomes `<details class="item" id="Item-n">` (`src/markdown/categorize-items.ts`). Its summary holds the badge and the heading; the badge is added only when the heading equals an item title in the frontmatter.
+Each `##` section of an edition body becomes `<section class="item" id="Item-n">` (`src/markdown/categorize-items.ts`): a "Voltar para a lista" link (hidden on a desktop), a header with the badge and the heading, and the body, where a paragraph of labelled lines becomes a field list. The badge is added only when the heading equals an item title in the frontmatter; the source of that item is tied to it (`data-item`).
 
-### Contents pane ("Nesta edição")
+### Item list ("Nesta edição", `#Lista`)
 
-Desktop only. Lists the body's items with their glyph; the open one is highlighted with a 3 px inner bar in its category colour.
+Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.
 
 ## Do's and Don'ts
 

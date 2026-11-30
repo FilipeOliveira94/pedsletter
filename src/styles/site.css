@@ -424,67 +424,113 @@ main > ul {
 }
 
 /* ---- Edition --------------------------------------------------------- */
-.indice {
-  display: none;
-}
+/* One item at a time, picked in the list (#Lista) through :target, with no
+   JavaScript. On the phone the list and the open item take turns ("Voltar
+   para a lista" goes back); on a desktop the list stays on the left. A
+   browser without :has() shows the list and every item. */
 .leitura {
   max-width: 44rem;
 }
 .corpo > p {
   margin: 0 0 1rem;
 }
-/* On the phone each item opens and closes (<details>, no JavaScript). */
-.item {
+.indice {
+  margin: 0.5rem 0 1.5rem;
+}
+.indice h2 {
+  margin: 0 0 0.5rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.indice ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border-top: 1px solid var(--linha);
 }
-.item:last-child {
+.indice li {
   border-bottom: 1px solid var(--linha);
 }
-.item > summary {
+.indice a {
   display: grid;
   grid-template-columns: 1fr auto;
-  align-items: start;
+  align-items: center;
   gap: 0.4rem 0.75rem;
   min-height: 44px;
-  padding: 0.9rem 0;
-  cursor: pointer;
-  list-style: none;
+  padding: 0.85rem 0;
+  color: var(--texto);
+  text-decoration: none;
 }
-.item > summary::-webkit-details-marker {
-  display: none;
-}
-.item > summary > * {
+.indice a > * {
   grid-column: 1;
 }
-.item > summary > .cat {
+.indice a > .cat {
   justify-self: start;
 }
-.item > summary::after {
+.indice-titulo {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* A chevron: tapping opens the item. */
+.indice a::after {
   content: "";
   grid-column: 2;
   grid-row: 1 / span 2;
-  align-self: center;
-  width: 0.6rem;
-  height: 0.6rem;
-  margin: 0 0.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-top: 2px solid var(--suave);
   border-right: 2px solid var(--suave);
-  border-bottom: 2px solid var(--suave);
   transform: rotate(45deg);
 }
-.item[open] > summary::after {
-  transform: rotate(-135deg);
+.voltar-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.voltar-lista::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-bottom: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.item-cab {
+  margin: 0.5rem 0 1rem;
+}
+.item-cab .cat {
+  margin-bottom: 0.5rem;
 }
 .item h2 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.35rem;
   line-height: 1.3;
   font-weight: 600;
 }
-.item > :not(summary) {
+.item > p,
+.item > ul {
   margin: 0 0 1rem;
 }
-/* The generator writes "Por que importa:", "O que foi feito:", "Resultado:"
-   and "Limitações:" on their own lines of one paragraph; keep those breaks. */
+/* The generator's four labelled fields, one per bullet. */
+.campos {
+  padding-left: 1.2rem;
+}
+.campos li {
+  margin: 0 0 0.75rem;
+}
+.campos li::marker {
+  color: var(--c, var(--destaque));
+}
+/* A paragraph of several lines that is not a field list keeps its breaks. */
 .corpo p {
   white-space: pre-line;
 }
@@ -497,12 +543,48 @@ main > ul {
 .fontes a {
   overflow-wrap: anywhere;
 }
+/* On the phone the edition's opening paragraph comes before the list. */
+@media (max-width: 59.99rem) {
+  .edicao-grade {
+    display: flex;
+    flex-direction: column;
+  }
+  .leitura,
+  .corpo {
+    display: contents;
+  }
+  .corpo > p {
+    order: -1;
+  }
+}
 /* The generator ends each item with "Fonte: <link>"; give that link a full
    tap target on the phone. */
 @media (max-width: 59.99rem) {
   .item > p:last-child a {
     display: inline-block;
     padding: 0.55rem 0;
+  }
+}
+@supports selector(:has(*)) {
+  .corpo > .item {
+    display: none;
+  }
+  .corpo > .item:target {
+    display: block;
+  }
+  @media (max-width: 59.99rem) {
+    .edicao:has(.item:target) .indice,
+    .edicao:has(.item:target) .corpo > :not(.item) {
+      display: none;
+    }
+  }
+  @media (min-width: 60rem) {
+    .edicao:not(:has(.item:target)) .corpo > .item:first-of-type {
+      display: block;
+    }
+    .voltar-lista {
+      display: none;
+    }
   }
 }
 .fontes-secao h2 {
@@ -581,116 +663,57 @@ a.fontes-titulo {
     gap: 3rem;
     align-items: start;
   }
-  /* The contents pane on the left, the open item on the right. */
+  /* The list becomes a pane on the left, beside the open item. */
   .indice {
-    display: block;
     position: sticky;
     top: 1rem;
     max-height: calc(100vh - 2rem);
     overflow: auto;
-    margin-top: 1.25rem;
+    margin: 1.25rem 0 0;
     padding: 0.9rem 0.75rem 0.5rem;
     border: 1px solid var(--linha);
     border-radius: 10px;
     background: var(--superficie);
   }
   .indice h2 {
-    margin: 0 0 0.4rem;
     padding: 0 0.25rem;
-    color: var(--suave);
-    font-family: var(--sans);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
-  .indice ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .indice ol,
+  .indice li {
+    border: 0;
   }
   .indice a {
-    display: grid;
-    grid-template-columns: 1rem 1fr;
-    gap: 0.6rem;
-    align-items: start;
-    min-height: 44px;
     padding: 0.55rem 0.5rem;
     border-radius: 6px;
-    color: var(--texto);
-    font-family: var(--sans);
-    font-size: 0.9375rem;
-    line-height: 1.4;
-    text-decoration: none;
+  }
+  .indice a::after {
+    display: none;
   }
   .indice a:hover {
     background: var(--fundo);
   }
-  .indice svg {
-    width: 0.7rem;
-    height: 0.7rem;
-    margin-top: 0.3rem;
-    fill: var(--c, var(--suave));
+  .indice .cat {
+    font-size: 0.75rem;
   }
-  .indice .rotulo-oculto {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .indice-titulo {
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .item h2 {
+    font-size: 1.5rem;
   }
 }
 
-/* One item at a time on desktop, chosen in the contents pane (:target).
-   Only where the browser can show a closed <details> body; elsewhere the
-   items stay open-and-close and the pane jumps to them. */
-@media (min-width: 60rem) {
-  @supports selector(::details-content) {
-    .corpo > .item {
-      display: none;
-      border: 0;
-    }
-    .corpo > .item:target,
-    .corpo:not(:has(> .item:target)) > .item:first-of-type {
-      display: block;
-    }
-    .corpo > .item::details-content {
-      content-visibility: visible;
-      display: block;
-    }
-    .corpo > .item > summary {
-      pointer-events: none;
-      cursor: auto;
-    }
-    .corpo > .item > summary::after {
-      display: none;
-    }
-    .corpo > .item h2 {
-      font-size: 1.5rem;
-    }
-  }
-}
-
-/* Print shows every item open, and no contents pane. */
+/* Print shows every item and source, and no list. */
 @media print {
-  .indice {
-    display: none;
+  .indice,
+  .voltar-lista {
+    display: none !important;
   }
-  .corpo > .item {
+  .corpo > *,
+  .fontes li {
     display: block !important;
-  }
-  .corpo > .item::details-content {
-    content-visibility: visible;
-    display: block;
-  }
-  .item > summary::after {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .item > summary::after {
-    transition: transform 0.15s ease-out;
   }
 }

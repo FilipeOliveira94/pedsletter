@@ -2,7 +2,7 @@
 // `make test` with Node's built-in runner; Node strips the types from the .ts
 // sources. The edition body is AI-written Markdown, so these cases cover the
 // untrusted paths: escaped markup, unmatched headings, unknown categories,
-// duplicate titles and smart punctuation.
+// duplicate titles, smart punctuation and the summary fields.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -49,30 +49,31 @@ test("a heading that matches an item title gets its badge, class and id", () => 
     art("Segundo", "alerta"),
   ]);
   assert.match(html, /^<p>Abertura.<\/p>/);
-  assert.match(html, /<details class="item cat-artigo" id="Item-1"><summary><span class="cat cat-artigo">/);
-  assert.match(html, /<details class="item cat-alerta" id="Item-2"><summary><span class="cat cat-alerta">/);
+  assert.match(html, /<section class="item cat-artigo" id="Item-1"><a class="voltar-lista" href="#Lista">Voltar para a lista<\/a><header class="item-cab"><span class="cat cat-artigo">/);
+  assert.match(html, /<section class="item cat-alerta" id="Item-2"><a class="voltar-lista" href="#Lista">/);
   assert.match(html, /<span class="cat-rotulo">Artigo<\/span>/);
   assert.match(html, /<span class="cat-rotulo">Alerta<\/span>/);
-  assert.match(html, /<\/summary>\s*<p>Texto um.<\/p>\s*<\/details>/);
+  assert.match(html, /<\/h2><\/header>\s*<p>Texto um.<\/p>\s*<\/section>/);
   assert.deepEqual(itens, [
-    { id: "Item-1", titulo: "Primeiro", categoria: "artigo" },
-    { id: "Item-2", titulo: "Segundo", categoria: "alerta" },
+    { id: "Item-1", titulo: "Primeiro", categoria: "artigo", artigo: 0 },
+    { id: "Item-2", titulo: "Segundo", categoria: "alerta", artigo: 1 },
   ]);
 });
 
 test("a heading that matches no item gets a section but no badge", () => {
   const { html, itens } = render("## Fontes\n\nSeção do corpo.\n", [art("Outro", "artigo")]);
-  assert.match(html, /<details class="item" id="Item-1"><summary><h2/);
+  assert.match(html, /<section class="item" id="Item-1"><a class="voltar-lista" href="#Lista">Voltar para a lista<\/a><header class="item-cab"><h2/);
   assert.doesNotMatch(html, /class="cat /);
-  assert.deepEqual(itens, [{ id: "Item-1", titulo: "Fontes", categoria: null }]);
+  assert.deepEqual(itens, [{ id: "Item-1", titulo: "Fontes", categoria: null, artigo: null }]);
 });
 
 test("an unknown categoria gives no badge and never reaches a class name", () => {
   const { html, itens } = render("## Título\n\nx\n", [art("Título", 'artigo" onclick="x')]);
   assert.doesNotMatch(html, /onclick/);
   assert.doesNotMatch(html, /class="cat /);
-  assert.match(html, /<details class="item" id="Item-1">/);
+  assert.match(html, /<section class="item" id="Item-1">/);
   assert.equal(itens[0].categoria, null);
+  assert.equal(itens[0].artigo, 0);
 });
 
 test("escaped markup in a heading still matches the literal title and stays text", () => {
@@ -102,17 +103,17 @@ test("duplicate titles map in order and every section id is unique", () => {
     art("Igual", "diretriz"),
   ]);
   assert.deepEqual(
-    itens.map((i) => [i.id, i.categoria]),
-    [["Item-1", "artigo"], ["Item-2", "diretriz"], ["Item-3", null]],
+    itens.map((i) => [i.id, i.categoria, i.artigo]),
+    [["Item-1", "artigo", 0], ["Item-2", "diretriz", 1], ["Item-3", null, null]],
   );
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, ids.join(","));
-  assert.ok(!ids.includes("fontes-da-edicao"));
+  assert.ok(!ids.includes("fontes-da-edicao") && !ids.includes("Lista"));
 });
 
 test("section ids cannot collide with heading slugs", () => {
   const { html } = render("## Item-1\n\na\n\n## Fontes da edição\n\nb\n", []);
-  assert.match(html, /<details class="item" id="Item-1">/);
+  assert.match(html, /<section class="item" id="Item-1">/);
   assert.equal(itemId(1), "Item-1");
   // Heading slugs are lower case, so "Item-n" never equals one.
   assert.doesNotMatch(html, /<h2 id="Item-/);
@@ -128,8 +129,40 @@ test("missing or malformed artigos never throw and give no badge", () => {
 
 test("a body with no level-2 heading is left as it is", () => {
   const { html, itens } = render("Só um parágrafo.\n\n### Subtítulo\n", [art("A", "artigo")]);
-  assert.doesNotMatch(html, /<details/);
+  assert.doesNotMatch(html, /<section/);
   assert.deepEqual(itens, []);
+});
+
+// pipeline/edition.py writes the four fields as lines of one paragraph.
+const CAMPOS = [
+  "**Por que importa:** Motivo.",
+  "**O que foi feito:** Ensaio com 120 crianças.",
+  "**Resultado:** Houve <b>melhora</b>.",
+  "**Limitações:** Amostra pequena.",
+].join("\n");
+
+test("the summary fields become a list, one field per item", () => {
+  const { html } = render(`## A\n\n${CAMPOS}\n\nFonte: <https://doi.org/x>\n`, [art("A", "artigo")]);
+  assert.match(html, /<ul class="campos"><li><strong>Por que importa:<\/strong> Motivo.<\/li><li><strong>O que foi feito:<\/strong> Ensaio com 120 crianças.<\/li>/);
+  assert.match(html, /<li><strong>Resultado:<\/strong> Houve &lt;b&gt;melhora&lt;\/b&gt;.<\/li><li><strong>Limitações:<\/strong> Amostra pequena.<\/li><\/ul>/);
+  assert.doesNotMatch(html, /<b>/);
+  assert.match(html, /<p>Fonte: <a href="https:\/\/doi.org\/x">/);
+});
+
+test("a paragraph is a list only when every line opens with a bold label", () => {
+  for (const md of [
+    "**Só um:** campo.",
+    "**Primeiro:** a.\nsegunda linha sem rótulo.",
+    "Texto antes **Rótulo:** a.\n**Outro:** b.",
+  ]) {
+    const { html } = render(`## A\n\n${md}\n`, [art("A", "artigo")]);
+    assert.doesNotMatch(html, /<ul/, md);
+  }
+});
+
+test("the opening paragraph before the first item is never a list", () => {
+  const { html } = render(`${CAMPOS}\n\n## A\n\nx\n`, [art("A", "artigo")]);
+  assert.match(html, /^<p><strong>Por que importa:/);
 });
 
 test("contagem counts known categories in the fixed order and skips unknown ones", () => {

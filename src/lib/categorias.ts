@@ -71,4 +71,6 @@ export interface ItemCorpo {
   id: string;
   titulo: string;
   categoria: Categoria | null;
+  // Index of the frontmatter item it matched, or null.
+  artigo: number | null;
 }
