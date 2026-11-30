@@ -126,6 +126,19 @@ class OneIssuePerRun(unittest.TestCase):
         body = gh.calls[0][2]["body"]
         self.assertIn("| 4 | — | — | content | `raw HTML in a\\|b c 'd'` |", body)
 
+    def test_a_model_chosen_host_in_a_reason_is_not_sent(self):
+        for reason in ("url: host evil.example is not an ADR-001 source (src/config/sources.json)",
+                       "url: host evil..example is not a plain DNS name"):
+            with self.subTest(reason=reason):
+                _, gh, _ = send(metrics([{"rank": 1, "categoria": "noticia", "url": None, "reason": reason}]))
+                body = gh.calls[0][2]["body"]
+                self.assertNotIn("evil", body)
+                self.assertIn("| 1 | noticia | — | url | `host (not shown) is ", body)
+
+    def test_an_empty_reason_shows_a_dash(self):
+        _, gh, _ = send(metrics([{"rank": 1, "categoria": "noticia", "url": None, "reason": ""}]))
+        self.assertIn("| 1 | noticia | — | selection | — |", gh.calls[0][2]["body"])
+
     def test_api_error_fails_and_names_the_status(self):
         code, gh, out = send(metrics([ITEM_DROP]), FakeGitHub(status=403))
         self.assertEqual((code, len(gh.calls)), (1, 1))

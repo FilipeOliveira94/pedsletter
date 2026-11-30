@@ -115,7 +115,7 @@ A run that drops an item or the edition also opens one GitHub issue labeled `gat
 
 - A run with no drops opens no issue; its `report` job shows as skipped.
 - A stop that is not a gate drop (the per-run cap, an API error, an internal error, a write call cut short) opens no issue; triage it from the run summary as before.
-- A manual rerun on the same day that drops again opens a second issue.
+- A manual rerun on the same day that drops again, or a re-run of the `report` job, opens a second issue; close the extra one.
 - A red `report` job is the drop report, not the edition: the edition PR comes from the `publish` job. Its summary says why: the names check found a name in the issue text (nothing was sent; triage from the run summary), the App lacks the Issues permission (`docs/accounts.md`), or GitHub answered an error. A warning that the issue has no `gate-drop` label means the label is missing.
 
 ## Revoke and replace a key

@@ -6,6 +6,8 @@ folder that job uploaded and opens one issue with the App token (issues write
 only): the run date and link, whether the edition was written, and per drop the
 rank, category, URL, check and reason. Never model text, a summary or an abstract:
 the reasons are the gate's fixed strings, which name the check and the field.
+The one reason that quotes a run value, the host of a URL the allow list refused
+(`scripts/validate_posts.py`), is a URL the model chose: its host is replaced.
 
 A URL is shown only when it is a plain https URL (the edition's safe-URL rule)
 that passes the F1-06 names check on its own; otherwise "—". The selection log
@@ -44,7 +46,8 @@ import publish  # noqa: E402
 POSTS_CONFIG = ROOT / "src/config/posts.json"
 # The same characters as edition.SAFE_URL (a test keeps them equal); edition.py needs PyYAML, this job does not.
 SAFE_URL = re.compile(r"[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+MODEL_HOST = re.compile(r"\bhost \S+ is ")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 CHECKS = ("schema", "url", "grounding", "content", "link", "edition fields")
 TRIAGE = ('Triage: judge each drop a correct or a wrong block (docs/operations.md, "Triage after each run"). '
@@ -60,8 +63,9 @@ def split_reason(reason: str, default: str = "selection") -> tuple[str, str]:
 
 
 def cell(text: str) -> str:
-    """A reason as a code span in a table cell: no Markdown, no `#n` reference, no broken row."""
-    return "`" + " ".join(text.replace("`", "'").replace("|", "\\|").split()) + "`"
+    """A reason as a code span in a table cell: no Markdown, no `#n` reference, no broken row, no model host."""
+    text = " ".join(MODEL_HOST.sub("host (not shown) is ", text).replace("`", "'").replace("|", "\\|").split())
+    return f"`{text}`" if text else "—"
 
 
 def safe_url(url: object, rules: ac.Rules) -> str | None:
