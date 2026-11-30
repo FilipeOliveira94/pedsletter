@@ -1,8 +1,11 @@
 # CI for every PR and every push to main.
 #
-# The job names `build`, `docs-lint` and `authorship` are required checks in
-# the `main` ruleset (F1-01, F1-06); `content` (F2-13) joins them. Renaming a job breaks the merge gate: change the ruleset in
-# the same PR. No `paths:` filter, so a required job never ends up skipped.
+# The job names `build`, `docs-lint`, `authorship` and `content` are the
+# required checks of the `main` ruleset (F1-01, F1-06, F2-13), listed in
+# src/config/publishing.json; GitHub's auto-merge waits on them (F2-05).
+# Renaming a job breaks the merge gate: change the ruleset in the same PR. No
+# `paths:` filter and no job-level `if`, so a required job never ends up skipped
+# (a skipped job would count as passed); tests/test_workflows.py checks both.
 #
 # Rules (AGENTS.md §8): runs on `pull_request`, never `pull_request_target`;
 # read-only token; actions pinned by full commit SHA (Dependabot keeps them
@@ -78,6 +81,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - run: make install-python
+      # F2-05: a PR opened by the GitHub App fails here when it touches anything
+      # outside src/content/posts/, so auto-merge never merges it. The check and
+      # its config come from the base commit, so the PR cannot edit them; the
+      # author reaches the script through `env:`. Only the PR that adds the check
+      # finds no base copy and runs its own.
+      - name: Paths of a GitHub App PR
+        if: github.event_name == 'pull_request'
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          check="$RUNNER_TEMP/base/scripts/check_pr_paths.py"
+          [ -f "$check" ] || check=scripts/check_pr_paths.py
+          python3 "$check" --base HEAD^1 --repo .
       - name: Content checks, offline
         if: github.event_name != 'pull_request'
         run: make content-check

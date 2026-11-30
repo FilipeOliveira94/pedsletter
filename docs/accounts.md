@@ -8,6 +8,7 @@ What F0-01 checked on 2026-11-28: the accounts the project runs on, the reposito
 | --- | --- | --- |
 | GitHub repository [FilipeOliveira94/pedsletter](https://github.com/FilipeOliveira94/pedsletter) | Public, GitHub Free | `gh api repos/FilipeOliveira94/pedsletter` → `visibility: public` |
 | Claude API, workspace `pedsletter` | The production key lives in this workspace, the same one the F0-08 and F2-16 trials used (Filipe, 2026-11-29). The organization's US$30 monthly limit is still set (Filipe, 2026-11-29). The key is the `ANTHROPIC_API_KEY` secret of the GitHub Environment `generation`, which only `main` may deploy to (F2-12) | Filipe in the Console; the environment is set when F2-12 merges |
+| GitHub App `pedsletter-bot` (F2-05) | Created by Filipe with the steps below: no webhook; repository permissions Contents and Pull requests read and write (Metadata read, which GitHub adds); installed only on this repository. Its Client ID is the variable `BOT_APP_CLIENT_ID` and its private key the secret `BOT_APP_PRIVATE_KEY` of the GitHub Environment `publishing`, which only `main` may deploy to. Bot login `pedsletter-bot[bot]` (`src/config/publishing.json`) | Pending: Filipe creates it; checked with the commands under "GitHub App setup" |
 | Cloudflare Pages project `pedsletter` (`pedsletter.pages.dev`) | Free plan, linked to this repository by the Cloudflare Git integration; deployments paused by F0-01 and turned back on by Filipe on 2026-11-28 for F1-01, with the build settings below | F0-01: the `Cloudflare Pages` check run (app `cloudflare-workers-and-pages`) on `main` at `09061f2` failed, and the site answered 522. F1-01: that check run passed on the PR #19 branch, and its preview answers 200 (`docs/status-log.md`) |
 
 The project was created with no build command and the output directory `dist`. The build Cloudflare runs when a project is created, on `09061f2`, failed. F1-01 set the build and turned deployments back on, with a preview per branch, none for forks, and `noindex` (section below). Production serves the site once F1-01 merges and `main` builds.
@@ -22,14 +23,16 @@ Read with `gh api` on 2026-11-28. None was changed by F0-01.
 | Rule `pull_request` | `required_approving_review_count: 0`; merge, squash and rebase allowed | PR required with no required approval |
 | Rule `non_fast_forward` | Present | No force push |
 | Rule `deletion` | Present | No deletion |
-| Required checks | `build` and `docs-lint`, source GitHub Actions (integration 15368), added by F1-01 on 2026-11-28; `authorship` added by Filipe on 2026-11-28 (F1-06, PR #21) | F2-05 adds the content checks |
+| Required checks | `build` and `docs-lint`, source GitHub Actions (integration 15368), added by F1-01 on 2026-11-28; `authorship` added by Filipe on 2026-11-28 (F1-06, PR #21); `content` added with F2-13. Listed in `src/config/publishing.json` | GitHub's auto-merge waits on all four (F2-05); the `content` job also runs the App PR path check |
 | Secret `AUTHORSHIP_BLOCKED_NAMES` | Repository Actions secret and Dependabot secret with the same value, set by Filipe for F1-06; the value is never written in the repository | Names reach the check only through a secret (F1-06); Dependabot PRs read only Dependabot secrets |
 | Actions `default_workflow_permissions` | `read`; `can_approve_pull_request_reviews: false` | Default `GITHUB_TOKEN` is read-only |
 | `secret_scanning`, `secret_scanning_push_protection` | `enabled` | Push protection on |
 | `delete_branch_on_merge` | `true` | Workflow rule (merged branches deleted by GitHub) |
-| `allow_auto_merge` | `false` | F2-05 turns it on |
+| `allow_auto_merge` | `true`, turned on by F2-05 on 2026-11-30 with Filipe's approval (`gh api -X PATCH repos/FilipeOliveira94/pedsletter -F allow_auto_merge=true`) | Auto-merge is available on this free public repository: the setting took, and the read-back shows `true` |
+| Environment `generation` | Deployment branches: `main` only. Secret `ANTHROPIC_API_KEY` (F2-12) | Only the `generate` job of the Generate edition workflow declares it |
+| Environment `publishing` | Created by F2-05 on 2026-11-30: deployment branches `main` only. Secret `BOT_APP_PRIVATE_KEY` and variable `BOT_APP_CLIENT_ID` set by Filipe | Only the `publish` job declares it, so no job holds both keys (Filipe, 2026-11-30) |
 
-Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. F2-05 checks that a PR opened by the GitHub App still merges with no approval and no bypass.
+Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. The App commits the edition through the contents API, so GitHub makes and signs the commit as the App. The first App PR shows whether it still merges with no approval and no bypass; if it does not, turning the flag off is a ruleset change for Filipe.
 
 Commands:
 
@@ -39,6 +42,31 @@ gh api repos/FilipeOliveira94/pedsletter/rulesets/27377947 -q '{conditions, rule
 gh api repos/FilipeOliveira94/pedsletter/actions/permissions/workflow
 gh api repos/FilipeOliveira94/pedsletter/commits/main/check-runs -q '.check_runs[] | [.name, .app.slug, .conclusion]'
 ```
+
+## GitHub App setup (F2-05)
+
+Filipe does these steps once; none of them can be done from a script. The App's name must not name a person (AGENTS.md §4).
+
+1. GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. Name `pedsletter-bot` (if it is taken, pick another neutral name and change `botLogin` in `src/config/publishing.json` to `<slug>[bot]`). Homepage URL: the repository URL. Webhook: untick **Active**.
+2. Repository permissions: **Contents** read and write, **Pull requests** read and write. Nothing else; GitHub adds Metadata read. No account permissions, no events. "Where can this GitHub App be installed?": **Only on this account**.
+3. Create the App, copy its **Client ID**, and generate a private key (a `.pem` file).
+4. Install App → **Only select repositories** → `pedsletter`.
+5. Store the key and the ID in the `publishing` environment, then delete the local `.pem`:
+
+```sh
+gh secret set BOT_APP_PRIVATE_KEY --env publishing --repo FilipeOliveira94/pedsletter < pedsletter-bot.pem
+gh variable set BOT_APP_CLIENT_ID --env publishing --repo FilipeOliveira94/pedsletter --body '<Client ID>'
+```
+
+Checks (an installation of the App lists one repository and the two permissions):
+
+```sh
+gh api /user/installations -q '.installations[] | select(.app_slug=="pedsletter-bot") | {id, repository_selection, permissions}'
+gh api /user/installations/<id>/repositories -q '.repositories[].full_name'
+gh api repos/FilipeOliveira94/pedsletter/environments/publishing/secrets -q '.secrets[].name'
+```
+
+Each run of the Generate edition workflow creates a token for this one repository with only those two permissions (`actions/create-github-app-token`); it expires within the hour and is revoked when the job ends. The workflow rules are tested in `tests/test_workflows.py`.
 
 ## Free-plan limits
 

@@ -6,6 +6,19 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-05: publishing by GitHub App PR with auto-merge (code)
+
+Settings, with Filipe's approval: `allow_auto_merge` turned on (read back `true`), so auto-merge is available on this repository; a new GitHub Environment `publishing`, deployable from `main` only, for the App's private key, apart from `generation` and its API key.
+
+The Generate edition workflow gets a `publish` job after `generate`. It runs only when `generate` succeeded, creates a GitHub App token for this repository with contents and pull requests write (`actions/create-github-app-token`, pinned by SHA), and runs `pipeline/publish.py` (standard library). The script checks the run was accepted and holds exactly one edition named for its date, stops if `main` has that edition or the branch exists, commits the file on `edition/YYYY-MM-DD` through the contents API, opens the PR with its final text, turns on auto-merge (merge commit) and assigns the repository owner. It never merges. The CI `content` job, a required check, runs `scripts/check_pr_paths.py` on every PR: a PR by `pedsletter-bot[bot]` fails when a path is outside `src/content/posts/`, or is a symbolic link or submodule there; an empty author fails closed. CI runs the base commit's copy of the check and its config, so a PR cannot edit the check that judges it, and the App token has no `workflows` permission to edit CI. The App's setup steps are in `docs/accounts.md`.
+
+Checks:
+
+- `make test`: new `tests/test_publish.py` (fake API: the call sequence, no merge endpoint, each stop before the PR, auto-merge and assignment refusals named), `tests/test_check_pr_paths.py` (throwaway git repositories: config, workflow, rename out and in, deletion, look-alike prefix, symbolic link, odd file name, other authors, missing author) and `tests/test_workflows.py` (no `pull_request_target`, no merge call, required jobs with no filter, `if`, `needs` or `continue-on-error`, each key in one step, SHA pins). Injecting `pull_request_target` and a job-level `if` into `ci.yml` made the workflow tests fail.
+- Not verified here: the App does not exist yet, and `workflow_dispatch` reads the `publishing` secret only from `main`. The first real dispatch after merge (one paid run) checks that the App PR triggers the four checks, that auto-merge waits and merges, the owner's assignment notice and the unattributed-changes flag. Whether a failing check's notice reaches Filipe, and the live fork trial, are F2-09's. Waiver W1 ends when that first App PR merges.
+
+---
+
 ### 2026-11-29 — F2-17: three recorded windows through the gate (batch run)
 
 `pipeline/batch_windows.py` (`make batch-windows`) sends the write calls of recorded windows as one Message Batch, with the production request, and runs the F2-13 gate on each saved output. `pipeline/budget.py` prices a batch request at `batchDiscount` (0.5, in `src/config/generation.json`) off every token rate, and the batch's worst case is reserved against the per-run cap before it is sent.
