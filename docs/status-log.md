@@ -6,6 +6,12 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — Redesign issues F3-10, F3-11 and F3-12 opened
+
+Filipe asked for a redesign (the site reads as too bland) and chose, on 2026-11-30, three issues in phase 3: F3-10 (visual identity, category branding, logo and mobile layout), F3-11 (category and tag pages and a Related section) and F3-12 (search and a theme toggle). Search and the toggle need JavaScript, which §5 of `AGENTS.md` rules out outside the calculators, so F3-12 starts with an ADR that Filipe approves before any code. The "resolutions" Filipe named are the existing `diretriz` category; no schema change. Checked with `make docs-lint`.
+
+---
+
 ### 2026-11-30 — F2-09: production schedule and run guard (code)
 
 The Generate edition workflow now runs on schedule, Monday, Wednesday and Friday at 06:17 Brasília (`17 9 * * 1,3,5`), with a backup at 08:47 (`47 11 * * 1,3,5`), and by manual dispatch; nothing else triggers it. `concurrency` (one run, a second one waits) and `timeout-minutes` on both jobs were already set.
