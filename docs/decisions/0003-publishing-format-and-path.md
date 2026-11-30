@@ -63,7 +63,7 @@ Waiver W1 (`DECISIONS.md`), under which Filipe uploaded the validated file and m
 - An App PR that touches a path outside `src/content/posts/` fails a required check.
 - Validation runs on the PR, outside the build. Only valid files reach `main`.
 - With the repository public, withdrawn or deleted text stays in the Git history.
-- The bot is a GitHub App installed only on this repository, with access only to contents and pull requests (F2-05), and issues for the drop report (F2-19). The token is created on each run and lasts one hour; the stored secret is the App's private key, which only the generation job can read.
+- The bot is a GitHub App installed only on this repository, with access only to contents and pull requests (F2-05), and issues for the drop report (F2-19). The token is created on each run and lasts one hour; the stored secret is the App's private key, which only the generation workflow's `publish` and `report` jobs can read.
 - The PR must be opened by the App, not by the Actions `GITHUB_TOKEN`: a PR opened with the `GITHUB_TOKEN` does not trigger the PR validation workflows.
 - The App's private key stays, although D9 of 2026-11-26 meant to remove it; in exchange, `main` takes only PRs whose checks passed.
 
