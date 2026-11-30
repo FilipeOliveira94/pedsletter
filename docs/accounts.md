@@ -32,7 +32,7 @@ Read with `gh api` on 2026-11-28. None was changed by F0-01.
 | Environment `generation` | Deployment branches: `main` only. Secret `ANTHROPIC_API_KEY` (F2-12) | Only the `generate` job of the Generate edition workflow declares it |
 | Environment `publishing` | Created by F2-05 on 2026-11-30: deployment branches `main` only. Secret `BOT_APP_PRIVATE_KEY` and variable `BOT_APP_CLIENT_ID` set by Filipe | Only the `publish` job declares it, so no job holds both keys (Filipe, 2026-11-30) |
 
-Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. The App commits the edition through the contents API, so GitHub makes and signs the commit as the App. The first App PR shows whether it still merges with no approval and no bypass; if it does not, turning the flag off is a ruleset change for Filipe.
+Open item for F2-05: the `pull_request` rule also reports `require_extra_approval_for_unattributed_changes: true`. The App commits the edition through the contents API, so GitHub makes and signs the commit as the App. Settled on 2026-11-30: the first App PR (#37) merged with no approval and no bypass, so the flag stays on.
 
 Commands:
 

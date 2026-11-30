@@ -187,7 +187,7 @@ The prompts to plan, implement and close an issue are in `docs/agent-workflow.md
 - Each issue thread works in its own git worktree, on its own branch, never in the main checkout (`~/.agents/claude/workflow.md`, "T3 threads").
 - Filipe's order to implement authorizes the agent to commit, push the feature branch, open the PR and read the CI. Never push to `main`.
 - Merge and CD pipelines are Filipe's; GitHub deletes the merged branch automatically. No agent or bot merges or deletes a branch.
-- Project exception, not an agent one: content PRs that the generation job opens in `src/content/posts/` are merged by GitHub's auto-merge once the required checks pass (F2-05, ADR-003). Until F2-05 exists, Filipe merges them (waiver W1, `DECISIONS.md`).
+- Project exception, not an agent one: content PRs that the generation job opens in `src/content/posts/` are merged by GitHub's auto-merge once the required checks pass (F2-05, ADR-003). Waiver W1, under which Filipe merged them, ended when the first App PR merged by itself (2026-11-30, PR #37).
 - A PR that mixes content and code follows the normal flow.
 
 AGENTS.md is the single source; CLAUDE.md imports this file.

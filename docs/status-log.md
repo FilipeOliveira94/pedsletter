@@ -6,6 +6,21 @@ Newest entries first.
 
 ---
 
+### 2026-11-30 — F2-05: first App PR, auto-merged
+
+Filipe dispatched Generate edition on `main` (run 46429367583). `generate` collected 40 candidates and got 46 search results from 5 searches; 9 items were ranked, 6 placed, and one dropped by the gate (a number not in the abstract). It wrote `2026-11-30-resumo.md` for an estimated US$0.2815, against the US$1.00 cap. `publish` then opened PR #37.
+
+Checks, read with `gh` after the run:
+
+- PR #37 author `app/pedsletter-bot`; head `edition/2026-11-30`. One commit, by `pedsletter-bot[bot]`, signed by GitHub (verification `valid`), changing only `src/content/posts/2026-11-30-resumo.md`. Assignee: the repository owner. The PR body is the run report (counts, costs, the dropped URL), with no model text.
+- Auto-merge was enabled by the App (merge commit) when the PR opened. The App's PR triggered CI: `build`, `docs-lint`, `content` and `authorship` passed. In `content`, the path check printed "1 changed path(s), all under src/content/posts/", and the online content check passed for 1 file.
+- GitHub merged it at 13:35:44 UTC, 43 seconds after it opened, with no review, as merge commit `33b978d`; `require_extra_approval_for_unattributed_changes` did not hold the App's signed commit. GitHub deleted `edition/2026-11-30`.
+- Cloudflare Pages deployed `33b978d` (check run success at 13:36:38 UTC). The edition page answers 200 with its title, and the home page links it.
+
+Waiver W1 ends here (`DECISIONS.md`): editions publish by App PR with no manual merge. Not checked: whether a failing check notifies Filipe, the live fork trial and the schedule; F2-09 runs them.
+
+---
+
 ### 2026-11-30 — F2-05: publishing by GitHub App PR with auto-merge (code)
 
 Settings, with Filipe's approval: `allow_auto_merge` turned on (read back `true`), so auto-merge is available on this repository; a new GitHub Environment `publishing`, deployable from `main` only, for the App's private key, apart from `generation` and its API key.
