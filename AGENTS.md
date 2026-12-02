@@ -6,7 +6,7 @@ A site of AI-generated summaries of pediatric literature, guidelines, alerts and
 
 The project keeps:
 
-- No cost other than the Claude API, up to US$30 a month (ADR-004), until the domain is bought (phase 9).
+- No cost other than the Claude API, up to US$30 a month (ADR-004), until the domain is bought (PDL-80).
 - A static, non-indexable site, with no sign-up, no e-mail and no ads.
 - Automatic publishing by PR, merged by GitHub's auto-merge once the required checks pass, with no review step and a simple withdrawal.
 - A public repository, with nothing that identifies a health professional.
@@ -23,21 +23,21 @@ The project keeps:
 For each task:
 
 1. Inspect the code and the current docs.
-2. Read `PROJECT_STATUS.md`, `ROADMAP.md` and the related ADRs.
-3. Check the issue in the roadmap: dependencies, assumptions, risks, acceptance, and its Size and Risk.
+2. Read the GitHub issue (scope and acceptance in its body), its epic doc in `docs/epics/`, `PROJECT_STATUS.md` and the related ADRs.
+3. Check the issue's dependencies (GitHub "blocked by"), milestone, acceptance, and its `risk:`, `size:` and `hi:` labels.
 4. Plan according to the rating ("Size and risk" below): Sm + Lo goes straight to the PR; anything else presents the plan in the thread and waits for approval before touching code.
 5. Create the feature branch (§13) and implement the smallest coherent increment. When extracting repeated logic (validation, generation, workflow scripts) or choosing module boundaries, consult the `module-boundaries` skill; the architecture in §5 prevails.
 6. Run the tests, lint and validations that apply.
 7. Read the results and fix regressions caused by the change.
 8. Run the review gates in "Agent workflow" below and fix blocking findings.
-9. Update the docs as §12 lists (history goes to `docs/status-log.md`).
+9. Update the docs as §12 lists (history goes to the PR description, and lasting decisions and limits to the epic doc).
 10. Commit, push the branch, open the PR with a summary and read the CI. Report to Filipe: changed files, commands run, results, reviewer verdicts, limitations and the next step.
 11. Filipe reviews the PR and merges it. GitHub deletes the merged branch automatically. The agent never merges.
 
 ### Size and risk (in force since 2026-11-24)
 
-- Every issue carries a Size (Sm, Md, Lg) and a Risk (Lo, Med, Hi) on the scale in `~/.agents/claude/workflow.md`. Ratings go in the roadmap's "Expected/Seen Risk" and "Expected/Seen Size" columns (format in the same file); until an issue has one, Claude rates it in the plan.
-- The roadmap changes twice per phase, not in every issue PR. The first issue of a phase writes the expected half for every issue of the phase that has none. Other issue PRs leave the roadmap rows alone (ratings and Status): the plan's rating, a raised one and the seen one go to the ledger (`change-ledger finish --risk --size --seen-risk --seen-size`) and the PR text. The phase's last open issue records its seen rating with `change-ledger set`, runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Exception: when Filipe changes an issue's scope in feedback, its PR updates that issue's row.
+- Every issue carries a Size (Sm, Md, Lg) and a Risk (Lo, Med, Hi) on the scale in `~/.agents/claude/workflow.md`. The current expected rating is on the issue's `risk:` and `size:` labels, and the roadmap's "Expected/Seen Risk" and "Expected/Seen Size" columns record expected and seen at milestone end; until an issue has one, Claude rates it in the plan.
+- The roadmap changes at a milestone's start and end, not in every issue PR (`~/.agents/claude/frameworks/epics.md`, "Roadmap and ratings"). Other issue PRs leave the roadmap rows alone: the plan's rating, a raised one and the seen one go to the ledger (`change-ledger finish --risk --size --seen-risk --seen-size`) and the PR text, and a raised expected rating also updates the issue's labels. The milestone's last open issue records its seen rating with `change-ledger set`, runs `change-ledger roadmap --write`, sets the Status of the milestone's rows, writes the release notes and walks the milestone-close checklist. Exceptions: a new issue's row, added in the PR that found it, and a row whose scope Filipe changed in feedback.
 - **Sm + Lo:** Claude plans and implements straight through to the PR.
 - **Anything else:** Claude plans and stops: it runs `po-reviewer` on the plan, presents the plan with its verdict in the thread and waits for Filipe's approval before touching code. Approval arrives in the same thread, sometimes with adjustments, which go into the plan before implementation.
 - **Hi risk or Lg size:** the thread runs at Opus high effort, set when it starts; Claude never switches its model or effort by itself; a switch happens only when Filipe decides it. A Hi-risk plan names the §4 rules or the workflow at stake and the tests written first; an Lg plan says whether to split the issue.
@@ -59,7 +59,24 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
 
 - **Profile:** reviewed
 - **Language:** English for everything; site content (posts, pages, UI) in pt-BR (§2).
-- **Hi risk here:** the §4 content rules (names, authorship, dose, notices, indexing); auto-merge with its required checks, and the GitHub App; the Anthropic API key and the spend cap; the generation prompt, the collector and the grounding and link validators; calculator math and reference values; anything that publishes.
+- **Framework:** epics
+- **ID prefix:** PDL
+- **Hi risk here:**
+  - `content-rules`: the §4 rules (names, authorship, dose, notices, indexing).
+  - `deploy`: auto-merge with its required checks, the `main` ruleset, the GitHub App, the schedule, Cloudflare deploy, domain and DNS; anything that publishes.
+  - `secrets`: the Anthropic API key, the App private key, any provider key.
+  - `spend`: the US$30 monthly cap (ADR-004), the per-run cap, any paid run or purchase.
+  - `personal-data`: identifying a physician, registrant data; the site collects none.
+  - `legal`: CFM association rules, the compliance audit before indexing, ANVISA rules for drug doses.
+  - `agent-ci`: `AGENTS.md`, CI workflows and agent rules.
+  - `generation`: the generation prompt, the collector, model choice.
+  - `gate`: the grounding, number, link, dose and names validators, before the push and on the PR.
+  - `clinical-math`: calculator math, reference values, chart data.
+  - `site-security`: CSP, any JavaScript on the site, third-party requests, data leaving the browser.
+- **Hi areas:** content-rules, deploy, secrets, spend, personal-data, legal, agent-ci, generation, gate, clinical-math, site-security
+- **Release notes:** CHANGELOG.md, English
+- **Extra labels:** dependencies, javascript
+- **Report labels:** gate-drop
 - **Extra reviewers:** none
 - **Skip review:** content PRs in `src/content/posts/` that the generation job opens and GitHub's auto-merge merges (F2-05, ADR-003). A PR that mixes content and code goes through the gates.
 - **Model exceptions:** none
@@ -73,7 +90,7 @@ Record what was implemented and what the checks showed. Do not record pauses, re
 
 An entry point that belongs to the issue and was not run is not verified. Name it and say why before treating the issue as done.
 
-`PROJECT_STATUS.md` tracks the **current phase**. The issue inventory lives in `ROADMAP.md`, the ADRs in `DECISIONS.md` and `docs/decisions/`, and the history in `docs/status-log.md`. `PROJECT_STATUS.md` is rewritten each phase and is not durable evidence: verified facts live in the architecture docs, the ADRs and `docs/status-log.md`.
+Work lives in GitHub issues: scope and acceptance in the issue body, the area in its epic (a GitHub issue with sub-issues, and a doc in `docs/epics/`), what ships next in milestones, and order in issue dependencies. `ROADMAP.md` is a compact view of their attributes. `PROJECT_STATUS.md` holds the current state only and is not durable evidence: verified facts live in PR descriptions, the epic docs, the architecture docs and the ADRs (`DECISIONS.md`, `docs/decisions/`). Files from the phase roadmap are frozen in `docs/history/`.
 
 ## 4. Content rules
 
@@ -81,16 +98,16 @@ They apply to files, issues, PRs, commits, code comments, site text and posts ab
 
 - **Only the generic "médico".** No health professional's name, no professional registration number, no training, no form of address.
 - **No authorship.** No component, page, metadata or file signs, attributes review or names a clinical lead.
-- **No dose recommendation** until there is review (phase 9). A dose only appears attributed to the cited article.
+- **No dose recommendation** until there is review (PDL-83). A dose only appears attributed to the cited article.
 - **AI curation notice** on every edition, on the home page and in the README: "Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. Confira sempre a fonte original."
 - **Audience notice** on every page: "Conteúdo destinado a médicos e demais profissionais de saúde."
-- **No indexing.** `noindex` everywhere, no sitemap, no `Disallow` in `robots.txt`, until phase 9.
+- **No indexing.** `noindex` everywhere, no sitemap, no `Disallow` in `robots.txt`, until the public release (PDL-86).
 - **Summary in our own words,** with a link to the source. No number that is not in the article.
 - **Proper names to block** come in through a CI secret, never a file (F1-06).
 
 If a name or identification slips in, stop, tell Filipe and do not commit. After a push, rewriting history is not enough: pull requests and cached views keep the commit until GitHub Support purges them, and forks and clones keep it for good.
 
-Associating a physician with the site, reviewing and indexing belong to phase 9 and start only with Filipe's explicit decision.
+Associating a physician with the site, reviewing and indexing belong to the public release (`content-rules` epic, PDL-83 to PDL-86) and start only with Filipe's explicit decision.
 
 ## 5. Architecture principles
 
@@ -135,7 +152,7 @@ Associating a physician with the site, reviewing and indexing belong to phase 9 
 
 ## 9. Tests and verification
 
-- Run the most specific tests first; the broadest ones before closing a phase.
+- Run the most specific tests first; the broadest ones before closing a milestone.
 - Do not say a test passed if it was not run.
 - Distinguish code validation, content validation and actual publishing.
 - If an external service is unavailable, report the limitation.
@@ -146,8 +163,8 @@ Associating a physician with the site, reviewing and indexing belong to phase 9 
 ## 10. Scope control
 
 - One issue at a time; one PR per issue.
-- Do not implement future phases in the same change.
-- Do not create empty directories for phases that have not started.
+- Do not implement other milestones' work or later work in the same change.
+- Do not create empty directories for work that has not started.
 - Prefer an explicit TODO or a documented blocker over a speculative implementation.
 
 ## 11. Completion report
@@ -168,11 +185,12 @@ Filipe makes the final architecture decisions and approves significant changes.
 
 Before the issue's last commit, check each item and update only what the evidence supports:
 
-- `ROADMAP.md`: only at a phase's start or end (§3, "Size and risk"). The phase's first issue writes the expected ratings; its last open issue runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Other issues record their seen rating in the ledger and the PR text. Issue status lives only in the roadmap.
-- `PROJECT_STATUS.md`: next steps, and the active risks and blockers when they change.
-- `docs/status-log.md`: a new entry with what was checked and how.
+- `ROADMAP.md`: only at a milestone's start or end, plus a new issue's row (§3, "Size and risk"). Other issues record their seen rating in the ledger and the PR text.
+- `PROJECT_STATUS.md`: the current state, when this PR changes it.
+- The epic doc: decisions, limitations and risks that outlast this PR.
+- The PR description: what was checked and how.
 - An ADR or `DECISIONS.md` row becomes `approved` only with Filipe's decision or evidence from a verified issue.
-- `README.md` changes only when a phase closes.
+- `README.md` changes only when a milestone closes.
 - No term forbidden by §4 in the diff, the commit message or the PR text.
 
 The prompts to plan, implement and close an issue are in `docs/agent-workflow.md`.
@@ -180,8 +198,8 @@ The prompts to plan, implement and close an issue are in `docs/agent-workflow.md
 ## 13. Git and PRs
 
 - The `chore: estrutura inicial do projeto` commit was the last one made straight on `main`. After it, all work happens on a feature branch and goes in by PR.
-- Branch name: `<type>/<issue-ID>-<slug>`, for example `feat/F1-03-site-nao-indexavel`.
-- A PR resolves one issue and cites its ID and the acceptance checked.
+- Branch name: `<type>/<issue-ID>-<slug>`, for example `feat/PDL-92-category-pages`.
+- A PR resolves one issue and cites its ID and the acceptance checked. Its body has `Closes #<issue>` and `Part of #<epic>`; the `pr-text` check reads them.
 - Conventional Commits, in English.
 - With `make hooks` on, the pre-commit hook needs `AUTHORSHIP_BLOCKED_NAMES`, which `~/.bashrc` exports. A non-interactive agent shell skips that file, so commit through an interactive shell: `bash -ic 'git commit …'`.
 - Each issue thread works in its own git worktree, on its own branch, never in the main checkout (`~/.agents/claude/workflow.md`, "T3 threads").

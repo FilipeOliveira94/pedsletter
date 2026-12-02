@@ -32,7 +32,7 @@ Positive and negative effects, and the work the choice creates.
 
 ## Evidence
 
-Commands, results and durable links (`docs/status-log.md` or architecture docs). Do not cite `PROJECT_STATUS.md` alone: it is rewritten every phase. Write "none yet" while the ADR is proposed.
+Commands, results and durable links (the PR that verified it, the epic doc or architecture docs). Do not cite `PROJECT_STATUS.md` alone: it holds the current state only. Write "none yet" while the ADR is proposed.
 
 ## Review when
 

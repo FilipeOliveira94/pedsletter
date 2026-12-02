@@ -71,7 +71,7 @@ Waiver W1 (`DECISIONS.md`), under which Filipe uploaded the validated file and m
 
 None yet for the path itself. On 2026-11-25 the Grok routine was replaced by generation through the Claude API (ADR-004), and F0-02 was withdrawn.
 
-On 2026-11-26 the plan review approved a job commit with `GITHUB_TOKEN` (D9 in [`docs/plan-review-2026-11-26.md`](../plan-review-2026-11-26.md)). While planning F0-09, GitHub's docs ("Creating rulesets for a repository") showed that a ruleset's bypass list takes only repository roles, teams, GitHub Apps and Dependabot, not `GITHUB_TOKEN`, so that commit could not pass the "PR required" rule. On 2026-11-27 Filipe chose the App PR with GitHub's auto-merge.
+On 2026-11-26 the plan review approved a job commit with `GITHUB_TOKEN` (D9 in [`docs/history/plan-review-2026-11-26.md`](../history/plan-review-2026-11-26.md)). While planning F0-09, GitHub's docs ("Creating rulesets for a repository") showed that a ruleset's bypass list takes only repository roles, teams, GitHub Apps and Dependabot, not `GITHUB_TOKEN`, so that commit could not pass the "PR required" rule. On 2026-11-27 Filipe chose the App PR with GitHub's auto-merge.
 
 F0-05 checked this ADR on 2026-11-28 against its acceptance:
 

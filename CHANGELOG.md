@@ -1,0 +1,34 @@
+# Changelog
+
+Release notes per milestone, newest first, grouped by what a reader or the operator gets. Written when a milestone closes, from its closed issues (`~/.agents/claude/frameworks/epics.md`). The entries up to v0.2.0 were written at the epics migration (2026-12-02) from the merged PRs.
+
+## v0.2.0 Distinct look on any screen (2026-11-30)
+
+- A violet identity in light and dark that follows the system setting, with self-hosted fonts and a wordmark made of four category blocks ([PDL-91](https://github.com/FilipeOliveira94/pedsletter/issues/91), PR #96).
+- Each category (article, guideline, alert, news) has its own colour, shape and label, told apart without colour.
+- On a phone, the "Nesta edição" list opens one item at a time; on a desktop, the list sits beside the open item.
+
+## v0.1.0 First editions published by the App (2026-11-30)
+
+- **Gate:** every generated item is checked before the push and again on the PR. Its numbers must be in the source, a dose must be attributed, names are blocked and links must resolve; a failing item is dropped and named ([PDL-43](https://github.com/FilipeOliveira94/pedsletter/issues/43), PR #33).
+- **Number check:** reads shortened year ranges such as `2000-21` ([PDL-45](https://github.com/FilipeOliveira94/pedsletter/issues/45), PR #35). Three recorded windows passed it with no false block ([PDL-44](https://github.com/FilipeOliveira94/pedsletter/issues/44), PR #34).
+- **Publishing:** the project's GitHub App opens the edition PR, and GitHub's auto-merge publishes it once the required checks pass. The first edition merged by itself on 2026-11-30 ([PDL-40](https://github.com/FilipeOliveira94/pedsletter/issues/40), PRs #36, #37 and #38).
+- **Withdrawal:** an edition can be withdrawn and its page then says so; unknown URLs answer 404. An operations guide covers incidents, manual runs, rollback and key rotation ([PDL-41](https://github.com/FilipeOliveira94/pedsletter/issues/41), PR #39).
+
+## Before v0.1.0 (2026-11-15 to 2026-11-29)
+
+Work from the phase roadmap that had no GitHub issue. Its rows keep their old IDs in [`docs/history/ROADMAP-phases.md`](docs/history/ROADMAP-phases.md).
+
+- **Plan and API trial:**
+  - the repository, Cloudflare Pages and the decisions ADR-001 to ADR-004 (F0-01 to F0-11);
+  - a paid trial of the Claude API that passed gate G0 (F0-08, PR #11).
+- **Site:**
+  - an Astro site on `pedsletter.pages.dev` with strict TypeScript and CI (F1-01, PR #19);
+  - not indexable, with a page walker (F1-03, PR #22);
+  - the AI and audience notices, info pages and dose marks (F1-04, PR #24);
+  - an absence-of-authorship check (F1-06, PR #21) and an RSS feed (F1-08, PR #25).
+- **Pipeline:**
+  - edition schema validation (F2-01, PR #27);
+  - PubMed collection with deduplication (F2-11, PR #28);
+  - a generator calling the Claude API within a per-run cap (F2-12, PRs #29 and #31);
+  - the Haiku 5.5 trial (F2-16, PR #26) and a free-tier model survey (F3-08, PR #23).

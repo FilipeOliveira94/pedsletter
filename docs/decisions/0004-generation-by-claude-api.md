@@ -64,7 +64,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 
 Filipe's decision in the F0-07 planning thread on 2026-11-25: Claude via the API, Sonnet first, news in the MVP, up to US$30 a month. The cost estimate in the plan (about US$10 a month on Sonnet for 13 runs) is an estimate from token assumptions, not a measurement; F0-08 replaces it with a measured figure.
 
-The amendment comes from Filipe's decisions of 2026-11-26 on the plan review (D3, D6 and D7 in [`docs/plan-review-2026-11-26.md`](../plan-review-2026-11-26.md)): Python from the F0-08 trial, because tested code exists and the site toolchain validates the file anyway; the budget split; tier 2 items without numbers.
+The amendment comes from Filipe's decisions of 2026-11-26 on the plan review (D3, D6 and D7 in [`docs/history/plan-review-2026-11-26.md`](../history/plan-review-2026-11-26.md)): Python from the F0-08 trial, because tested code exists and the site toolchain validates the file anyway; the budget split; tier 2 items without numbers.
 
 F0-08 measured the cost on 2026-11-27 ([`docs/spikes/F0-08-api-trial.md`](../spikes/F0-08-api-trial.md)). A two-call run with 37 candidates and 8 searches cost US$0.348, US$4.52 a month at 13 runs, and the Console billed what the script computed (US$0.49 over three runs). Filipe approved the trial edition with Sonnet 5.5 and set the edition slots; gate G0 passed. The API accepted search and structured output in one call, but the workspace's web search limit was 0 at the time, so no search ran in it; Filipe chose two calls, and how one call behaves with working search is unmeasured.
 

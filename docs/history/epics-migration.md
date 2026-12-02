@@ -1,0 +1,280 @@
+# Epics migration: FilipeOliveira94/pedsletter
+
+<!-- The audit thread's proposal and, once Filipe approves it, the mapping file that `change-ledger migrate --plan` applies.
+     Keep every section, in this order, with these headings and columns, so the five proposals read side by side.
+     Rules: ~/.agents/claude/frameworks/epics-migration.md. migrate reads only the header list and the tables of sections 3–6. -->
+
+- **Repo:** FilipeOliveira94/pedsletter
+- **Prefix:** PDL
+- **Hi areas:** content-rules, deploy, secrets, spend, personal-data, legal, agent-ci, generation, gate, clinical-math, site-security
+- **Extra labels:** dependencies, javascript
+- **Report labels:** gate-drop
+
+## 1. Summary
+
+| Measure | Count |
+| --- | --- |
+| Issues, open | 46 |
+| Issues, closed | 6 |
+| Epics proposed (new / from existing issues) | 9 / 0 |
+| Milestones open / closed | 3 / 2 |
+| keep | 8 |
+| later | 38 |
+| merge | 0 |
+| not-planned | 1 |
+| completed (commit found) | 5 |
+| flag | 0 |
+| Labels renamed / deleted / kept | 1 / 16 / 3 |
+
+pedsletter is a static site of AI-generated pediatric editions, plus a later reference section (calculators, growth charts, reference pages). GitHub issues exist only for the 52 roadmap rows still open on 2026-11-30. The pipeline (generation → gate → publishing) went live that day.
+
+The proposal splits the work into 9 epics by area: the pipeline's three stages, the site, the content rules, use validation and the three reference-tool areas. Two closed milestones record the work already shipped: the first App-published editions (v0.1) and the new look (v0.2). The three open milestones are:
+
+- the rest of the scheduled pipeline (v0.3);
+- proving the MVP in use (v0.4);
+- browsing and search (v0.5).
+
+Everything from the old phases 5–9 is later work. The 20 delivered rows that never had an issue stay in `docs/history/ROADMAP-phases.md` (round-2 decision 1).
+
+## 2. Project block
+
+The lines this migration adds to the `AGENTS.md` "Agent workflow" block. The header list above is authoritative; this table repeats it with the reasons.
+
+| Line | Value | Why |
+| --- | --- | --- |
+| Framework | epics | Filipe's decision of 2026-12-01 |
+| ID prefix | PDL | Assigned in the framework (`epics.md`, "Block lines") |
+| Hi areas | content-rules, deploy, secrets, spend, personal-data, legal, agent-ci, generation, gate, clinical-math, site-security | Shared names for the shared concerns (round-2 decision 5). **deploy** (was publishing): auto-merge and its required checks, the `main` ruleset, the GitHub App, the schedule, Cloudflare deploy, domain and DNS; anything that publishes. **secrets** (was keys-and-spend): the Anthropic API key, the App private key, any provider key. **spend:** the US$30 monthly cap (ADR-004), the per-run cap, any paid run or purchase. It stays its own area because it is a project hard rule (§1, §8), distinct from key handling. **personal-data:** identifying a physician (F9-02) and registrant data (F4-01); the site collects none. **legal:** CFM association rules, the compliance audit before indexing, the ANVISA checks for drug doses. **agent-ci:** AGENTS.md, CI workflows and agent rules. **content-rules:** the §4 rules (names, authorship, dose, notices, indexing). **generation:** the generation prompt, the collector, model choice. **gate:** the grounding, number, link, dose and names validators. **clinical-math:** calculator math, reference values, chart data. **site-security:** CSP, any JavaScript on the site, third-party requests, data leaving the browser |
+| Release notes | CHANGELOG.md, English | Default (round-2 decision 11). The site gets no notes page (Filipe, Q5) |
+| Extra labels | dependencies, javascript | Dependabot's labels (PR #20) |
+| Report labels | gate-drop | Set by `pipeline/drop_report.py` (F2-19) on the run reports the generation job opens; their issues need no row and are exempt from drift (round-2 decision 6) |
+
+## 3. Labels
+
+| Action | Label | New name | Issues |
+| --- | --- | --- | --- |
+| keep | dependencies | | 0 (PR #20) |
+| keep | javascript | | 0 (PR #20) |
+| keep | gate-drop | | 0 |
+| rename | bug | type:fix | 0 |
+| delete | enhancement | | 3 |
+| delete | documentation | | 0 |
+| delete | accessibility | | 0 |
+| delete | duplicate | | 0 |
+| delete | good first issue | | 0 |
+| delete | help wanted | | 0 |
+| delete | invalid | | 0 |
+| delete | question | | 0 |
+| delete | wontfix | | 0 |
+| delete | phase-2 | | 7 |
+| delete | phase-3 | | 8 |
+| delete | phase-5 | | 8 |
+| delete | phase-6 | | 5 |
+| delete | phase-7 | | 8 |
+| delete | phase-8 | | 6 |
+| delete | phase-9 | | 9 |
+
+## 4. Milestones
+
+The repo has no milestones and no releases, so the versions start at v0.1.0 (round-2 decision 4). Phases 0 and 1 have no GitHub issues, so they get no milestone (decision 1).
+
+| Action | Title | New title | State | Due | Value delivered |
+| --- | --- | --- | --- | --- | --- |
+| create | v0.1.0 First editions published by the App | | closed | | An edition generated by the Claude API is checked by the gate, published by the App with no manual merge, and can be withdrawn |
+| create | v0.2.0 Distinct look on any screen | | closed | | Readers get the violet identity, the category marks and a mobile layout that opens one item at a time |
+| create | v0.3.0 Editions publish on schedule | | open | | Editions come out by themselves three times a week, and every run that drops an item reports it |
+| create | v0.4.0 MVP proven in use | | open | | Two weeks of real editions with spend measured, the main user's verdict, and gates G2 and G3 decided |
+| create | v0.5.0 Browse and search editions | | open | | Readers find editions by category, tag and search, and choose the theme |
+
+## 5. Epics
+
+| Slug | Issue | Title | Definition |
+| --- | --- | --- | --- |
+| site | new | Site | The static site readers open: its build, pages, look, navigation and hosting. |
+| content-rules | new | Content rules | Keeps everything the site publishes within the AGENTS.md §4 content rules, from automated guards today to clinical review before any public release. |
+| generation | new | Edition generation | Turns the ADR-001 sources into a candidate edition through the Claude API within the per-run budget. |
+| gate | new | Pre-push gate | Drops any generated item that is not grounded in its source, with deterministic checks before the push and again on the PR. |
+| publishing | new | Publishing | Runs the path from a validated edition file to the live site: App PR, auto-merge, schedule, withdrawal and run reports. |
+| validation | new | Use validation | Measures whether the editions help the main user, which decides what continues (gates G2 and G3). |
+| reference-section | new | Reference section | Gives pediatricians non-drug reference tools on the site: the calculator engine, formula calculators and reference pages. |
+| growth-charts | new | Growth charts | Plots growth charts and z-scores from published LMS reference tables. |
+| drug-dosing | new | Drug dosing | Weight-based drug dose tools, which wait for clinical review. |
+
+## 6. Issues
+
+Sorted by Action (keep, later, merge, not-planned, completed, flag), then Epic, then issue number.
+
+| Issue | Action | Title | Epic | Type | Risk | Size | Hi | Milestone | Blocked by | Commit | Into | Body | Comment | Labels |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| #42 | keep | | publishing | infrastructure | Hi | Sm | deploy, spend | v0.3.0 Editions publish on schedule | | | | docs/history/issue-bodies/42.md | | |
+| #46 | keep | | publishing | infrastructure | Hi | Sm | deploy, content-rules | v0.3.0 Editions publish on schedule | | | | keep | | |
+| #91 | keep | | site | user-requested | Hi | Md | content-rules | v0.2.0 Distinct look on any screen | | | | | | |
+| #92 | keep | | site | user-requested | Med | Md | | v0.5.0 Browse and search editions | | | | docs/history/issue-bodies/92.md | | |
+| #93 | keep | | site | user-requested | Hi | Md | site-security | v0.5.0 Browse and search editions | #92 | | | roadmap | | |
+| #48 | keep | | validation | research | Med | Sm | | v0.4.0 MVP proven in use | #42 | | | roadmap | | |
+| #49 | keep | | validation | research | Lo | Sm | | v0.4.0 MVP proven in use | #48 | | | roadmap | | |
+| #59 | keep | | validation | research | Lo | Sm | | v0.4.0 MVP proven in use | | | | docs/history/issue-bodies/59.md | | |
+| #83 | later | | content-rules | planned | Hi | Md | content-rules, deploy | - | | | | docs/history/issue-bodies/83.md | | needs:filipe |
+| #84 | later | | content-rules | planned | Hi | Md | content-rules, legal, personal-data | - | #83 | | | roadmap | | |
+| #85 | later | | content-rules | planned | Hi | Md | content-rules | - | #83 | | | roadmap | | |
+| #86 | later | | content-rules | visibility | Hi | Sm | content-rules, legal | - | #84, #85, #81 | | | roadmap | | |
+| #82 | later | | drug-dosing | planned | Hi | Sm | content-rules, clinical-math | - | #58, #83 | | | roadmap | | |
+| #87 | later | | drug-dosing | planned | Hi | Md | content-rules, clinical-math, legal | - | #83 | | | roadmap | | |
+| #88 | later | | drug-dosing | planned | Hi | Md | content-rules, clinical-math, legal | - | #87 | | | roadmap | | |
+| #51 | later | | gate | planned | Hi | Md | gate | - | #49 | | | roadmap | | |
+| #47 | later | | generation | fix | Hi | Sm | generation, spend | - | | | | docs/history/issue-bodies/47.md | | needs:filipe |
+| #50 | later | | generation | infrastructure | Med | Sm | | - | #49 | | | roadmap | | |
+| #52 | later | | generation | research | Hi | Md | generation, secrets, spend | - | #50 | | | roadmap | | |
+| #62 | later | | growth-charts | planned | Hi | Md | clinical-math | - | #59 | | | roadmap | | |
+| #63 | later | | growth-charts | planned | Hi | Md | clinical-math | - | #62, #54 | | | roadmap | | |
+| #64 | later | | growth-charts | planned | Hi | Md | clinical-math | - | #63 | | | roadmap | | |
+| #66 | later | | growth-charts | planned | Hi | Md | clinical-math | - | #63 | | | roadmap | | |
+| #76 | later | | growth-charts | planned | Hi | Lg | clinical-math | - | #63 | | | roadmap | | |
+| #78 | later | | growth-charts | planned | Hi | Md | clinical-math | - | #63 | | | roadmap | | |
+| #73 | later | | publishing | user-requested | Med | Md | | - | #42 | | | roadmap | | |
+| #53 | later | | reference-section | planned | Hi | Md | clinical-math | - | #59 | | | roadmap | | |
+| #54 | later | | reference-section | planned | Hi | Md | clinical-math | - | #53 | | | roadmap | | |
+| #55 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #53 | | | roadmap | | |
+| #56 | later | | reference-section | planned | Med | Md | | - | #54 | | | roadmap | | |
+| #57 | later | | reference-section | security | Med | Sm | | - | #54 | | | roadmap | | |
+| #58 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #55, #56 | | | roadmap | | |
+| #61 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #58 | | | roadmap | | |
+| #67 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #65 | | | roadmap | | |
+| #68 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #65 | | | roadmap | | |
+| #69 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #65 | | | roadmap | | |
+| #70 | later | | reference-section | planned | Hi | Sm | clinical-math | - | #65 | | | roadmap | | |
+| #72 | later | | reference-section | planned | Hi | Md | content-rules, clinical-math | - | | | | docs/history/issue-bodies/72.md | | |
+| #74 | later | | reference-section | planned | Hi | Md | clinical-math | - | #65 | | | roadmap | | |
+| #75 | later | | reference-section | planned | Hi | Lg | clinical-math | - | #66 | | | roadmap | | |
+| #77 | later | | reference-section | planned | Hi | Lg | clinical-math | - | #65 | | | roadmap | | |
+| #79 | later | | reference-section | planned | Med | Md | | - | #65 | | | roadmap | | |
+| #60 | later | | site | infrastructure | Med | Sm | | - | #54 | | | roadmap | | |
+| #80 | later | | site | infrastructure | Hi | Sm | spend, personal-data, content-rules | - | #49 | | | roadmap | | |
+| #81 | later | | site | infrastructure | Hi | Sm | deploy, content-rules | - | #80 | | | roadmap | | |
+| #65 | later | | validation | research | Lo | Sm | | - | #61, #64 | | | roadmap | | |
+| #71 | not-planned | | | | | | | | | | | | Obsolete: the upload page was "only if the current submission becomes a nuisance", and since F2-05 (#40) the GitHub App opens and auto-merges every edition PR, so there is no manual submission to replace (Filipe, 2026-12-02) | |
+| #43 | completed | | gate | planned | Hi | Md | gate, content-rules | v0.1.0 First editions published by the App | | 7e48d656301ba775a3833385a899d5018796c48b | | | | |
+| #44 | completed | | gate | research | Hi | Sm | gate, spend | v0.1.0 First editions published by the App | | b0225346cb9787d982b375c3ef703a6e16031e31 | | | | |
+| #45 | completed | | gate | fix | Hi | Sm | gate | v0.1.0 First editions published by the App | | 1eb0dfd51d1b55941e9287b85e409f2de5452685 | | | | |
+| #40 | completed | | publishing | infrastructure | Hi | Md | deploy, secrets | v0.1.0 First editions published by the App | | 654068491581685106fab9a0aceefac09f589147 | | | | |
+| #41 | completed | | publishing | planned | Hi | Sm | deploy, secrets | v0.1.0 First editions published by the App | | d3f81470308be240ee684b28122ebeda58e189a2 | | | | |
+
+## 7. Questions for Filipe
+
+Answered on 2026-12-02 after the cross-repo review. The rows above apply each answer.
+
+1. **Delivered rows without issues (20):** no backfill (round-2 decision 1). They stay in `docs/history/ROADMAP-phases.md` and the `CHANGELOG.md` history entries.
+2. **F2-19 (#46):** done by PR #95, and the App's Issues permission is accepted. The row is `keep` in v0.3, with its body kept, because it closes after the apply.
+   - Filipe runs: `gh issue close 46 --repo FilipeOliveira94/pedsletter --reason completed --comment "Completed in #95 (d4d8f72)."`
+   - `migrate` prints close commands only for `merge` and `not-planned` rows, so this one is listed here and in section 10.
+3. **`gate-drop` bot issues:** in the `Report labels` header line (decision 6).
+4. **F7-06 (#71):** not planned.
+5. **Release notes:** `CHANGELOG.md`, English; no notes page on the site.
+6. **Dose marks in titles and the home summary:** create the issue. It is created with `change-ledger issues --new` right after `migrate --yes`, so it has no row here.
+   - Attributes: epic `content-rules`, `type:planned`, Hi/Sm, `hi:content-rules`, milestone v0.4.0 MVP proven in use.
+   - Scope: mark each dose in edition titles and in the home summary, as F1-04 does in the body and F1-08 in the feed summary.
+   - Its roadmap row goes in the docs PR.
+7. **`needs:filipe` on F2-20 (#47) and F9-01 (#83):** set through the Issues table's `Labels` column (decision 7).
+8. **Reader asks** (F3-10–F3-12, F7-08) stay `user-requested` (decision 2).
+
+## 8. Validation
+
+`change-ledger migrate --plan docs/history/epics-migration.md`, 2026-12-02, with agent-config `main` at PR #32 (`33d9c63`), against pedsletter `origin/main` `936b9d7`. No `gate-drop` issue exists yet: the first scheduled run is at 09:17 UTC today, after this dry run.
+
+```text
+warning: W7 #42: its old body says Depends on F2-05, F2-07, F2-12, F2-13, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+warning: W7 #92: its old body says Depends on F3-10, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+warning: W7 #59: its old body says Depends on Gate G1, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+warning: W7 #83: its old body says Depends on Filipe's decision, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+warning: W7 #47: its old body says Depends on F2-17, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+warning: W7 #72: its old body says Depends on F1-04, which the new body drops; Blocked by is empty (keep it in a Body file if it is not an issue)
+for Filipe to run (migrate closes nothing):
+  gh issue close 71 -R FilipeOliveira94/pedsletter --reason "not planned"
+FilipeOliveira94/pedsletter: 340 changes to make, 6 warnings, 0 errors; run again with --yes to apply
+```
+
+The six W7 warnings stay. Each dependency is either met or is a decision, so none goes in Blocked by; each issue has a Body file whose Scope says how it was resolved. W7 still fires because it checks only the old body and Blocked by, not the Body file (reported to agent-config).
+
+| Issue | Old Depends on | Resolution |
+| --- | --- | --- |
+| #42 | F2-05, F2-07, F2-12, F2-13 | Met: #40, #41, #43 and PR #29; noted in `issue-bodies/42.md` |
+| #92 | F3-10 | Met: #91, PR #96; noted in `issue-bodies/92.md` |
+| #59 | Gate G1 | Met on 2026-11-30 (PR #37); noted in `issue-bodies/59.md` |
+| #47 | F2-17 | Met: #44, PR #34; noted in `issue-bodies/47.md`; also waits on Filipe's go (`needs:filipe`) |
+| #72 | F1-04 | Met: PR #24; noted in `issue-bodies/72.md` |
+| #83 | Filipe's decision | `needs:filipe` in Labels; noted in `issue-bodies/83.md` |
+
+Body shapes checked with `--show-body`:
+- **#93** (`roadmap`): Scope is the title, Acceptance one line per criterion. The old body's roadmap pointer line, `Field | Detail` table and duplicate checklist are all stripped, so Notes holds only "Scope moved from …".
+- **#83** (Body file): the same shape, with the dependency line under Scope.
+
+The past milestones v0.1.0 and v0.2.0 are created already closed, so Filipe closes neither.
+
+Applied on 2026-12-02 with Filipe's yes, after PR #97 merged:
+
+```text
+FilipeOliveira94/pedsletter: 318 changes made
+```
+
+The dry run afterwards printed `0 changes to make, 0 warnings, 0 errors; nothing to do`. The epics are PDL-98 to PDL-106, and the dose-marks issue is PDL-107 (`change-ledger issues --new`).
+
+## 9. Docs
+
+| File | Action | Target |
+| --- | --- | --- |
+| ROADMAP.md | copy, frozen (before the rewrite) | docs/history/ROADMAP-phases.md (done in this branch) |
+| ROADMAP.md | rewrite from template | ROADMAP.md |
+| PROJECT_STATUS.md | rewrite from template | PROJECT_STATUS.md |
+| docs/status-log.md | move, frozen | docs/history/status-log.md |
+| docs/plan-review-2026-11-26.md | move, frozen | docs/history/plan-review-2026-11-26.md |
+| docs/project-genesis.md | move, frozen | docs/history/project-genesis.md |
+| DECISIONS.md waivers W1, W2 | move, frozen (W2 marked ended 2026-11-28) | docs/history/waivers.md |
+| — | new, from template | docs/epics/<slug>.md (one per epic, 9) |
+| CHANGELOG.md | new | History entries for v0.1.0 and v0.2.0, plus the delivered phase 0–1 work without issues (decision 1) |
+| AGENTS.md | edit | Block lines of section 2. "Hi risk here" describes each area. §1 and §4: "phase 9" becomes the public-release work under `content-rules`, still only on Filipe's decision. §3 and §12: milestone start and end rules, history in PRs and epic docs. §10: "future phases" becomes "other milestones or later work" |
+| docs/agent-workflow.md | edit | Prompts without phase wording |
+| README.md | edit | Status section; it says "No site code yet" |
+| DECISIONS.md | edit | Implemented column for ADR-001 (#28), ADR-002 (#22, #24), ADR-004 (#29) |
+| docs/architecture/overview.md | edit | "Planned directory layout" becomes "Directory layout"; tag pages marked as F3-11 |
+
+What moves into the epic docs:
+
+| Epic doc | Content |
+| --- | --- |
+| generation | Generation rules, gate G0, model choice (F2-16, ADR-004), cost lines, the injection risk, the F3-08 survey |
+| gate | F2-13 rules, the title-check and 403-host risks, the F2-17 and F2-18 findings |
+| publishing | Auto-merge and App permissions, waiver W1, the failure-notice and no-retry risks, link to `docs/operations.md` |
+| content-rules | F1-06 block-list note (no term quoted), the commit-message limitation, the dose rule (D8, F0-11), the phase 9 order (review → association → indexing) and the appendix rule |
+| validation | Project metrics (D12), gates G1–G3 (G1 met 2026-11-30, PR #37), D1 |
+| site | Links to `PRODUCT.md` and `DESIGN.md` |
+| growth-charts | "Charts first" reasoning |
+| drug-dosing | The F9-05 regulatory check (RDC 657/2022, RDC 96/2008) |
+
+## 10. Risks and notes
+
+- **Close commands for Filipe after the apply:**
+  - `migrate` prints the not-planned close for #71.
+  - #46 closes as completed: `gh issue close 46 --repo FilipeOliveira94/pedsletter --reason completed --comment "Completed in #95 (d4d8f72)."`
+  - v0.1.0 and v0.2.0 are created already closed (dry run), so there is no milestone to close.
+- **Bodies (decision 8):**
+  - The old roadmap has no Scope column, so Scope is the issue title.
+  - Acceptance comes from the roadmap's Acceptance cell, one line per `<br>`.
+  - The round-2 stripping drops all three stale parts of the old backfill bodies (checked on #93): the roadmap pointer line, the `Field | Detail` attribute table and the duplicate acceptance checklist.
+  - Body files exist only for the six W7 issues (section 8), in `docs/history/issue-bodies/`.
+  - #46 keeps its old body (`Body: keep`): it closes right after the apply.
+- **Stale state the migration fixes (evidence):**
+  - The old roadmap says "Not started" for F2-05, F2-07, F2-13, F2-17, F2-18, F2-19 and F3-10, all merged (#36 and #38, #39, #33, #34, #35, #95, #96).
+  - Phase 1 still shows "In progress", though every phase 1 issue was delivered 2026-11-28.
+  - Gate G1 was met on 2026-11-30 (PR #37) but is not recorded, so #59 has no blocker.
+  - `PROJECT_STATUS.md` still says "Phase 1" and "once F1-08 merges" (merged in #25).
+- **Completed commits:** #40 takes PR #36's merge commit; its record PR #38 (`2264818`) is named in the existing "Delivered by" comment. The others take the merge commit of the single PR their comment names.
+- **Open PRs:** #20 (Dependabot, TypeScript 6 → 7) touches no roadmap file. No other thread has an open PR on `ROADMAP.md`.
+- **Scripts reading labels, milestones or IDs:** only `pipeline/drop_report.py`, which reads `gate-drop`, which is kept. Nothing reads the `phase-*` labels or milestone names. The prerequisite PR #97 adopts the shared PR-text check (decision 9); no script needed a fix.
+- **Renumbered IDs:** F3-04 moved between phases and F4-01, F4-02 and F6-02 moved to phase 9, but each kept one ID. No legacy ID is shared by two issues, and none has the `PDL-<n>` shape.
+- **Epic count:** 9, inside the 4–10 range. Merged to stay in range:
+  - compliance and public-release into `content-rules`;
+  - the calculator engine, formula calculators and reference pages into `reference-section`;
+  - design into `site`.
+- **Unused Hi areas:** `agent-ci` has no Hi issue today (decision 5 gives it to every repo). `secrets` is used by #40, #41 and #52.
+- **Scheduled runs before the apply:** a `gate-drop` issue they open carries a Report label, so it needs no row and is exempt from drift. Re-run the dry run just before applying anyway.
+- **Order:** PR #97 (PR-text check) merges first, then `migrate --yes`, then the docs PR. The docs PR waits for the apply because its `ROADMAP.md` Epics table, the epic docs' links and the dose-marks issue need the `PDL-<n>` numbers that `migrate` creates.
