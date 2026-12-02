@@ -121,6 +121,7 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-52](https://github.com/FilipeOliveira94/pedsletter/issues/52) | Free-tier model trial and fallback (conditional) | generation | research | - | Hi/- | Md/- | Planned |
 | [PDL-65](https://github.com/FilipeOliveira94/pedsletter/issues/65) | Real use | validation | research | - | Lo/- | Sm/- | Planned |
+| [PDL-109](https://github.com/FilipeOliveira94/pedsletter/issues/109) | Apply change-ledger lessons L100, L101, L103, L106 | publishing | maintenance | - | Hi/- | Sm/- | Planned |
 
 ## Delivered
 
