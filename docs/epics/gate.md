@@ -1,0 +1,37 @@
+# Pre-push gate
+
+Epic issue: [PDL-101](https://github.com/FilipeOliveira94/pedsletter/issues/101) · Slug: `gate`
+Its issues are the epic issue's sub-issues on GitHub; this doc does not list them.
+
+## Definition
+
+Drops any generated item that is not grounded in its source, with deterministic checks before the push and again on the PR.
+
+## Decisions
+
+- 2026-11-26: the generation job checks each item before any push, and CI runs the format, link and duplicate checks again on the PR as required checks (AGENTS.md §5; D8).
+- 2026-11-29: the gate is deterministic, with no model call (F2-13, PR #33). Each item's URL and title must match one candidate or search result of the same run. A failing item is dropped and named in the run summary. With fewer items left than the minimum (3), no edition is opened.
+- 2026-11-29: the three-window Message Batch check moved from F2-13 to F2-17 (PR #34). A shortened year range in the source (`2000-21`) reads as both full years (F2-18, PR #35).
+- 2026-11-29: every dropped item is triaged as a correct or a wrong block. A wrong block becomes an issue with a fixture from that run (`docs/operations.md`, "Triage after each run").
+
+## Checks
+
+- Tier 1: every number in a summary appears in the abstract or the fetched text, whatever its separators (comma, dot, space, middle dot).
+- Tier 2: no numbers except dates.
+- Dose screen on every field, from the pattern list in `src/config/dose-patterns.json`. A dose passes only with an attribution phrase in the same sentence.
+- The F1-06 names check on every field.
+- Links: the DOI is registered at doi.org, the PMID resolves, and a tier 2 page on the allow list responds (one retry).
+
+## Reports
+
+- F2-17, 2026-11-29 (US$0.30): three recorded windows through the gate as one Message Batch. After F2-18 there was no false block left. Two windows give an edition, and a correct block on a derived number holds the third (`docs/spikes/F2-17-batch-windows.md`).
+
+## Limitations
+
+- The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
+- `publications.aap.org` and `cdc.gov` answer 403 to a script (2026-11-29). The gate passes a 401 or 403 on those hosts and names it in the run summary, so a page there that has gone is not caught. In the job its URL must still be one of the run's search results.
+- Rounded counts ("3,6 milhões") and derived bounds ("6 a 11 anos") are correct blocks; F2-20 (PDL-47) asks the prompt to copy numbers as written.
+
+## Risks
+
+- A false pass publishes an ungrounded number or an unattributed dose without review (`hi:gate`, `hi:content-rules`).

@@ -166,4 +166,4 @@ If the key may have leaked and no run should publish meanwhile, pause the schedu
   3. `git rm src/content/posts/2026-11-16-resumo.md`, commit and push. On the new preview, the same URL answers 404, "Página não encontrada".
   4. Delete the drill branch in the GitHub UI (Branches), and locally with `git switch main && git branch -D drill/<name>`.
 
-Record each drill's date and result in `docs/status-log.md`.
+Record each drill's date and result in the PR or issue that runs it, and its lasting findings in [`docs/epics/publishing.md`](epics/publishing.md).

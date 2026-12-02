@@ -1,6 +1,6 @@
 # Architecture overview
 
-PedsLetter's **planned** architecture, from the final plan approved on 2026-11-15 and the plan review of 2026-11-26 ([`docs/plan-review-2026-11-26.md`](../plan-review-2026-11-26.md)). Nothing here is implemented: the repository holds only docs and a skeleton. Each part takes effect once its issue is verified, and this document is updated with what actually exists.
+PedsLetter's architecture, from the final plan approved on 2026-11-15 and the plan review of 2026-11-26 ([`docs/history/plan-review-2026-11-26.md`](../history/plan-review-2026-11-26.md)). The site, the content pipeline and publishing exist since phase 2 (2026-11-30); the calculator sections describe later work (the `reference-section`, `growth-charts` and `drug-dosing` epics). This document is updated with what actually exists.
 
 Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-0002](../decisions/0002-publishing-without-review-or-indexing.md) (no review, no indexing), [ADR-0003](../decisions/0003-publishing-format-and-path.md) (publishing format and path) and [ADR-0004](../decisions/0004-generation-by-claude-api.md) (generation by the Claude API). Accounts, repository settings and free-plan limits: [`docs/accounts.md`](../accounts.md).
 
@@ -19,22 +19,22 @@ Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-000
 
 Astro was chosen over Hugo or Eleventy because TypeScript calculators with tests are simpler there, and over a hosted blog because that would have neither calculators nor file validation. The pipeline is Python because the F0-08 trial code is Python and tested, and the site toolchain validates the file anyway (ADR-004).
 
-## Planned directory layout
+## Directory layout
 
 ```
-src/config/site.ts    site URL and indexing switch
+src/config/           site switch (site.ts) and the JSON configuration of sources, generation, gate, doses and notices
 src/content/posts/    one .md file per edition
-src/components/       AI notice, article list, <Calculator>
-src/pages/            home, edition, tags, about, notice, privacy, RSS
-src/calc/<id>/        calculator definition and cases.json (phase 5 on)
-src/data/who/         script-generated LMS tables (phase 6)
-scripts/              format, link, duplicate and grounding validation
-pipeline/             collector, generator, prompt and sources configuration (Python, phase 2)
+src/components/       AI notice, wordmark, category badge and counts
+src/pages/            home, edition, about, notice, privacy, RSS, 404 (category and tag pages come with F3-11)
+src/markdown/         Sätteri plugins: HTML escape, dose marks, edition items
+scripts/              format, content, link, authorship and site checks
+pipeline/             collector, generator, gate, publisher, run guard and drop report (Python)
 docs/decisions/       recorded decisions
-.github/workflows/    CI and the generation job
+docs/epics/           one doc per epic
+.github/workflows/    CI, the PR-text check and the generation job
 ```
 
-Directories are created in the phase that uses them. The plan called for `docs/adr/`; the repository uses `docs/decisions/`.
+Calculator code (`src/calc/<id>/` with its `cases.json`) and the WHO LMS tables (`src/data/who/`) arrive with their epics. The plan called for `docs/adr/`; the repository uses `docs/decisions/`.
 
 ## Content pipeline
 
@@ -164,7 +164,7 @@ Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendere
 | Suspension | `status: suspensa` disables the form and shows a notice |
 | Privacy | The math runs in the browser; no network request, nothing in the URL or in local storage; `connect-src 'none'` on calculator pages (F5-05) |
 
-Drug calculators come only in phase 9, and so does the generic weight-based dose calculator (F6-02). The full catalog is in [`docs/project-genesis.md`](../project-genesis.md).
+Drug calculators come only in phase 9, and so does the generic weight-based dose calculator (F6-02). The full catalog is in [`docs/history/project-genesis.md`](../history/project-genesis.md).
 
 ## Budgets
 

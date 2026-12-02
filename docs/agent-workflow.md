@@ -10,9 +10,9 @@ Three prompts drive an issue: plan, implement and close. The rules live in [`AGE
 Follow AGENTS.md.
 
 I want to work on issue: <ISSUE-ID> — <title>.
-Rating: <Sm|Md|Lg> / <Lo|Med|Hi> (the expected half of the roadmap's Risk and Size columns; estimate it in the plan if missing).
+Rating: <Sm|Md|Lg> / <Lo|Med|Hi> (the issue's `risk:` and `size:` labels; estimate it in the plan if missing).
 
-First inspect the code, the docs, the roadmap, the acceptance and the current project status. Do not edit files yet.
+First inspect the code, the issue body (scope and acceptance), its epic doc in `docs/epics/`, its dependencies and the current project status. Do not edit files yet.
 
 Return:
 1. Current state and relevant files.
@@ -25,7 +25,7 @@ Return:
 8. The feature branch name (AGENTS.md §13) and which items of §12 "Issue closing checklist" and §4 "Content rules" the issue touches.
 9. The Size and Risk, and whether planning raises either.
 
-Keep the scope to this issue. Do not implement future phases or change the architecture silently. Above Sm + Lo: run po-reviewer on the plan, show its verdict with the plan and wait for my approval before editing. Sm + Lo: go on to implementation. If the issue turns out bigger or riskier, raise the rating and say why.
+Keep the scope to this issue. Do not implement other milestones' work or later work, or change the architecture silently. Above Sm + Lo: run po-reviewer on the plan, show its verdict with the plan and wait for my approval before editing. Sm + Lo: go on to implementation. If the issue turns out bigger or riskier, raise the rating and say why.
 ```
 
 ## 2. Implement (straight away for Sm + Lo; after the plan is approved otherwise)
@@ -37,11 +37,11 @@ Implement only the plan we just agreed on.
 - Work in the issue's own worktree and feature branch, never on main or in the main checkout.
 - Keep the diff focused. Explain any deviation before making it.
 - Add or update the tests for the changed behavior.
-- Do not implement tasks from future phases.
+- Do not implement tasks from other milestones or later work.
 - Do not add dependencies or services outside the approved plan.
 - Do not run destructive commands or sign up for anything paid without my explicit approval.
 - Run the checks and report the actual output.
-- Update the docs and PROJECT_STATUS.md only for what was actually verified.
+- Update the epic doc and PROJECT_STATUS.md only for what was actually verified.
 - Do not commit; the close step does.
 
 At the end, report changed files, checks run, results, acceptance met and not met, limitations and the recommended next task.
@@ -61,5 +61,5 @@ Review the current diff against the agreed plan and the acceptance. Do not add f
 - Apply §12 "Issue closing checklist".
 - Make a Conventional Commit on the feature branch, push it, open the PR and read the CI. Never push to main and never merge; the merge is Filipe's (AGENTS.md §13).
 
-Return a short completion report, the commit SHA, the suggested PR text (with the issue ID, the rating and the acceptance checked) and the next useful task.
+Return a short completion report, the commit SHA, the suggested PR text (with the issue ID, `Closes #<issue>`, `Part of #<epic>`, the rating and the acceptance checked) and the next useful task.
 ```

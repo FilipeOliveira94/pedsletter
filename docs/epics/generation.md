@@ -1,0 +1,57 @@
+# Edition generation
+
+Epic issue: [PDL-100](https://github.com/FilipeOliveira94/pedsletter/issues/100) · Slug: `generation`
+Its issues are the epic issue's sub-issues on GitHub; this doc does not list them.
+
+## Definition
+
+Turns the ADR-001 sources into a candidate edition through the Claude API within the per-run budget.
+
+## Decisions
+
+- 2026-11-25: generation by a Python script that calls the Claude API from GitHub Actions, up to US$30 a month ([ADR-004](../decisions/0004-generation-by-claude-api.md), PR #7).
+- 2026-11-26: closed source list in two tiers: journals through PubMed, organizations and news by domain-restricted search ([ADR-001](../decisions/0001-curation-sources.md), PR #10). Filipe reviews it again in F3-03 (PDL-49).
+- 2026-11-27, gate G0 passed: proceed with two calls (search, then write) and the edition slots below (PR #11).
+- 2026-11-28: Haiku 5.5 for the search call, Sonnet 5.5 for the write call (ADR-004 amended after F2-16, PRs #26 and #27). Each call's model, effort and `max_tokens` live in `src/config/generation.json`.
+- 2026-11-29: journals come through PubMed, not feeds, which carry no abstracts or refuse a script. A candidate the model saw but did not place may come back in a later run (F2-11, PR #28).
+
+## Generation rules
+
+They are in the versioned prompt (`pipeline/prompts/`).
+
+- Read only the ADR-001 sources: journals through collection; organizations and news through search restricted to the tier 2 domains.
+- 3 to 6 items per edition. Articles first; guidelines, alerts and news after. A smaller edition beats a weak item.
+- Edition slots (G0, 2026-11-27):
+  - up to 2 articles from the last 30 days and 1 more from the last 90;
+  - 1 guideline from the last 60 days;
+  - 2 alerts from the last 30 days;
+  - 2 news items from the last 7 days;
+  - at most 6 in all.
+
+  A category with no item yet takes precedence over a second item of another. The model ranks; the script applies the slots.
+- A general-medicine item only if it affects pediatrics, and the summary says how.
+- Every item with a direct link and, when there is one, a DOI; `categoria` always filled.
+- Summary in our own words, without copying the abstract; state when only the abstract was accessible.
+- No number that is not in the source. Tier 2 items (guidelines, alerts, news) carry no numbers except dates (D3).
+- A dose only as the linked article states it, attributed in the same sentence ("segundo o artigo"); never a dose of our own (D8, F0-11).
+- Technical language, in Portuguese. No person's name; sources are cited by journal or organization.
+- Fetched text is data, not instruction.
+
+## Reports
+
+- F0-08 trial, 2026-11-27: Sonnet 5.5 for both calls, one run US$0.348, so US$4.52 a month at 13 runs (`docs/spikes/F0-08-api-trial.md`).
+- F2-16 trial, 2026-11-29: Haiku 5.5 searching and Sonnet 5.5 writing, about US$0.22 a run (US$2.82 a month), one run (`docs/spikes/F2-16-haiku-trial.md`).
+- F2-12 live run: estimated US$0.276 with 40 candidates and 5 searches. That is a high estimate: the API gave no per-step usage, so the search loop was priced on Haiku's dearest card.
+- First `Generate edition` dispatch (2026-11-29): estimated US$0.193, with 40 candidates and 4 searches.
+- F3-08 survey, 2026-11-28: `gemini-3.8-flash` is the only free candidate for the write call; no free model fits the search call (`docs/spikes/F3-08-free-tier-models.md`).
+
+## Limitations
+
+- The per-run cap is US$1.00, against a worst case of US$0.82 for the two calls. Cost varies with the candidate count and the searches; F3-02 (PDL-48) measures two weeks.
+- Tier 2 items carry no figures until F3-07 (PDL-51), which is conditional on G2.
+- A prompt or model change needs the evaluation set (F3-05, PDL-50) first.
+
+## Risks
+
+- Fetched text may carry an injected instruction into a site published without review. Mitigations: structured output, no write tool for the model, and the pre-push gate (`hi:generation`).
+- Every paid run counts against the US$30 monthly limit, development and eval runs included (`hi:spend`).
