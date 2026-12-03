@@ -113,6 +113,20 @@ class RequiredChecksNeverSkip(unittest.TestCase):
         self.assertEqual(step["env"], {"PR_AUTHOR": "${{ github.event.pull_request.user.login }}"})
         self.assertEqual(content["steps"][0]["with"]["fetch-depth"], 2)  # HEAD^1 is the PR base
 
+    def test_body_edit_and_push_never_cancel_each_other(self):
+        # L106: a push then a PR body edit seconds apart must both finish, or a required check stays
+        # cancelled. `edited` gets its own group and never cancels; pushes still cancel older pushes;
+        # main never cancels. The literal strings are the guard: GitHub evaluates them, not this test.
+        conc = self.ci["concurrency"]
+        self.assertEqual(
+            conc["group"], "ci-${{ github.ref }}-${{ github.event.action == 'edited' && 'text' || 'code' }}"
+        )
+        self.assertEqual(
+            conc["cancel-in-progress"],
+            "${{ github.ref != 'refs/heads/main' && github.event.action != 'edited' }}",
+        )
+        self.assertIn("edited", triggers(self.ci)["pull_request"]["types"])
+
 
 class Secrets(unittest.TestCase):
     gen = load(ROOT / ".github/workflows/generate.yml")

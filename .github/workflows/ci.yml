@@ -26,9 +26,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A PR title or body edit (`edited`) has its own group and is never cancelled while running, so a
+  # push and an edit (or two edits) seconds apart all finish instead of leaving a cancelled required
+  # check (L106); a later push still cancels an earlier push.
+  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && 'text' || 'code' }}
   # Never cancel a run on main, so every main commit keeps a completed check.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event.action != 'edited' }}
 
 jobs:
   build:
