@@ -279,6 +279,20 @@ class BudgetTest(RunCase):
         self.assertIn("per-run cap", metrics["outcome"])
         self.assertTrue(any("lowered" in w for w in metrics["warnings"]), metrics["warnings"])
 
+    def test_summary_of_a_run_with_no_request_has_no_empty_calls_table(self):
+        self.run_gen([self.search_ok()], "--cap-usd", "0.01")
+        summary = (self.out / "summary.md").read_text()
+        self.assertNotIn("| Call |", summary)
+        self.assertIn("No API request sent.", summary)
+        self.assertIn("| Run total | Value |", summary)
+
+    def test_summary_of_a_run_with_requests_lists_each_call(self):
+        code, _ = self.run_gen([self.search_ok(), msg(output(good_items()))])
+        self.assertEqual(code, 0)
+        summary = (self.out / "summary.md").read_text()
+        self.assertEqual(summary.count("| search |") + summary.count("| write |"), 2, summary)
+        self.assertNotIn("No API request sent.", summary)
+
     def test_cap_above_the_config_or_not_a_positive_number_is_refused(self):
         for value in ("1.01", "5", "0", "-0.5", "nan", "inf", "abc", ""):
             with self.subTest(value=value):

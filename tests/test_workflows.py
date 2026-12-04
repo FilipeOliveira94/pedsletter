@@ -268,5 +268,24 @@ class Pinning(unittest.TestCase):
                         self.assertIs(step["with"]["persist-credentials"], False, path.name)
 
 
+PROBE = ROOT / ".github/workflows/schedule-probe.yml"
+
+
+@unittest.skipUnless(PROBE.exists(), "the schedule probe was removed")
+class ScheduleProbe(unittest.TestCase):
+    """F2-09, temporary: a scheduled workflow that only prints the time, to see whether GitHub starts
+    schedules in this repo."""
+
+    def test_only_a_schedule_starts_it(self):
+        self.assertEqual(list(triggers(load(PROBE))), ["schedule"])
+
+    def test_one_job_one_step_no_action_no_secret_no_expression(self):
+        jobs = load(PROBE)["jobs"]
+        self.assertEqual(list(jobs), ["probe"])
+        self.assertLessEqual(jobs["probe"]["timeout-minutes"], 1)
+        self.assertEqual(jobs["probe"]["steps"], [{"run": "date -u"}])
+        self.assertNotIn("${{", PROBE.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
