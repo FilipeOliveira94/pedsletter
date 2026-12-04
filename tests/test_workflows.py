@@ -202,30 +202,13 @@ class Schedule(unittest.TestCase):
     def test_only_schedule_and_dispatch_trigger_it(self):
         self.assertEqual(set(triggers(self.gen)), {"schedule", "workflow_dispatch"})
 
-    @staticmethod
-    def production(crons: list[str]) -> list[str]:
-        return [c for c in crons if c.split()[2:4] == ["*", "*"]]
-
     def test_two_crons_monday_wednesday_friday_morning_then_a_backup_2_to_3_hours_later(self):
-        crons = self.production([c["cron"] for c in triggers(self.gen)["schedule"]])
+        crons = [c["cron"] for c in triggers(self.gen)["schedule"]]
         self.assertEqual(len(crons), 2)
         (first, d1), (second, d2) = sorted(self.minutes(c) for c in crons)
         self.assertEqual((d1, d2), ("1,3,5", "1,3,5"))
         self.assertTrue(9 * 60 <= first < 15 * 60, crons)  # 06:00 to 11:59 in Brasília (UTC-3)
         self.assertTrue(120 <= second - first <= 180, crons)
-
-    def test_one_off_trial_crons_are_only_on_2026_12_04_a_run_then_its_backup(self):
-        # F2-09, temporary: the scheduled-run trial on Friday 2026-12-04 afternoon, removed with the probe.
-        crons = [c["cron"] for c in triggers(self.gen)["schedule"]]
-        trial = sorted(c for c in crons if c not in self.production(crons))
-        if not trial:
-            return
-        self.assertEqual(len(trial), 2, trial)
-        fields = [c.split() for c in trial]
-        self.assertEqual([f[2:] for f in fields], [["4", "12", "*"]] * 2)
-        first, second = sorted(int(f[1]) * 60 + int(f[0]) for f in fields)
-        self.assertTrue(9 * 60 <= first and second < 24 * 60, trial)  # 2026-12-04 in Brasília
-        self.assertTrue(20 <= second - first <= 60, trial)
 
     def test_one_run_at_a_time_and_every_job_has_a_timeout(self):
         self.assertEqual(self.gen["concurrency"], {"group": "generate", "cancel-in-progress": False})
@@ -283,25 +266,6 @@ class Pinning(unittest.TestCase):
                 for step in job.get("steps", []):
                     if step.get("uses", "").startswith("actions/checkout@"):
                         self.assertIs(step["with"]["persist-credentials"], False, path.name)
-
-
-PROBE = ROOT / ".github/workflows/schedule-probe.yml"
-
-
-@unittest.skipUnless(PROBE.exists(), "the schedule probe was removed")
-class ScheduleProbe(unittest.TestCase):
-    """F2-09, temporary: a scheduled workflow that only prints the time, to see whether GitHub starts
-    schedules in this repo."""
-
-    def test_only_a_schedule_starts_it(self):
-        self.assertEqual(list(triggers(load(PROBE))), ["schedule"])
-
-    def test_one_job_one_step_no_action_no_secret_no_expression(self):
-        jobs = load(PROBE)["jobs"]
-        self.assertEqual(list(jobs), ["probe"])
-        self.assertLessEqual(jobs["probe"]["timeout-minutes"], 1)
-        self.assertEqual(jobs["probe"]["steps"], [{"run": "date -u"}])
-        self.assertNotIn("${{", PROBE.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

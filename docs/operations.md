@@ -15,7 +15,7 @@ Something wrong is on the site, or a run is about to publish something wrong. In
 
 ## Schedule
 
-The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). GitHub may start a scheduled run late, or drop it when busy; the backup covers a dropped run.
+The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). GitHub may start a scheduled run late, or drop it when busy; the backup covers one dropped run. In the F2-09 trial (2026-12-02 and 2026-12-04), GitHub started 1 of the 4 slots, about 6 to 9 hours late. If the day's edition PR has not opened when you need it, check `gh run list --workflow generate.yml` for a scheduled run still queued or running, then dispatch by hand (below). When the manual run publishes, a scheduled run that starts later stops in the guard, because the edition or its branch exists; when it spends without publishing (no valid item, the cap), a later scheduled run is paid too, within the per-run cap.
 
 The first step of every run, the run guard, sets the run date (Brasília) and ends the run green, with nothing done and nothing spent, when:
 
