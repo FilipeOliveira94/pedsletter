@@ -252,8 +252,11 @@ def _money(v: float | None) -> str:
 def report(metrics: dict) -> str:
     """The job summary and PR text: counts, IDs and costs only."""
     lines = [f"**Run {metrics['date']}:** {metrics['outcome']}", ""]
-    lines += ["| Call | Model | Turn | Stop | Input | Output | Cache write | Cache read | Searches | Cost | Bound |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    if not metrics["turns"]:  # a run stopped before its first request: no calls table, only its header
+        lines.append("No API request sent.")
+    else:
+        lines += ["| Call | Model | Turn | Stop | Input | Output | Cache write | Cache read | Searches | Cost | Bound |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for t in metrics["turns"]:
         lines.append(f"| {t['call']} | {t['model']} | {t['turn']} | {t['stop_reason']} | {t['input_tokens']} | "
                      f"{t['output_tokens']} | {t['cache_creation_input_tokens']} | {t['cache_read_input_tokens']} | "
