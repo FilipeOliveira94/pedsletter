@@ -47,10 +47,29 @@ def rss(*items, channel_desc=None):
             f"<link>{SITE}/</link><description>{desc}</description>{''.join(items)}</channel></rss>")
 
 
-def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=False):
+OG = RULES.og
+OG_IMAGE = f"{SITE}/{OG.image}"
+
+
+def og_head(over=None, drop=()):
+    """Link-preview tags (PDL-121); `over` replaces values, `drop` leaves tags out."""
+    tags = {
+        "og:title": "t", "og:description": OG.description, "og:type": "website", "og:url": f"{SITE}/",
+        "og:image": OG_IMAGE, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": "a",
+        "og:locale": "pt_BR", "og:site_name": "PedsLetter", "twitter:card": "summary_large_image",
+    }
+    tags.update(over or {})
+    return "".join(
+        f'<meta {"name" if k.startswith("twitter:") else "property"}="{k}" content="{v}">'
+        for k, v in tags.items() if k not in drop
+    )
+
+
+def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=False, og=None):
     notice = f"<p>{CURADORIA}</p>" if ai else ""
+    og = og_head() if og is None else og
     return (
-        f"<!doctype html><html><head>{head}<title>t</title></head>"
+        f"<!doctype html><html><head>{head}{og}<title>t</title></head>"
         f"<body>{notice}{body}<footer><p>{PUBLICO}</p></footer></body></html>"
     )
 
@@ -63,6 +82,7 @@ class SiteCheckTest(unittest.TestCase):
         self.write("sobre/index.html", page("<p>Sobre</p>"))
         self.write("_headers", HEADERS)
         self.write("robots.txt", ROBOTS)
+        self.write(OG.image, "png")
         self.write(FEED, rss(item(1), item(2)))
         self.pages(1, 2)
 
@@ -408,6 +428,65 @@ class SiteCheckTest(unittest.TestCase):
         self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>', ai=True))
         self.assertEqual(self.findings(), [])
 
+    # Link previews (PDL-121).
+    def test_og_missing_image(self):
+        self.write("sobre/index.html", page(og=og_head(drop=("og:image",))))
+        self.assertFails("sobre/index.html", "og:image missing")
+
+    def test_og_missing_twitter_card(self):
+        self.write("sobre/index.html", page(og=og_head(drop=("twitter:card",))))
+        self.assertFails("sobre/index.html", "twitter:card missing")
+
+    def test_og_empty_title(self):
+        self.write("sobre/index.html", page(og=og_head({"og:title": " "})))
+        self.assertFails("sobre/index.html", "og:title missing")
+
+    def test_og_image_other_host(self):
+        self.write("sobre/index.html", page(og=og_head({"og:image": "https://evil.example/og.png"})))
+        self.assertFails("sobre/index.html", "og:image is not")
+
+    def test_og_image_protocol_relative(self):
+        self.write("sobre/index.html", page(og=og_head({"og:image": "//evil.example/og.png"})))
+        self.assertFails("sobre/index.html", "og:image is not")
+
+    def test_og_image_relative(self):
+        self.write("sobre/index.html", page(og=og_head({"og:image": "/og.png"})))
+        self.assertFails("sobre/index.html", "og:image is not")
+
+    def test_og_image_site_prefix_lookalike(self):
+        self.write("sobre/index.html", page(og=og_head({"og:image": f"{SITE}.evil.example/og.png"})))
+        self.assertFails("sobre/index.html", "og:image is not")
+
+    def test_og_image_missing_from_build(self):
+        (self.dist / OG.image).unlink()
+        self.assertFails("sobre/index.html", "not in the build")
+
+    def test_og_url_off_site(self):
+        self.write("sobre/index.html", page(og=og_head({"og:url": "https://evil.example/sobre/"})))
+        self.assertFails("sobre/index.html", "og:url outside")
+
+    def test_og_tags_inside_noscript_do_not_count(self):
+        self.write("sobre/index.html", page(og=f"<noscript>{og_head()}</noscript>"))
+        self.assertFails("sobre/index.html", "og:image missing")
+
+    def test_og_ai_description_without_prefix(self):
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": "Resumo da IA."})))
+        self.assertFails("edicoes/e1/index.html", "og:description lacks")
+
+    def test_og_ai_description_with_prefix_passes(self):
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": f"{OG.ai_prefix} Resumo."})))
+        self.assertEqual(self.findings(), [])
+
+    def test_og_description_dose_without_mark(self):
+        desc = f"{OG.ai_prefix} Usa 50 mg/kg/dia."
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": desc})))
+        self.assertFails("edicoes/e1/index.html", "dose(s) without the mark")
+
+    def test_og_description_dose_with_mark_passes(self):
+        desc = f"{OG.ai_prefix} Usa 50 mg/kg/dia ({RULES.dose_mark})."
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": desc})))
+        self.assertEqual(self.findings(), [])
+
 
 
 class RealConfigTest(unittest.TestCase):
@@ -425,6 +504,10 @@ class RealConfigTest(unittest.TestCase):
 
     def test_ai_notice_body_class(self):
         self.assertEqual(RULES.ai_notice_body_class, "corpo")
+
+    def test_og_config(self):
+        self.assertEqual((OG.image, OG.width, OG.height), ("og.png", 1200, 630))
+        self.assertTrue((ROOT / "public" / OG.image).read_bytes().startswith(b"\x89PNG"))
 
 
 if __name__ == "__main__":

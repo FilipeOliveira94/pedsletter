@@ -1,6 +1,7 @@
 import avisosJson from "./avisos.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
+import ogJson from "./og.json";
 import postsJson from "./posts.json";
 
 // Site configuration. The single indexing switch lives here (AGENTS.md §5).
@@ -36,3 +37,8 @@ export const avisos = avisosJson;
 // RSS feed (F1-08): site address, path under dist/ and item limit. The values
 // live in feed.json so that scripts/site_check.py checks the same ones.
 export const feed = { siteUrl: feedJson.siteUrl, path: feedJson.path, limite: feedJson.limite } as const;
+
+// Link previews (PDL-121): Open Graph and Twitter card tags in Base.astro.
+// Absolute URLs use feed.siteUrl, the one address F4-02 moves to the domain.
+// The values live in og.json so that scripts/site_check.py checks the same ones.
+export const og = ogJson;

@@ -8,6 +8,9 @@ import Base from "../../layouts/Base.astro";
 import { categoriaValida, type ItemCorpo } from "../../lib/categorias";
 import { LISTA_ID } from "../../markdown/categorize-items";
 import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
+import { doseAviso, og } from "../../config/site";
+import { DOSE } from "../../lib/dose";
+import { marcarDoses } from "../../lib/feed";
 
 // Every edition gets a page. A withdrawn one (status: retirado) shows only
 // "Edição retirada", the date and the reason, never its title or content (F2-07).
@@ -67,11 +70,15 @@ const regras = itens
   })
   .join(" ");
 const total = artigos.length;
+// Link-preview text (PDL-121): a short AI warning, then the resumo with each
+// dose marked as in the feed (§4). Only the published branch below uses it; a
+// withdrawn edition keeps Base's default text (F2-07).
+const previa = `${og.aiPrefix} ${marcarDoses(edicao.data.resumo, DOSE, doseAviso)}`;
 ---
 
 {
   retirada ? (
-    <Base title="Edição retirada">
+    <Base title="Edição retirada" type="article">
       <div class="abertura" slot="abertura">
         <h1>Edição retirada</h1>
         <p class="olho data">{formatarData(data)}</p>
@@ -85,7 +92,7 @@ const total = artigos.length;
       </article>
     </Base>
   ) : (
-    <Base title={titulo}>
+    <Base title={titulo} description={previa} type="article">
       <div class="abertura" slot="abertura">
         <h1>{titulo}</h1>
         <p class="olho data">

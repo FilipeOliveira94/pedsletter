@@ -23,7 +23,10 @@ output that:
 - the home lists the published edition, with its items per category (F3-10);
 - the RSS feed lists the published edition with its link, the summary's dose
   marked, its markup escaped and the AI notice, and nothing of the withdrawn
-  one (F1-08); every page links the feed for autodiscovery.
+  one (F1-08); every page links the feed for autodiscovery;
+- the link-preview tags (PDL-121): the published edition has its title, the
+  AI prefix before its summary with the dose marked and the markup escaped;
+  the withdrawn page and the home keep the default text.
 
 Not named `test_*.py`, so `make test` (which runs before any fixture build)
 does not pick it up.
@@ -110,7 +113,10 @@ def check(dist: Path) -> list[str]:
     # Raw HTML escaped.
     need("<script" not in page, "edition: raw <script> rendered")
     need("<img" not in page, "edition: raw <img> rendered")
-    need("<b>" not in page, "edition: raw inline <b> rendered")
+    # A quoted <meta> attribute value is inert text (the og:description holds the
+    # resumo, PDL-121), so only markup outside it counts as rendered.
+    outside_meta = re.sub(r'<meta(?:\s+[\w:-]+="[^"]*")*\s*/?>', "", page)
+    need("<b>" not in outside_meta, "edition: raw inline <b> rendered")
     for text in ("&lt;script&gt;alert(1)&lt;/script&gt;", '&lt;img src="x" onerror="alert(2)"&gt;',
                  "&lt;b&gt;em linha&lt;/b&gt;", "&lt;!-- oculto --&gt;"):
         need(text in page, f"edition: escaped text {text!r} missing")
@@ -197,6 +203,31 @@ def check(dist: Path) -> list[str]:
     need("1 artigo</li>" in home and "1 alerta</li>" in home, "home: category count of the edition missing")
     need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
          "home: no feed autodiscovery link")
+
+    # Link previews (PDL-121): edition title, AI prefix, dose marked, markup
+    # escaped; the withdrawn page keeps the default text.
+    og = json.loads((ROOT / "src" / "config" / "og.json").read_text(encoding="utf-8"))
+    base = f"https://pedsletter.pages.dev/edicoes/{PUBLISHED}/"
+    need('<meta property="og:title" content="Edição de teste de 16/11/2026">' in page, "og: edition title missing")
+    need(f'<meta property="og:url" content="{base}">' in page, "og: edition url wrong")
+    need('<meta property="og:image" content="https://pedsletter.pages.dev/og.png">' in page, "og: image url wrong")
+    need('<meta property="og:type" content="article">' in page, "og: edition type is not article")
+    og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', page)
+    desc = og_desc.group(1) if og_desc else ""
+    need(desc.startswith(og["aiPrefix"] + " "), "og: edition description lacks the AI prefix")
+    need(f"50 mg/kg/dia ({mark})" in desc, "og: dose in the description not marked")
+    need(f"10 g/dL ({mark})" not in desc, "og: lab value marked as a dose")
+    # & is escaped and the quoted value runs to the end of the resumo, so its
+    # markup stays text inside the attribute.
+    need("&amp; <b>HTML</b>, e 10 g/dL." in desc, "og: description markup escaped wrongly or attribute broken")
+    gone = (dist / "edicoes" / WITHDRAWN / "index.html")
+    if gone.is_file():
+        g = gone.read_text(encoding="utf-8")
+        need('<meta property="og:title" content="Edição retirada">' in g, "og: withdrawn title is not 'Edição retirada'")
+        need(f'<meta property="og:description" content="{og["description"]}">' in g,
+             "og: withdrawn description is not the default")
+    need(f'<meta property="og:description" content="{og["description"]}">' in home, "og: home description wrong")
+    need('<meta property="og:url" content="https://pedsletter.pages.dev/">' in home, "og: home url wrong")
 
     # Feed (F1-08): the published edition only, dose marked, markup escaped.
     feed_path = dist / "rss.xml"

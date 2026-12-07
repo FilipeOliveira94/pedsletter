@@ -1,14 +1,20 @@
 ---
 import Marca from "../components/Marca.astro";
-import { avisos, feed, indexavel, nav, site } from "../config/site";
+import { avisos, feed, indexavel, nav, og, site } from "../config/site";
 import "../styles/site.css";
 
 interface Props {
   title?: string;
+  // Link-preview text (PDL-121); an edition passes og.aiPrefix and its resumo.
+  description?: string;
+  type?: "website" | "article";
 }
 
-const { title } = Astro.props;
+const { title, description = og.description, type = "website" } = Astro.props;
 const pageTitle = title ? `${title} · ${site.title}` : site.title;
+const base = feed.siteUrl.replace(/\/+$/, "");
+const ogUrl = `${base}${Astro.url.pathname}`;
+const ogImage = `${base}/${og.image}`;
 ---
 
 <!doctype html>
@@ -19,6 +25,18 @@ const pageTitle = title ? `${title} · ${site.title}` : site.title;
     <meta name="color-scheme" content="light dark" />
     {!indexavel && <meta name="robots" content="noindex, nofollow" />}
     <title>{pageTitle}</title>
+    <meta property="og:title" content={title ?? site.title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={ogUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(og.width)} />
+    <meta property="og:image:height" content={String(og.height)} />
+    <meta property="og:image:alt" content={og.alt} />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content={site.title} />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={site.title} href={`/${feed.path}`} />
   </head>
