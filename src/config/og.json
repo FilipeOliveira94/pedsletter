@@ -1,0 +1,9 @@
+{
+  "_comment": "Link previews (PDL-121): the Open Graph and Twitter card tags of src/layouts/Base.astro. image is a path under public/, served at siteUrl (src/config/feed.json) and rendered once from scripts/og_image.html. description is every page's default; an edition's is aiPrefix, then its resumo with each dose marked (Filipe, 2026-12-07). scripts/site_check.py reads this file too.",
+  "image": "og.png",
+  "width": 1200,
+  "height": 630,
+  "alt": "PedsLetter: artigos, diretrizes, alertas e notícias de pediatria.",
+  "description": "Artigos, diretrizes, alertas e notícias de pediatria, com link para a fonte.",
+  "aiPrefix": "Gerado por IA, sem revisão."
+}

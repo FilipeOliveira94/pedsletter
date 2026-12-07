@@ -28,6 +28,13 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
   `script-src-elem` and `script-src-attr`, when present, are too); no rule
   detaches either header with `!`;
+- every page has the link-preview tags (PDL-121): `og:title`, `og:description`,
+  `og:type`, `og:url`, `og:image` with width, height and alt, `og:locale`,
+  `og:site_name` and `twitter:card`, outside `<template>` and `<noscript>`;
+  `og:url` sits under `siteUrl`, `og:image` is exactly `siteUrl` plus the
+  image of `og.json` and that file is in the build; an `og:description` other
+  than the default starts with the AI prefix, and every dose in it is
+  followed by its mark;
 - at least one page exists, so an empty build never passes;
 - the RSS feed (F1-08) exists at the path in `src/config/feed.json`, parses as
   XML with no DOCTYPE, has an `rss` root of version 2.0 and one `channel`
@@ -38,7 +45,8 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
-from `src/config/feed.json` and `src/config/dose-patterns.json`.
+from `src/config/feed.json` and `src/config/dose-patterns.json`, and the
+link-preview rules from `src/config/og.json`.
 
 `noindex` is required whatever `indexavel` says: this check is the guard until
 phase 9, and F9-04 changes it together with the switch in `site.ts`.
@@ -109,6 +117,15 @@ class FeedRules:
 
 
 @dataclass(frozen=True)
+class OgRules:
+    image: str
+    width: int
+    height: int
+    description: str
+    ai_prefix: str
+
+
+@dataclass(frozen=True)
 class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
@@ -117,6 +134,14 @@ class Rules:
     feed: FeedRules | None = None
     dose: re.Pattern[str] | None = None
     dose_mark: str = ""
+    og: OgRules | None = None
+
+
+# Link-preview tags every page carries (PDL-121): og:* as property, twitter:* as name.
+OG_TAGS = (
+    "og:title", "og:description", "og:type", "og:url", "og:image", "og:image:width", "og:image:height",
+    "og:image:alt", "og:locale", "og:site_name", "twitter:card",
+)
 
 
 def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
@@ -125,6 +150,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         paths = json.loads((config_dir / "site-check.json").read_text(encoding="utf-8"))
         feed = json.loads((config_dir / "feed.json").read_text(encoding="utf-8"))
         doses = json.loads((config_dir / "dose-patterns.json").read_text(encoding="utf-8"))
+        og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         rules = Rules(
@@ -135,6 +161,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             feed=FeedRules(str(feed["siteUrl"]).rstrip("/"), str(feed["path"]), int(feed["limite"])),
             dose=re.compile("|".join(f"(?:{p})" for p in doses["patterns"]), re.IGNORECASE),
             dose_mark=str(doses["mark"]),
+            og=OgRules(str(og["image"]).lstrip("/"), int(og["width"]), int(og["height"]),
+                       str(og["description"]), str(og["aiPrefix"])),
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SetupError(f"cannot read the site-check config: {exc}") from exc
@@ -142,6 +170,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         raise SetupError("a notice in avisos.json is empty")
     if rules.feed and not (rules.feed.site_url.startswith("https://") and rules.feed.path and rules.feed.limit > 0):
         raise SetupError("feed.json needs an https siteUrl, a path and a positive limite")
+    if rules.og and not (rules.og.image and rules.og.description.strip() and rules.og.ai_prefix.strip()):
+        raise SetupError("og.json needs an image, a description and an aiPrefix")
     return rules
 
 
@@ -171,6 +201,8 @@ class PageParser(HTMLParser):
         self.robots: list[str] = []
         self.scripts = 0
         self.sitemap_link = False
+        # Link-preview tags (PDL-121): first value of each og:* property and twitter:* name.
+        self.og: dict[str, str] = {}
         self.external: list[str] = []
         self.body_class = body_class
         # Visible text collected before the first element with body_class, or None.
@@ -192,6 +224,10 @@ class PageParser(HTMLParser):
             self.scripts += 1
         if tag == "meta" and a.get("name", "").strip().lower() == "robots" and not self._inert():
             self.robots.append(a.get("content", ""))
+        if tag == "meta" and not self._inert():
+            key = a.get("property", "").strip().lower() or a.get("name", "").strip().lower()
+            if key.startswith(("og:", "twitter:")):
+                self.og.setdefault(key, a.get("content", "").strip())
         if tag == "link" and "sitemap" in a.get("rel", "").lower().split():
             self.sitemap_link = True
         for attr in RESOURCE_ATTRS.get(tag, ()):
@@ -230,11 +266,40 @@ def matches(rel: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(rel, p) for p in patterns)
 
 
-def check_page(rel: str, source: str, rules: Rules) -> list[Finding]:
+def unmarked_doses(text: str, rules: Rules) -> int:
+    if rules.dose is None:
+        return 0
+    mark = f" ({rules.dose_mark})"
+    return sum(1 for m in rules.dose.finditer(text) if not text.startswith(mark, m.end()))
+
+
+def check_og(rel: str, og: dict[str, str], rules: Rules, dist: Path | None) -> list[Finding]:
+    """Link-preview tags (PDL-121): present, absolute under siteUrl, image in the build, AI text flagged."""
+    if rules.og is None or rules.feed is None:
+        return []
+    out = [Finding(rel, f"{tag} missing") for tag in OG_TAGS if not og.get(tag)]
+    prefix = rules.feed.site_url + "/"
+    url, image = og.get("og:url", ""), og.get("og:image", "")
+    if url and not url.startswith(prefix):
+        out.append(Finding(rel, f"og:url outside {prefix}"))
+    if image and image != prefix + rules.og.image:
+        out.append(Finding(rel, f"og:image is not {prefix}{rules.og.image}"))
+    elif image and dist is not None and not (dist / rules.og.image).is_file():
+        out.append(Finding(rel, f"og:image {rules.og.image} is not in the build"))
+    description = normalize(og.get("og:description", ""))
+    if description and description != normalize(rules.og.description) and not description.startswith(
+            normalize(rules.og.ai_prefix)):
+        out.append(Finding(rel, f"og:description lacks the AI prefix {rules.og.ai_prefix!r}"))
+    if n := unmarked_doses(description, rules):
+        out.append(Finding(rel, f"og:description: {n} dose(s) without the mark"))
+    return out
+
+
+def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) -> list[Finding]:
     parser = PageParser(rules.ai_notice_body_class)
     parser.feed(source)
     parser.close()
-    out: list[Finding] = []
+    out: list[Finding] = check_og(rel, parser.og, rules, dist)
     tokens = {t.strip().lower() for c in parser.robots for t in c.split(",")}
     if "noindex" not in tokens:
         out.append(Finding(rel, 'no <meta name="robots"> with noindex'))
@@ -366,11 +431,8 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
         description = _text(item, "description")
         if ai not in description:
             out.append(Finding(rel, f"item {n}: AI notice missing"))
-        if rules.dose is not None:
-            mark = f" ({rules.dose_mark})"
-            unmarked = [m.group(0) for m in rules.dose.finditer(description) if not description.startswith(mark, m.end())]
-            if unmarked:
-                out.append(Finding(rel, f"item {n}: {len(unmarked)} dose(s) without the mark"))
+        if unmarked := unmarked_doses(description, rules):
+            out.append(Finding(rel, f"item {n}: {unmarked} dose(s) without the mark"))
     return out
 
 
@@ -383,7 +445,7 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
             findings.append(Finding(rel, "sitemap file in the build"))
         if path.suffix.lower() == ".html":
             pages += 1
-            findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules))
+            findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules, dist))
         elif path.suffix.lower() == ".css":
             findings.extend(Finding(rel, f"third-party request: {u}") for u in css_external(path.read_text(encoding="utf-8")))
     if not pages:

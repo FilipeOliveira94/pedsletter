@@ -13,6 +13,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-11-28: zero JavaScript outside the calculators, with a CSP of `script-src 'none'` (F1-03, PR #22). A static search island and a theme toggle need an ADR amending AGENTS.md §5 first (F3-12, PDL-93).
 - 2026-11-30: visual identity chosen with Filipe through `/impeccable`. The product brief is in [`PRODUCT.md`](../../PRODUCT.md) and the design system in [`DESIGN.md`](../../DESIGN.md) (F3-10, PR #96).
 - 2026-11-26 (D13): the domain moves to the public release, unless the main user asks for a stable address sooner.
+- 2026-12-07: every page carries link-preview tags (Open Graph and a Twitter card) with one static image, `public/og.png`, rendered by hand from `scripts/og_image.html`. URLs are absolute under the feed's `siteUrl`, so the domain change moves them too. An edition's description is "Gerado por IA, sem revisão." and then its `resumo` with each dose marked, as Filipe chose; a withdrawn edition keeps the default text. `scripts/site_check.py` checks the tags (PDL-121).
 
 ## User feedback
 
@@ -22,6 +23,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 
 - One manual Lighthouse run is recorded (F1-04). Lighthouse CI waits for the first calculator island (F3-04, PDL-60).
 - The site lives on `pedsletter.pages.dev` until the domain (PDL-80, PDL-81).
+- An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
 
 ## Risks
 
