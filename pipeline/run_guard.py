@@ -9,16 +9,24 @@ The first step of the `generate` job, before any network or paid step. It:
 3. stops it when the branch `edition/YYYY-MM-DD` exists (an open, parked or leftover App PR);
 4. for a scheduled run only, stops it when an earlier scheduled run of this workflow (a lower run
    number) started the same day, whatever its outcome. Only earlier runs count, so of two runs
-   that exist at once (GitHub delayed the first until the backup's time) the first goes on: the second cron is a backup for a run GitHub dropped or delayed, not
-   a retry, so each slot makes at most one paid run. A manual dispatch skips this check.
+   that exist at once (GitHub delayed the first until the backup's time) the first goes on: the
+   second cron is a backup for a run GitHub dropped or delayed, not a retry, so each slot makes at
+   most one paid run. A manual dispatch skips this check.
+
+A scheduled run is a `schedule` event (GitHub's crons) or a dispatch with the input
+`trigger=schedule` (RUN_TRIGGER), which the external trigger sends (PDL-117, a Cloudflare Worker).
+The REST API returns no run inputs, so an earlier such dispatch is recognised by its run-name,
+`scheduledDispatchTitle` in src/config/publishing.json. Run numbers are shared by every event of the
+workflow, so "the lower number goes on" holds between the Worker's runs and GitHub's.
 
 A stop writes `go=false` and the reason to the job summary and exits 0, so the run ends green with
 nothing done. Any API answer it cannot read exits 1 before any paid step (fail closed). It uses the
 workflow's read-only token (contents and actions read), never the App token or the API key.
 
 Usage: python3 pipeline/run_guard.py   (env: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME,
-GITHUB_RUN_NUMBER, GITHUB_OUTPUT; GITHUB_STEP_SUMMARY and GITHUB_API_URL when set)
-Exit codes: 0 verdict written (go=true or go=false); 1 API error; 2 setup error.
+GITHUB_RUN_NUMBER, GITHUB_OUTPUT; RUN_TRIGGER, GITHUB_STEP_SUMMARY and GITHUB_API_URL when set)
+Exit codes: 0 verdict written (go=true or go=false); 1 API error; 2 setup error (including a
+RUN_TRIGGER other than empty, `manual` or `schedule`).
 Standard library only.
 """
 
@@ -58,13 +66,27 @@ def branch_exists(gh: publish.GitHub, branch: str) -> bool:
     return status == 200
 
 
-def earlier_scheduled_run(gh: publish.GitHub, workflow: str, date: dt.date, tz: str, own_run: int) -> int | None:
-    """The number of a scheduled run of `workflow` created on `date` in `tz` with a lower run number
-    than `own_run` (GitHub numbers a workflow's runs 1, 2, 3...), or None."""
+TRIGGERS = ("", "manual", "schedule")  # RUN_TRIGGER: empty on GitHub's crons, else the dispatch input
+
+
+def is_scheduled(event: str, trigger: str) -> bool:
+    return event == "schedule" or (event == "workflow_dispatch" and trigger == "schedule")
+
+
+def counts_as_scheduled(r: dict, marker: str) -> bool:
+    """An earlier run that counts: a `schedule` event, or a dispatch whose run-name is the marker."""
+    return r.get("event") == "schedule" or (r.get("event") == "workflow_dispatch" and r.get("display_title") == marker)
+
+
+def earlier_scheduled_run(gh: publish.GitHub, workflow: str, date: dt.date, tz: str, own_run: int,
+                          marker: str) -> int | None:
+    """The number of a scheduled run of `workflow` (a `schedule` event or a dispatch titled `marker`)
+    created on `date` in `tz` with a lower run number than `own_run` (GitHub numbers a workflow's
+    runs 1, 2, 3... across events), or None."""
     start = dt.datetime.combine(date, dt.time(), ZoneInfo(tz)).astimezone(dt.timezone.utc)
     created = quote(">=" + start.strftime("%Y-%m-%dT%H:%M:%SZ"), safe="")
     status, data = gh.request("GET", f"/repos/{gh.repo}/actions/workflows/{quote(workflow)}/runs"
-                                     f"?event=schedule&created={created}&per_page=100")
+                                     f"?created={created}&per_page=100")
     runs = data.get("workflow_runs")
     if status != 200 or not isinstance(runs, list):
         raise publish._fail(f"list the scheduled runs of {workflow}", status, data)
@@ -74,12 +96,13 @@ def earlier_scheduled_run(gh: publish.GitHub, workflow: str, date: dt.date, tz: 
             number = int(r["run_number"])
         except (KeyError, TypeError, ValueError):
             raise publish.Stop(f"a run of {workflow} has no readable run number or creation time")
-        if number < own_run and r.get("event") == "schedule" and run_date(when, tz) == date:
+        if number < own_run and counts_as_scheduled(r, marker) and run_date(when, tz) == date:
             return number
     return None
 
 
-def check(gh: publish.GitHub, cfg: dict, posts_dir: str, now: dt.datetime, event: str, own_run: int) -> Verdict:
+def check(gh: publish.GitHub, cfg: dict, posts_dir: str, now: dt.datetime, event: str, own_run: int,
+          trigger: str = "") -> Verdict:
     date = run_date(now, cfg["timeZone"])
     day = date.isoformat()
     path = f"{posts_dir}/{publish.edition_name(day)}"
@@ -88,8 +111,9 @@ def check(gh: publish.GitHub, cfg: dict, posts_dir: str, now: dt.datetime, event
     branch = cfg["branchPrefix"] + day
     if branch_exists(gh, branch):
         return Verdict(day, False, f"the branch {branch} exists (an edition PR, or a branch left by an earlier run)")
-    if event == "schedule":
-        number = earlier_scheduled_run(gh, cfg["workflowFile"], date, cfg["timeZone"], own_run)
+    if is_scheduled(event, trigger):
+        number = earlier_scheduled_run(gh, cfg["workflowFile"], date, cfg["timeZone"], own_run,
+                                       cfg["scheduledDispatchTitle"])
         if number is not None:
             return Verdict(day, False, f"scheduled run #{number} already ran on {day} (dispatch by hand to run again)")
     return Verdict(day, True)
@@ -104,12 +128,16 @@ def main(argv: list[str] | None = None, env: dict | None = None, gh: publish.Git
     if missing or not env["GITHUB_RUN_NUMBER"].isdigit():
         print(f"::error::run guard: {', '.join(missing) or 'GITHUB_RUN_NUMBER'} not set; nothing runs")
         return 2
+    trigger = env.get("RUN_TRIGGER", "")
+    if trigger not in TRIGGERS:
+        print("::error::run guard: RUN_TRIGGER must be empty, manual or schedule; nothing runs")
+        return 2
     cfg = load_config()
     posts_dir = load_config(publish.POSTS_CONFIG)["dir"]
     gh = gh or publish.GitHub(env.get("GITHUB_API_URL") or cfg["apiUrl"], env["GITHUB_REPOSITORY"], env["GITHUB_TOKEN"])
     try:
         verdict = check(gh, cfg, posts_dir, now or dt.datetime.now(dt.timezone.utc), env["GITHUB_EVENT_NAME"],
-                        int(env["GITHUB_RUN_NUMBER"]))
+                        int(env["GITHUB_RUN_NUMBER"]), trigger)
     except publish.Stop as e:
         print(f"::error::run guard: {e}; nothing runs")
         return 1

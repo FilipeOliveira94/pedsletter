@@ -1,6 +1,7 @@
 """F2-09: the run guard gives one Brasília run date and stops a run before any paid step when the
 day's edition exists, its branch exists, or (for a scheduled run) a scheduled run already ran that
-day. Offline: a fake GitHub API."""
+day. PDL-117: a dispatch marked `trigger=schedule` (the external trigger) counts as a scheduled run,
+both as the run being checked and as an earlier run. Offline: a fake GitHub API."""
 
 from __future__ import annotations
 
@@ -29,9 +30,17 @@ RUNS = "/repos/owner/repo/actions/workflows/generate.yml/runs"
 OWN_RUN = 900
 
 
-def run(number: int, created: str, event: str = "schedule") -> dict:
+MARK = run_guard.load_config()["scheduledDispatchTitle"]
+
+
+def run(number: int, created: str, event: str = "schedule", title: str = "Generate edition") -> dict:
     return {"id": 46000000000 + number, "run_number": number, "event": event, "created_at": created,
-            "status": "completed", "conclusion": "failure"}
+            "display_title": title, "status": "completed", "conclusion": "failure"}
+
+
+def marked(number: int, created: str) -> dict:
+    """A run the external trigger started: a dispatch with `trigger=schedule`, so the marker title."""
+    return run(number, created, event="workflow_dispatch", title=MARK)
 
 
 def guard_gh(answers: dict | None = None) -> FakeGitHub:
@@ -42,10 +51,10 @@ def guard_gh(answers: dict | None = None) -> FakeGitHub:
 
 
 def check(gh: FakeGitHub, event: str = "schedule", now: dt.datetime = NOW,
-          own: int = OWN_RUN) -> tuple[run_guard.Verdict, str]:
+          own: int = OWN_RUN, trigger: str = "") -> tuple[run_guard.Verdict, str]:
     out = io.StringIO()
     with redirect_stdout(out):
-        verdict = run_guard.check(gh, run_guard.load_config(), "src/content/posts", now, event, own)
+        verdict = run_guard.check(gh, run_guard.load_config(), "src/content/posts", now, event, own, trigger)
     return verdict, out.getvalue()
 
 
@@ -84,8 +93,84 @@ class Go(unittest.TestCase):
         gh = guard_gh()
         check(gh)
         query = next(p for m, p, _ in gh.calls if p.startswith(RUNS))
-        self.assertIn("event=schedule", query)
+        self.assertNotIn("event=", query)  # schedule runs and marked dispatches both count (PDL-117)
         self.assertIn("created=%3E%3D2026-12-02T03%3A00%3A00Z", query)
+
+
+def runs_gh(*runs: dict) -> FakeGitHub:
+    return guard_gh({("GET", RUNS): (200, {"workflow_runs": list(runs)})})
+
+
+class ExternalTrigger(unittest.TestCase):
+    """PDL-117: the Cloudflare Worker dispatches with `trigger=schedule`; the run-name marks the run."""
+
+    def test_marker_is_not_the_plain_title(self):
+        self.assertTrue(MARK.strip())
+        self.assertNotEqual(MARK, "Generate edition")
+
+    def test_earlier_marked_dispatch_today_stops_a_schedule_run_whatever_its_outcome(self):
+        for conclusion in ("failure", "success", "cancelled", None):
+            with self.subTest(conclusion=conclusion):
+                gh = runs_gh(run(OWN_RUN, "2026-12-02T11:47:03Z"),
+                             marked(899, "2026-12-02T09:17:05Z") | {"conclusion": conclusion})
+                verdict, _ = check(gh)
+                self.assertFalse(verdict.go)
+                self.assertIn("scheduled run #899 ", verdict.reason)
+
+    def test_a_github_cron_run_hours_late_stops(self):
+        # The F2-09 trial: GitHub started the 06:17 cron at 14:56; the Worker's run started at 06:17.
+        gh = runs_gh(run(OWN_RUN, "2026-12-02T17:56:00Z"), marked(898, "2026-12-02T09:17:02Z"),
+                     marked(899, "2026-12-02T11:47:02Z"))
+        verdict, _ = check(gh, now=dt.datetime(2026, 12, 2, 17, 56, tzinfo=UTC))
+        self.assertFalse(verdict.go)
+
+    def test_marked_dispatch_yesterday_or_later_does_not_stop(self):
+        gh = runs_gh(run(OWN_RUN, "2026-12-02T09:17:40Z"), marked(899, "2026-12-02T02:59:00Z"),  # Dec 1, Brasília
+                     marked(OWN_RUN + 1, "2026-12-02T09:17:41Z"))
+        verdict, _ = check(gh)
+        self.assertTrue(verdict.go, verdict.reason)
+
+    def test_only_a_dispatch_with_the_marker_counts(self):
+        gh = runs_gh(run(OWN_RUN, "2026-12-02T11:47:03Z"),
+                     run(897, "2026-12-02T09:20:00Z", event="workflow_dispatch"),  # a plain manual dispatch
+                     run(898, "2026-12-02T09:21:00Z", event="workflow_dispatch", title=MARK + " "),
+                     run(899, "2026-12-02T09:22:00Z", event="push", title=MARK))  # not a dispatch
+        verdict, _ = check(gh)
+        self.assertTrue(verdict.go, verdict.reason)
+
+    def test_dispatch_run_without_a_title_reads_as_unmarked(self):
+        no_title = run(899, "2026-12-02T09:17:05Z", event="workflow_dispatch")
+        del no_title["display_title"]
+        verdict, _ = check(runs_gh(run(OWN_RUN, "2026-12-02T11:47:03Z"), no_title))
+        self.assertTrue(verdict.go, verdict.reason)
+
+    def test_a_marked_dispatch_is_itself_a_scheduled_run(self):
+        for earlier in (run(899, "2026-12-02T09:17:40Z"), marked(899, "2026-12-02T09:17:02Z")):
+            with self.subTest(earlier=earlier["event"]):
+                gh = runs_gh(marked(OWN_RUN, "2026-12-02T11:47:02Z"), earlier)
+                verdict, _ = check(gh, event="workflow_dispatch", trigger="schedule")
+                self.assertFalse(verdict.go)
+                self.assertIn("scheduled run #899 ", verdict.reason)
+
+    def test_a_marked_dispatch_with_nothing_earlier_goes(self):
+        gh = runs_gh(marked(OWN_RUN, "2026-12-02T09:17:02Z"), run(OWN_RUN + 1, "2026-12-02T09:17:40Z"))
+        verdict, _ = check(gh, event="workflow_dispatch", trigger="schedule")
+        self.assertTrue(verdict.go, verdict.reason)
+        self.assertIn(f"GET {RUNS}", gh.paths())
+
+    def test_an_unmarked_dispatch_still_skips_the_runs_check(self):
+        for trigger in ("", "manual"):
+            with self.subTest(trigger=trigger):
+                gh = runs_gh(run(899, "2026-12-02T09:17:40Z"), marked(898, "2026-12-02T09:17:02Z"))
+                verdict, _ = check(gh, event="workflow_dispatch", trigger=trigger)
+                self.assertTrue(verdict.go)
+                self.assertNotIn(f"GET {RUNS}", gh.paths())
+
+    def test_the_marker_on_a_schedule_event_changes_nothing(self):
+        # GitHub's crons carry no inputs; a schedule run is scheduled whatever RUN_TRIGGER says.
+        verdict, _ = check(runs_gh(run(OWN_RUN, "2026-12-02T11:47:03Z"), run(899, "2026-12-02T09:17:40Z")),
+                           trigger="manual")
+        self.assertFalse(verdict.go)
 
 
 class Stops(unittest.TestCase):
@@ -177,6 +262,24 @@ class Main(unittest.TestCase):
             self.assertNotIn(TOKEN, out)
             text = Path(env["GITHUB_OUTPUT"]).read_text() if Path(env["GITHUB_OUTPUT"]).exists() else ""
             self.assertNotIn("go=true", text)
+
+    def test_marked_dispatch_stopped_by_an_earlier_scheduled_run_exits_0_with_go_false(self):
+        with tempfile.TemporaryDirectory() as t:
+            env = self.env(Path(t), GITHUB_EVENT_NAME="workflow_dispatch", RUN_TRIGGER="schedule")
+            gh = runs_gh(marked(OWN_RUN, "2026-12-02T11:47:02Z"), run(899, "2026-12-02T09:17:40Z"))
+            code, out = self.main(gh, env)
+            self.assertEqual(code, 0, out)
+            self.assertIn("go=false", Path(env["GITHUB_OUTPUT"]).read_text())
+
+    def test_unknown_trigger_exits_2_before_any_call(self):
+        for trigger in ("scheduled", "Schedule", "schedule ", "cron"):
+            with self.subTest(trigger=trigger), tempfile.TemporaryDirectory() as t:
+                env = self.env(Path(t), GITHUB_EVENT_NAME="workflow_dispatch", RUN_TRIGGER=trigger)
+                gh = guard_gh()
+                code, out = self.main(gh, env)
+                self.assertEqual(code, 2, out)
+                self.assertEqual(gh.calls, [])
+                self.assertFalse(Path(env["GITHUB_OUTPUT"]).exists())
 
     def test_missing_env_exits_2_before_any_call(self):
         for key in ("GITHUB_TOKEN", "GITHUB_REPOSITORY", "GITHUB_EVENT_NAME", "GITHUB_RUN_NUMBER", "GITHUB_OUTPUT"):

@@ -29,6 +29,7 @@ src/pages/            home, edition, about, notice, privacy, RSS, 404 (category 
 src/markdown/         Sätteri plugins: HTML escape, dose marks, edition items
 scripts/              format, content, link, authorship and site checks
 pipeline/             collector, generator, gate, publisher, run guard and drop report (Python)
+workers/              the Cloudflare Worker that dispatches the generation schedule (PDL-117); deployed by Filipe
 docs/decisions/       recorded decisions
 docs/epics/           one doc per epic
 .github/workflows/    CI, the PR-text check and the generation job
@@ -64,7 +65,7 @@ flowchart LR
 
 The model has no tool that writes to the repository; fetched text is treated as data. If generation fails, Filipe can upload a file by hand at step 4 and nothing else changes.
 
-Generation (F2-12) is `pipeline/generate.py`, run by the `Generate edition` workflow on manual dispatch until F2-09. It makes two calls. Call A, the search call, runs Haiku 5.5 with web search restricted to the tier 2 domains and returns notes. Call B, the write call, runs Sonnet 5.5 with no tools and returns structured output, with the candidates and the notes sent as escaped JSON data. Models, effort, `max_tokens`, prices, the per-run cap (US$1.00) and the slots live in `src/config/generation.json`; the prompts are in `pipeline/prompts/`. `pipeline/budget.py` checks each request's worst case against the cap before sending it, and `pipeline/edition.py` checks each item, applies the slots and writes the file with a YAML serializer. The file is written only if `validate_posts.validate_post` passes. The run uploads its inputs, selection log, metrics and edition as a 7-day artifact; logs, the job summary and `pr-body.md` carry counts, IDs and costs only.
+Generation (F2-12) is `pipeline/generate.py`, run by the `Generate edition` workflow on its schedule (F2-09) or by manual dispatch. A Cloudflare Worker (`workers/schedule-trigger/`, PDL-117, ADR-005) dispatches it at the schedule's slots with `trigger=schedule`, and GitHub's own crons stay as the fallback; the run guard (`pipeline/run_guard.py`) lets one scheduled run go per day. It makes two calls. Call A, the search call, runs Haiku 5.5 with web search restricted to the tier 2 domains and returns notes. Call B, the write call, runs Sonnet 5.5 with no tools and returns structured output, with the candidates and the notes sent as escaped JSON data. Models, effort, `max_tokens`, prices, the per-run cap (US$1.00) and the slots live in `src/config/generation.json`; the prompts are in `pipeline/prompts/`. `pipeline/budget.py` checks each request's worst case against the cap before sending it, and `pipeline/edition.py` checks each item, applies the slots and writes the file with a YAML serializer. The file is written only if `validate_posts.validate_post` passes. The run uploads its inputs, selection log, metrics and edition as a 7-day artifact; logs, the job summary and `pr-body.md` carry counts, IDs and costs only.
 
 ### Edition format
 

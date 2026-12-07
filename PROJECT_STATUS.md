@@ -8,6 +8,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 - **Live:** the site on `pedsletter.pages.dev`, deployed by Cloudflare Pages on each merge to `main`, not indexable. Two editions so far (2026-11-30 and 2026-12-04), each published by the GitHub App's PR with auto-merge.
 - **In progress:**
   - [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42), the F2-09 trial of the production schedule. It stays open until a scheduled run publishes an edition (Filipe, 2026-12-04); the next slots are Monday 2026-12-07 at 06:17 and 08:47 Brasília.
+  - [PDL-117](https://github.com/FilipeOliveira94/pedsletter/issues/117), the external trigger: a Cloudflare Worker cron dispatches the scheduled runs (ADR-005, `proposed`). After it merges, Filipe creates the token and deploys the Worker (`docs/operations.md`, "External trigger"), then watches one slot; a Worker-started run that publishes also closes PDL-42.
   - Done in the trial: the low-budget dispatch, the invalid-file PR, the failure notices, the backup's stop, the new API key, an App PR that merged by itself (2026-12-04, from a manual run) and the fork evidence. ADR-003 stays `proposed` until then.
 
 ## Health
@@ -16,7 +17,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 | --- | --- | --- |
 | CI | green | `build`, `docs-lint`, `content`, `authorship` and `pr-text` on every PR |
 | Deploy | automatic | Cloudflare Pages on merge to `main`; rollback in `docs/operations.md` |
-| Generation | scheduled, started late or not at all | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47; GitHub started 1 of the 4 slots on 2026-12-02 and 2026-12-04, about 6 to 9 hours late; manual dispatch works |
+| Generation | scheduled, started late or not at all | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47; GitHub started 1 of the 4 slots on 2026-12-02 and 2026-12-04, about 6 to 9 hours late; manual dispatch works; the Cloudflare Worker trigger (PDL-117) is built, not yet deployed |
 | Spend | within cap | About US$0.19–0.28 a run measured; per-run cap US$1.00; US$30 a month for everything (ADR-004) |
 
 ## Waiting on Filipe

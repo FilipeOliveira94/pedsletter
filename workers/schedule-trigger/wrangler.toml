@@ -1,0 +1,26 @@
+# External trigger for the generation schedule (PDL-117, ADR-0005). Deploy, pause, remove and token
+# renewal: docs/operations.md, "External trigger". Filipe deploys; agents never deploy.
+name = "pedsletter-schedule-trigger"
+main = "src/index.js"
+compatibility_date = "2026-11-20"
+
+# Scheduled only: no workers.dev URL and no route, so nothing can call the Worker over HTTP.
+workers_dev = false
+preview_urls = false
+
+# Cloudflare crons run in UTC, like GitHub's. Day names, because Cloudflare numbers the days from
+# 1 = Sunday. These equal the crons of .github/workflows/generate.yml (tests/test_workflows.py):
+# 06:17 Brasília, and the 08:47 backup, which the run guard stops when the 06:17 run started.
+[triggers]
+crons = ["17 9 * * MON,WED,FRI", "47 11 * * MON,WED,FRI"]
+
+# Not secret. The token is the Worker secret GITHUB_TOKEN (`wrangler secret put GITHUB_TOKEN`).
+[vars]
+API_URL = "https://api.github.com"
+REPO = "FilipeOliveira94/pedsletter"
+WORKFLOW = "generate.yml"
+REF = "main"
+
+# Workers Logs: each cron event, its "dispatched" line or its error (Free plan: included, 7 days).
+[observability]
+enabled = true

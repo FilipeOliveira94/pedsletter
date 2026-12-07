@@ -10,10 +10,18 @@
 # run, the owner dispatches by hand (docs/operations.md). One run at a time: a
 # second one waits, it is not cancelled.
 #
+# External trigger (PDL-117, ADR-0005): GitHub started few scheduled runs in the
+# F2-09 trial, so a Cloudflare Worker (workers/schedule-trigger/) dispatches this
+# workflow at the same two slots with the input `trigger=schedule`. Such a run is
+# named by `run-name` and counts as a scheduled run in the guard, both for itself
+# and for later runs, so GitHub's crons, kept as the fallback, stop in the guard
+# once the Worker's run started that day. A plain dispatch keeps `manual`.
+#
 # Job `generate` first runs the guard (pipeline/run_guard.py, read-only token):
 # it sets the run date (Brasília), and stops the run green, with nothing done,
 # when the day's edition is on `main`, its branch `edition/YYYY-MM-DD` exists or
-# (scheduled runs only) a scheduled run already ran that day. An API error fails
+# (scheduled runs, including `trigger=schedule` dispatches) a scheduled run
+# already ran that day. An API error fails
 # the job before any paid step. Every later step and the `publish` job run only
 # when the guard said go. The dispatch input `cap_usd` lowers the per-run cap for
 # that run only (the low-budget trial); it reaches only the paid step, through
@@ -51,6 +59,9 @@
 # through `env:`. Raw model output never reaches the log, the
 # summary or the artifact; the edition file is uploaded as data, never run.
 name: Generate edition
+# The guard recognises a run the external trigger started by this title (the REST API returns no
+# inputs); the marker is scheduledDispatchTitle in src/config/publishing.json.
+run-name: ${{ inputs.trigger == 'schedule' && 'Generate edition (external schedule)' || 'Generate edition' }}
 
 on:
   schedule:
@@ -63,6 +74,14 @@ on:
         required: false
         default: ""
         type: string
+      trigger:
+        description: "schedule only for the external trigger (the Cloudflare Worker, PDL-117): the run counts as a scheduled run in the guard; keep manual for a dispatch by hand"
+        required: false
+        default: manual
+        type: choice
+        options:
+          - manual
+          - schedule
 
 permissions:
   contents: read
@@ -91,6 +110,7 @@ jobs:
         id: guard
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RUN_TRIGGER: ${{ inputs.trigger }}
         run: make run-guard
       - if: steps.guard.outputs.go == 'true'
         run: make install-python
