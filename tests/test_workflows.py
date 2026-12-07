@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -234,9 +235,38 @@ class Schedule(unittest.TestCase):
         self.assertEqual(step["env"], {"RUN_DATE": "${{ steps.guard.outputs.date }}"})
         self.assertEqual(step["run"], 'make collect COLLECT_ARGS="--today $RUN_DATE"')
 
+    def test_trigger_input_is_a_choice_that_defaults_to_manual(self):
+        # PDL-117: the external trigger dispatches with trigger=schedule; a plain dispatch stays manual.
+        trigger = triggers(self.gen)["workflow_dispatch"]["inputs"]["trigger"]
+        self.assertEqual((trigger["type"], trigger["options"], trigger["default"], trigger["required"]),
+                         ("choice", ["manual", "schedule"], "manual", False))
+
+    def test_trigger_input_reaches_only_the_guard_through_env(self):
+        self.assertEqual(steps_with("inputs.trigger"), [("generate.yml", "generate", "guard")])
+        guard = self.steps[1]
+        self.assertEqual(guard["env"]["RUN_TRIGGER"], "${{ inputs.trigger }}")
+        self.assertNotIn("${{", guard["run"])
+
+    def test_run_name_marks_an_external_schedule_dispatch_with_the_guard_marker(self):
+        # The REST API returns no inputs; the guard reads the run-name (display_title) instead.
+        marker, plain = CFG["scheduledDispatchTitle"], self.gen["name"]
+        self.assertEqual(self.gen["run-name"], "${{ inputs.trigger == 'schedule' && '" + marker
+                         + "' || '" + plain + "' }}")
+
+    def test_worker_crons_match_the_github_crons(self):
+        # PDL-117: the Worker fires both slots; GitHub's crons stay as the fallback.
+        worker = tomllib.loads((ROOT / "workers/schedule-trigger/wrangler.toml").read_text(encoding="utf-8"))
+        days = {"1,3,5": "MON,WED,FRI"}
+        github = sorted(" ".join([*c["cron"].split()[:4], days[c["cron"].split()[4]]])
+                        for c in triggers(self.gen)["schedule"])
+        self.assertEqual(sorted(worker["triggers"]["crons"]), github)
+        self.assertEqual(worker["vars"]["WORKFLOW"], CFG["workflowFile"])
+        self.assertEqual(worker["vars"]["REF"], CFG["baseBranch"])
+        self.assertIs(worker["workers_dev"], False)  # no public URL: the Worker runs only on its cron
+
     def test_cap_input_reaches_only_the_paid_step_through_env(self):
         inputs = triggers(self.gen)["workflow_dispatch"]["inputs"]
-        self.assertEqual(set(inputs), {"cap_usd"})
+        self.assertEqual(set(inputs), {"cap_usd", "trigger"})
         self.assertIs(inputs["cap_usd"]["required"], False)
         self.assertEqual(steps_with("inputs.cap_usd"),
                          [("generate.yml", "generate", "generate")])  # the paid step

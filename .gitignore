@@ -51,3 +51,6 @@ pipeline/out/
 
 # F1-04 fixture build (make fixture-check)
 dist-fixtures/
+
+# Wrangler local state (PDL-117 Worker)
+.wrangler/
