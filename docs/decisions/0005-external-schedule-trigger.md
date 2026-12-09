@@ -2,9 +2,9 @@
 
 | ADR-0005 | Detail |
 | --- | --- |
-| State | proposed |
+| State | `approved` |
 | Opened | 2026-12-07 |
-| Decided | — |
+| Decided | 2026-12-09 (Filipe, after the first Worker-started slot) |
 | Owner | Repository owner |
 | Index ID | ADR-005 |
 | Related issues | PDL-117 (#117), PDL-42 (F2-09) |
@@ -50,7 +50,7 @@ New technology (AGENTS.md §5):
 - Guard, workflow and Worker tests: `tests/test_run_guard.py` (`ExternalTrigger`), `tests/test_workflows.py` (trigger input, run-name, Worker crons equal to the workflow's), `tests/schedule-trigger.test.mjs` (the request, errors without the token, no HTTP handler). PDL-117 PR.
 - `npx wrangler@4.166.0 deploy --dry-run` bundled the Worker with the four variables and no warning.
 - Cloudflare's limits and pricing pages (cron triggers per account, Free plan request and CPU limits, Workers Logs allowance), read on 2026-12-07.
-- A slot observed after the owner's deploy: none yet.
+- First slot after the owner's deploy, Wednesday 2026-12-09: the Worker's 06:17 Brasília cron dispatched run 48269224873, which published the edition (App PR #125 merged by itself at 06:22); the 08:47 backup dispatch (run 48294884990) stopped in the guard in 5 seconds with no paid call. [Publishing epic](../epics/publishing.md), "Reports".
 
 ## Review when
 

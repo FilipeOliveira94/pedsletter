@@ -5,11 +5,9 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 ## Now
 
 - **Open milestones:** [v0.3.0 Editions publish on schedule](https://github.com/FilipeOliveira94/pedsletter/milestone/3) (current), [v0.4.0 MVP proven in use](https://github.com/FilipeOliveira94/pedsletter/milestone/4), [v0.5.0 Browse and search editions](https://github.com/FilipeOliveira94/pedsletter/milestone/5).
-- **Live:** the site on `pedsletter.pages.dev`, deployed by Cloudflare Pages on each merge to `main`, not indexable. Two editions so far (2026-11-30 and 2026-12-04), each published by the GitHub App's PR with auto-merge.
-- **In progress:**
-  - [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42), the F2-09 trial of the production schedule. It stays open until a scheduled run publishes an edition (Filipe, 2026-12-04); the next slots are Monday 2026-12-07 at 06:17 and 08:47 Brasília.
-  - [PDL-117](https://github.com/FilipeOliveira94/pedsletter/issues/117), the external trigger: a Cloudflare Worker cron dispatches the scheduled runs (ADR-005, `proposed`). After it merges, Filipe creates the token and deploys the Worker (`docs/operations.md`, "External trigger"), then watches one slot; a Worker-started run that publishes also closes PDL-42.
-  - Done in the trial: the low-budget dispatch, the invalid-file PR, the failure notices, the backup's stop, the new API key, an App PR that merged by itself (2026-12-04, from a manual run) and the fork evidence. ADR-003 stays `proposed` until then.
+- **Live:** the site on `pedsletter.pages.dev`, deployed by Cloudflare Pages on each merge to `main`, not indexable. Four editions so far (2026-11-30, 12-04, 12-07 and 12-09), each published by the GitHub App's PR with auto-merge.
+- **External trigger live:** a Cloudflare Worker cron on the Workers Free plan dispatches the scheduled runs (ADR-005, `approved`). Its first slot, Wednesday 2026-12-09, published the edition at 06:17 Brasília, and its 08:47 backup stopped in the guard ([publishing](docs/epics/publishing.md), "Reports").
+- **In progress:** [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42), the F2-09 trial of the production schedule. It stays open until Friday 2026-12-11's slot (Filipe, 2026-12-09). ADR-003 stays `proposed` until it closes.
 
 ## Health
 
@@ -17,7 +15,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 | --- | --- | --- |
 | CI | green | `build`, `docs-lint`, `content`, `authorship` and `pr-text` on every PR |
 | Deploy | automatic | Cloudflare Pages on merge to `main`; rollback in `docs/operations.md` |
-| Generation | scheduled, started late or not at all | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47; GitHub started 1 of the 4 slots on 2026-12-02 and 2026-12-04, about 6 to 9 hours late; manual dispatch works; the Cloudflare Worker trigger (PDL-117) is built, not yet deployed |
+| Generation | scheduled, verified on one slot | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47, started by the Cloudflare Worker; GitHub's crons, which start late or not at all, stay as the fallback; manual dispatch works |
 | Spend | within cap | About US$0.19–0.28 a run measured; per-run cap US$1.00; US$30 a month for everything (ADR-004) |
 
 ## Waiting on Filipe
