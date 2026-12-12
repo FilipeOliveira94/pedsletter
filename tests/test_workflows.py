@@ -200,14 +200,18 @@ class Schedule(unittest.TestCase):
         assert (dom, month) == ("*", "*"), cron
         return int(hour) * 60 + int(minute), dow
 
-    def test_only_schedule_and_dispatch_trigger_it(self):
-        self.assertEqual(set(triggers(self.gen)), {"schedule", "workflow_dispatch"})
+    worker = tomllib.loads((ROOT / "workers/schedule-trigger/wrangler.toml").read_text(encoding="utf-8"))
+
+    def test_only_dispatch_triggers_it(self):
+        # GitHub's crons started hours late, one past midnight Brasília (a Saturday edition): the
+        # Worker is the only schedule.
+        self.assertEqual(set(triggers(self.gen)), {"workflow_dispatch"})
 
     def test_two_crons_monday_wednesday_friday_morning_then_a_backup_2_to_3_hours_later(self):
-        crons = [c["cron"] for c in triggers(self.gen)["schedule"]]
+        crons = self.worker["triggers"]["crons"]
         self.assertEqual(len(crons), 2)
         (first, d1), (second, d2) = sorted(self.minutes(c) for c in crons)
-        self.assertEqual((d1, d2), ("1,3,5", "1,3,5"))
+        self.assertEqual((d1, d2), ("MON,WED,FRI", "MON,WED,FRI"))
         self.assertTrue(9 * 60 <= first < 15 * 60, crons)  # 06:00 to 11:59 in Brasília (UTC-3)
         self.assertTrue(120 <= second - first <= 180, crons)
 
@@ -253,13 +257,9 @@ class Schedule(unittest.TestCase):
         self.assertEqual(self.gen["run-name"], "${{ inputs.trigger == 'schedule' && '" + marker
                          + "' || '" + plain + "' }}")
 
-    def test_worker_crons_match_the_github_crons(self):
-        # PDL-117: the Worker fires both slots; GitHub's crons stay as the fallback.
-        worker = tomllib.loads((ROOT / "workers/schedule-trigger/wrangler.toml").read_text(encoding="utf-8"))
-        days = {"1,3,5": "MON,WED,FRI"}
-        github = sorted(" ".join([*c["cron"].split()[:4], days[c["cron"].split()[4]]])
-                        for c in triggers(self.gen)["schedule"])
-        self.assertEqual(sorted(worker["triggers"]["crons"]), github)
+    def test_worker_dispatches_this_workflow_on_main(self):
+        # PDL-117: the Worker fires both slots.
+        worker = self.worker
         self.assertEqual(worker["vars"]["WORKFLOW"], CFG["workflowFile"])
         self.assertEqual(worker["vars"]["REF"], CFG["baseBranch"])
         self.assertIs(worker["workers_dev"], False)  # no public URL: the Worker runs only on its cron

@@ -15,7 +15,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 | --- | --- | --- |
 | CI | green | `build`, `docs-lint`, `content`, `authorship` and `pr-text` on every PR |
 | Deploy | automatic | Cloudflare Pages on merge to `main`; rollback in `docs/operations.md` |
-| Generation | scheduled, verified on one slot | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47, started by the Cloudflare Worker; GitHub's crons, which start late or not at all, stay as the fallback; manual dispatch works |
+| Generation | scheduled, verified on one slot | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47, started by the Cloudflare Worker, the only schedule (GitHub's crons removed 2026-12-12); manual dispatch works |
 | Spend | within cap | About US$0.19–0.28 a run measured; per-run cap US$1.00; US$30 a month for everything (ADR-004) |
 
 ## Waiting on Filipe

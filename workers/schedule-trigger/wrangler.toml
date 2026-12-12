@@ -8,9 +8,10 @@ compatibility_date = "2026-11-20"
 workers_dev = false
 preview_urls = false
 
-# Cloudflare crons run in UTC, like GitHub's. Day names, because Cloudflare numbers the days from
-# 1 = Sunday. These equal the crons of .github/workflows/generate.yml (tests/test_workflows.py):
-# 06:17 Brasília, and the 08:47 backup, which the run guard stops when the 06:17 run started.
+# The only schedule of .github/workflows/generate.yml, which has no cron of its own
+# (tests/test_workflows.py). Cloudflare crons run in UTC. Day names, because Cloudflare numbers the
+# days from 1 = Sunday. 06:17 Brasília, and the 08:47 backup, which the run guard stops when the
+# 06:17 run started.
 [triggers]
 crons = ["17 9 * * MON,WED,FRI", "47 11 * * MON,WED,FRI"]
 

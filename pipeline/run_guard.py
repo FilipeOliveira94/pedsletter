@@ -13,7 +13,7 @@ The first step of the `generate` job, before any network or paid step. It:
    second cron is a backup for a run GitHub dropped or delayed, not a retry, so each slot makes at
    most one paid run. A manual dispatch skips this check.
 
-A scheduled run is a `schedule` event (GitHub's crons) or a dispatch with the input
+A scheduled run is a `schedule` event (GitHub's crons, removed from the workflow on 2026-12-12) or a dispatch with the input
 `trigger=schedule` (RUN_TRIGGER), which the external trigger sends (PDL-117, a Cloudflare Worker).
 The REST API returns no run inputs, so an earlier such dispatch is recognised by its run-name,
 `scheduledDispatchTitle` in src/config/publishing.json. Run numbers are shared by every event of the
@@ -66,7 +66,7 @@ def branch_exists(gh: publish.GitHub, branch: str) -> bool:
     return status == 200
 
 
-TRIGGERS = ("", "manual", "schedule")  # RUN_TRIGGER: empty on GitHub's crons, else the dispatch input
+TRIGGERS = ("", "manual", "schedule")  # RUN_TRIGGER: empty on a `schedule` event (no cron left since 2026-12-12), else the dispatch input
 
 
 def is_scheduled(event: str, trigger: str) -> bool:

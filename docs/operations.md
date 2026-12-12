@@ -15,10 +15,7 @@ Something wrong is on the site, or a run is about to publish something wrong. In
 
 ## Schedule
 
-The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). Two things start the scheduled runs at those slots:
-
-- the external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below). Its runs are titled "Generate edition (external schedule)";
-- GitHub's own crons, kept as the fallback. GitHub may start them late, or drop them when busy: in the F2-09 trial (2026-12-02 and 2026-12-04), it started 1 of the 4 slots, about 6 to 9 hours late. Once the Worker's run started that day, a GitHub cron run stops in the guard.
+The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). The external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below), starts the scheduled runs; they are titled "Generate edition (external schedule)". The workflow has no GitHub cron: GitHub started its crons hours late or not at all, and on 2026-12-12 a Friday cron that started at 01:31 Brasília on Saturday passed the guard as a new day and published an extra edition, so the crons were removed.
 
 If the day's edition PR has not opened when you need it, check `gh run list --workflow generate.yml` for a scheduled run still queued or running, then dispatch by hand (below). When the manual run publishes, a scheduled run that starts later stops in the guard, because the edition or its branch exists; when it spends without publishing (no valid item, the cap), a later scheduled run is paid too, within the per-run cap.
 
@@ -26,11 +23,9 @@ The first step of every run, the run guard, sets the run date (Brasília) and en
 
 - `main` already has that day's edition, published or withdrawn;
 - the branch `edition/YYYY-MM-DD` exists (an open or parked edition PR, or a branch left by an earlier run);
-- for a scheduled run only (a GitHub cron run, or a dispatch with `trigger=schedule`): another scheduled run of either kind already ran that day, whatever its outcome. The backup is not a retry, so each slot makes at most one paid run.
+- for a scheduled run only (a dispatch with `trigger=schedule`): another scheduled run already ran that day, whatever its outcome. The backup is not a retry, so each slot makes at most one paid run.
 
 The job summary names the reason. After a failed scheduled run (the per-run cap, no valid item, an API error), nothing runs again until the next slot; dispatch by hand to try again the same day (below). A run that failed inside `publish` after creating its branch leaves the branch, which stops every later run of that day until it is deleted.
-
-GitHub turns off the schedule of a public repository after 60 days with no activity in it. Merged editions count as activity; if the schedule was turned off, `gh workflow enable generate.yml` turns it back on.
 
 ## Pause the schedule
 
@@ -51,7 +46,7 @@ gh pr close <number> --delete-branch     # the edition never reaches main
 
 ## External trigger
 
-A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons equal the workflow's (06:17 and 08:47 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
+A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons are the schedule (06:17 and 08:47 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
 
 Wrangler, Cloudflare's CLI, deploys it. It is not a project dependency: run it pinned through `npx` from `workers/schedule-trigger/`. `WRANGLER_SEND_METRICS=false` turns off its telemetry.
 
@@ -89,18 +84,18 @@ A few minutes after 06:17 (and 08:47):
 gh run list --workflow generate.yml --limit 5 --json displayTitle,event,createdAt,conclusion
 ```
 
-The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 08:47 run, and any GitHub cron run that day, end green in the guard ("scheduled run #N already ran").
+The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 08:47 run ends green in the guard ("scheduled run #N already ran").
 
-If no such run appears, the dispatch failed. GitHub's crons are still on as the fallback, and the 08:47 Worker cron tries again. To see why:
+If no such run appears, the dispatch failed. The 08:47 Worker cron tries again; if it fails too, there is no other schedule. To see why:
 
 - Cloudflare dashboard → Workers & Pages → `pedsletter-schedule-trigger` → Logs (Workers Logs, kept 7 days): each cron event with its "dispatched … HTTP 204" line or its error. Settings → Trigger Events → View events lists the last 100 cron events. `$W tail` streams the next ones live.
 - The error names GitHub's answer: `HTTP 401: Bad credentials` (token expired or revoked: renew it); `HTTP 403` or `HTTP 404` (the token lacks Actions write or this repository: create it again as above); `HTTP 422` (the workflow is disabled, or the input changed); `no answer` (GitHub or the network was down); `GITHUB_TOKEN not set` (the secret is missing).
 
-The Worker sends no alert of its own, so the check above is how a failure shows. Dispatch by hand if the day's edition is needed before a fallback run starts (below).
+The Worker sends no alert of its own, so the check above is how a failure shows. When both dispatches failed, dispatch by hand (below).
 
 ### Pause the external trigger
 
-To stop only the Worker and keep GitHub's crons (to stop everything, "Pause the schedule" above): Cloudflare dashboard → `pedsletter-schedule-trigger` → Settings → Trigger Events → delete both cron triggers. `$W deploy` restores them from `wrangler.toml`.
+To stop the scheduled runs and keep manual dispatch (to stop everything, "Pause the schedule" above): Cloudflare dashboard → `pedsletter-schedule-trigger` → Settings → Trigger Events → delete both cron triggers. `$W deploy` restores them from `wrangler.toml`.
 
 ### Renew the token
 
@@ -116,7 +111,7 @@ GitHub e-mails before a fine-grained token expires. Before the date:
 
    `active` means the token works on this repository. The next slot's run proves the write permission.
 
-If the token expired before you renewed it, the dispatches fail with HTTP 401 and GitHub's crons run in their place; renew as above. If it may have leaked: revoke it on the token page first, then create a new one and `secret put` it. A leaked token can dispatch this repository's workflows, manual runs included, and cancel, re-run or disable them. A manual run skips the guard's scheduled-run check, so until the day's edition or its branch exists, each such run is paid, bounded by the per-run cap and the API account's monthly limit (AGENTS.md §8). If it may have been used, also pause the schedule and check `gh run list --workflow generate.yml` for runs you did not start.
+If the token expired before you renewed it, the dispatches fail with HTTP 401 and no scheduled run starts; dispatch by hand and renew as above. If it may have leaked: revoke it on the token page first, then create a new one and `secret put` it. A leaked token can dispatch this repository's workflows, manual runs included, and cancel, re-run or disable them. A manual run skips the guard's scheduled-run check, so until the day's edition or its branch exists, each such run is paid, bounded by the per-run cap and the API account's monthly limit (AGENTS.md §8). If it may have been used, also pause the schedule and check `gh run list --workflow generate.yml` for runs you did not start.
 
 ### Remove the external trigger
 
@@ -124,7 +119,7 @@ If the token expired before you renewed it, the dispatches fail with HTTP 401 an
 $W delete                        # deletes the Worker, its crons and its secret
 ```
 
-Then delete the token on GitHub's fine-grained tokens page. GitHub's crons go on as the only schedule. Removing `workers/schedule-trigger/` from the repository is a separate PR.
+Then delete the token on GitHub's fine-grained tokens page. No schedule is left: editions come only from manual dispatch until another trigger replaces it. Removing `workers/schedule-trigger/` from the repository is a separate PR.
 
 ## Manual generation run
 
