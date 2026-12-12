@@ -1,21 +1,20 @@
 # Edition generation through the Claude API (F2-12, ADR-004), published by a
 # GitHub App PR that GitHub's auto-merge merges (F2-05, ADR-003).
 #
-# Triggers (F2-09): the schedule, Monday, Wednesday and Friday at 06:17 Brasília
-# time (09:17 UTC; Brasília has no daylight saving time), a backup at 08:47, and
-# manual dispatch; nothing else. GitHub runs both only from the default branch,
-# and may delay or drop a scheduled run when busy: the backup covers that. It is
-# not a retry: the run guard stops it when a scheduled run already ran that day,
-# whatever its outcome, so each slot makes at most one paid run. After a failed
-# run, the owner dispatches by hand (docs/operations.md). One run at a time: a
-# second one waits, it is not cancelled.
+# Triggers: workflow dispatch only. The schedule (F2-09), Monday, Wednesday and
+# Friday at 06:17 Brasília time (09:17 UTC; Brasília has no daylight saving
+# time) with a backup at 08:47, lives in the external trigger (PDL-117,
+# ADR-0005): a Cloudflare Worker (workers/schedule-trigger/) dispatches this
+# workflow at both slots with the input `trigger=schedule`. Such a run is named
+# by `run-name` and counts as a scheduled run in the guard. The backup is not a
+# retry: the guard stops it when a scheduled run already ran that day, whatever
+# its outcome, so each slot makes at most one paid run. After a failed run, the
+# owner dispatches by hand (docs/operations.md); a plain dispatch keeps
+# `manual`. One run at a time: a second one waits, it is not cancelled.
 #
-# External trigger (PDL-117, ADR-0005): GitHub started few scheduled runs in the
-# F2-09 trial, so a Cloudflare Worker (workers/schedule-trigger/) dispatches this
-# workflow at the same two slots with the input `trigger=schedule`. Such a run is
-# named by `run-name` and counts as a scheduled run in the guard, both for itself
-# and for later runs, so GitHub's crons, kept as the fallback, stop in the guard
-# once the Worker's run started that day. A plain dispatch keeps `manual`.
+# GitHub's own crons were removed (2026-12-12): they started hours late, and one
+# that started after midnight Brasília passed the guard as a new day and
+# published an edition on a Saturday.
 #
 # Job `generate` first runs the guard (pipeline/run_guard.py, read-only token):
 # it sets the run date (Brasília), and stops the run green, with nothing done,
@@ -64,9 +63,6 @@ name: Generate edition
 run-name: ${{ inputs.trigger == 'schedule' && 'Generate edition (external schedule)' || 'Generate edition' }}
 
 on:
-  schedule:
-    - cron: "17 9 * * 1,3,5"  # 06:17 Brasília, Mon/Wed/Fri: the run
-    - cron: "47 11 * * 1,3,5"  # 08:47 Brasília: the backup, 2 h 30 later
   workflow_dispatch:
     inputs:
       cap_usd:

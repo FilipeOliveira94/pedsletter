@@ -16,6 +16,7 @@ Runs the path from a validated edition file to the live site: App PR, auto-merge
 - 2026-11-30: Filipe accepted GitHub's documented notice rules for App PR checks and scheduled runs.
 - 2026-12-02: the upload page (F7-06, #71) is not planned: the App publishes every edition by itself.
 - 2026-12-07: a Cloudflare Worker cron starts the scheduled runs, because GitHub's scheduler started few of them in the F2-09 trial. It dispatches `generate.yml` on `main` at 06:17 and 08:47 Brasília with `trigger=schedule`, which the run guard counts as a scheduled run; GitHub's crons stay as the fallback. Its token is fine-grained, this repository and Actions read and write only, and lives only as a Worker secret. Cost none, on the Workers Free plan ([ADR-005](../decisions/0005-external-schedule-trigger.md), approved 2026-12-09 after its first slot; PDL-117). Operation: [`docs/operations.md`](../operations.md), "External trigger".
+- 2026-12-12: GitHub's crons are removed from `generate.yml`; the Worker is the only schedule (Filipe). Friday 2026-12-11's cron started at 01:31 Brasília on Saturday, the guard took it as a new day, and it published an extra 2026-12-12 edition (App PR #130), deleted in the same PR as the crons.
 
 ## Reports
 
@@ -36,9 +37,9 @@ Runs the path from a validated edition file to the live site: App PR, auto-merge
 ## Limitations
 
 - A failed scheduled run is not retried: the backup stops when a scheduled run already ran that day, so Filipe dispatches by hand after a failure.
-- GitHub starts this workflow's scheduled runs late or not at all (F2-09 trial above). A late run still publishes that day's edition; when both slots are dropped there is none, and Filipe dispatches by hand. The external trigger (PDL-117), live since 2026-12-09, starts the slots instead; GitHub's crons stay as the fallback.
-- External trigger: a failed run it started still counts as the day's scheduled run, so the backup and GitHub's crons stop in the guard and Filipe dispatches by hand, as after any failed scheduled run. A failed dispatch starts nothing and sends no alert: it shows as a missing "Generate edition (external schedule)" run and an error in Workers Logs. The token expires (about a year) and needs renewing; until it is, GitHub's crons are the only schedule.
-- The Worker's crons must change with the workflow's when the slots change (`tests/test_workflows.py` fails until they match), and a merged change to the Worker reaches Cloudflare only when Filipe deploys it.
+- The external trigger (PDL-117) is the only schedule: the workflow has no GitHub cron. When both Worker dispatches of a slot fail, there is no edition until Filipe dispatches by hand.
+- External trigger: a failed run it started still counts as the day's scheduled run, so the backup stops in the guard and Filipe dispatches by hand, as after any failed scheduled run. A failed dispatch starts nothing and sends no alert: it shows as a missing "Generate edition (external schedule)" run and an error in Workers Logs. The token expires (about a year) and needs renewing; until it is, no scheduled run starts.
+- The slots live in the Worker's `wrangler.toml` (`tests/test_workflows.py` checks them), and a merged change to the Worker reaches Cloudflare only when Filipe deploys it.
 - A failing check notifies the PR author, which is the App. The owner assignment notifies Filipe when the PR opens.
 
 ## Risks

@@ -1,14 +1,15 @@
 // External trigger for the generation schedule (PDL-117, ADR-0005).
 //
 // GitHub starts this repository's scheduled runs late or not at all (F2-09 trial), so a Cloudflare
-// Worker cron dispatches the Generate edition workflow at the same slots (wrangler.toml). The
-// dispatch carries trigger=schedule; the run guard (pipeline/run_guard.py) then counts the run as a
-// scheduled run, so a later GitHub cron run on the same Brasília day stops before any paid step.
+// Worker cron dispatches the Generate edition workflow at the schedule's slots (wrangler.toml); the
+// workflow has no cron of its own. The dispatch carries trigger=schedule; the run guard
+// (pipeline/run_guard.py) then counts the run as a scheduled run, so the backup stops before any
+// paid step once the first slot's run started that Brasília day.
 // The Worker only starts the workflow: it never sees the Anthropic key or the App key, and decides
 // nothing about what runs.
 //
 // No retry here: the second cron (the 08:47 backup) is the retry. A failed dispatch throws, so the
-// cron event is recorded as failed in Workers Logs; GitHub's own crons stay as the fallback.
+// cron event is recorded as failed in Workers Logs; when both fail, the owner dispatches by hand.
 // The token (GITHUB_TOKEN, a Worker secret) never reaches a log or an error message.
 // No fetch handler: the Worker has no HTTP route (and workers_dev = false).
 
