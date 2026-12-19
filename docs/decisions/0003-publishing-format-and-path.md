@@ -2,12 +2,12 @@
 
 | ADR-0003 | Detail |
 | --- | --- |
-| State | `proposed` |
+| State | `approved` |
 | Opened | 2026-11-15 |
-| Decided | — |
+| Decided | 2026-12-19 (Filipe, after the F2-09 trial closed in PDL-42) |
 | Owner | Filipe (product owner) |
 | Index ID | ADR-003 |
-| Related issues | F0-01, F0-05, F0-07, F0-09, F1-01, F2-01, F2-05, F2-07, F2-09, F2-11 to F2-13 |
+| Related issues | F0-01, F0-05, F0-07, F0-09, F1-01, F2-01, F2-05, F2-07, F2-09 (PDL-42), F2-11 to F2-13 |
 | Replaces | — |
 | Replaced by | — |
 
@@ -90,7 +90,15 @@ The first App PR, on 2026-11-30: Filipe dispatched Generate edition on `main` (r
 
 F2-19 (2026-11-30) widened the App's scope by one permission, Issues read and write (Filipe's decision of 2026-11-29). A run that drops an item or the edition opens one `gate-drop` issue for triage (`docs/operations.md`). The `report` job, in the same `publishing` environment, creates its own token with issues write only; the `publish` job's token keeps contents and pull requests. `pipeline/drop_report.py` sends only the run date and link and, per drop, rank, category, URL, check and reason, and runs the F1-06 names check on the issue text first; a hit sends nothing. The decision did not change.
 
-The state stays `proposed` until F2-09 runs the full trial (schedule, invalid file, fork, low budget, forced failure).
+F2-09 (PDL-42) ran the full trial from 2026-12-01 to 2026-12-18 ([publishing](../epics/publishing.md), "Reports"; PR #114):
+
+- Schedule: from 2026-12-09 the Cloudflare Worker of [ADR-0005](0005-external-schedule-trigger.md) dispatched the five Monday, Wednesday and Friday slots through 2026-12-18. Each 06:17 Brasília run published its edition through an App PR that merged by itself within about a minute (#125, #128, #133, #135, #136), and each 08:47 backup stopped in the guard.
+- Invalid file: an edition with no `artigos` failed `content`, its PR stayed open, and nothing reached the site.
+- Fork: covered by GitHub's documented rules and this repository's settings (no secrets for fork workflows, read-only token, only people with write access turn on auto-merge, no `pull_request_target`, environments limited to `main`, ruleset with no bypass), not by a live fork PR.
+- Low budget: a `cap_usd=0.01` dispatch stopped before its first request and opened no PR.
+- Forced failure: GitHub e-mailed Filipe the failure notice for both forced failures.
+
+Filipe approved the ADR on 2026-12-19. The schedule now comes from ADR-0005's external trigger, not from a cron in the workflow; the path from the App PR to the site is unchanged.
 
 ## Review when
 

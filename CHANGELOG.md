@@ -2,6 +2,14 @@
 
 Release notes per milestone, newest first, grouped by what a reader or the operator gets. Written when a milestone closes, from its closed issues (`~/.agents/claude/frameworks/epics.md`). The entries up to v0.2.0 were written at the epics migration (2026-12-02) from the merged PRs.
 
+## v0.3.0 Editions publish on schedule (2026-12-19)
+
+- **Schedule:** an edition comes out by itself on Monday, Wednesday and Friday at 06:17 Brasília. A Cloudflare Worker on the free plan starts the run, because GitHub's own scheduler started few runs on time; a backup at 08:47 stops when the day's edition exists, so each slot pays for at most one run. The first five slots, 2026-12-09 to 12-18, each published within about five minutes ([PDL-117](https://github.com/FilipeOliveira94/pedsletter/issues/117), PRs #118 and #131; [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42)).
+- **Trial of the publishing path:** an invalid edition stays parked in its PR with the site unchanged, a run with a tiny budget stops before spending, and GitHub's failure notices reach the owner. With that, ADR-003 (App PR with auto-merge) is approved ([PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42), PR #114).
+- **Drop report:** a run that drops an item or the edition opens one `gate-drop` issue with the run, the item and the failed check, and no model text ([PDL-46](https://github.com/FilipeOliveira94/pedsletter/issues/46), PR #95).
+- **Link previews:** a shared link shows the title, the AI-prefixed summary and the wordmark image ([PDL-121](https://github.com/FilipeOliveira94/pedsletter/issues/121), PR #122).
+- **Agent tooling:** required checks are no longer cancelled by PR edits ([PDL-109](https://github.com/FilipeOliveira94/pedsletter/issues/109), PR #110).
+
 ## v0.2.0 Distinct look on any screen (2026-11-30)
 
 - A violet identity in light and dark that follows the system setting, with self-hosted fonts and a wordmark made of four category blocks ([PDL-91](https://github.com/FilipeOliveira94/pedsletter/issues/91), PR #96).
