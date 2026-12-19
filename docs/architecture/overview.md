@@ -27,6 +27,7 @@ src/content/posts/    one .md file per edition
 src/components/       AI notice, wordmark, category badge and counts
 src/pages/            home, edition, about, notice, privacy, RSS, 404 (category and tag pages come with F3-11)
 src/markdown/         Sätteri plugins: HTML escape, dose marks, edition items
+src/calc/             calculator contract, unit catalog and runtime (PDL-53); one folder per calculator
 scripts/              format, content, link, authorship and site checks
 pipeline/             collector, generator, gate, publisher, run guard and drop report (Python)
 workers/              the Cloudflare Worker that dispatches the generation schedule (PDL-117); deployed by Filipe
@@ -35,7 +36,7 @@ docs/epics/           one doc per epic
 .github/workflows/    CI, the PR-text check and the generation job
 ```
 
-Calculator code (`src/calc/<id>/` with its `cases.json`) and the WHO LMS tables (`src/data/who/`) arrive with their epics. The plan called for `docs/adr/`; the repository uses `docs/decisions/`.
+The calculator engine is in `src/calc/` (PDL-53); each calculator's folder (`src/calc/<id>/` with its `cases.json`) and the WHO LMS tables (`src/data/who/`) arrive with their issues. The plan called for `docs/adr/`; the repository uses `docs/decisions/`.
 
 ## Content pipeline
 
@@ -153,6 +154,16 @@ No component, page, metadata or repository file names a professional or states a
 ## Calculators (phase 5 on, after gate G3)
 
 Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendered by the `<Calculator>` component. It is the only part of the site with JavaScript in the browser.
+
+A calculator is three files and no engine change (PDL-53): `src/calc/<id>/definition.ts` (a `defineCalculator` call), `src/calc/<id>/cases.json` (a `CaseFile`) and its page under `src/pages/calculadoras/`. There is no central list. The contract (`src/calc/contract.ts`) requires a unit from the closed catalog in `src/calc/units.ts` on every field, output and step, plus hard limits and a plausible range on every field. `defineCalculator` refuses at import what the types cannot express: ranges, ids, decimals and references. The runtime (`src/calc/runtime.ts`) is DOM-free and takes numbers. It returns one of these outcomes:
+
+- `suspended`: the calculator is suspended, and `compute` never runs.
+- `invalid`: a field is missing or outside its hard limits.
+- `confirm`: a field is implausible and not yet confirmed.
+- `failed`: `compute` threw or returned a non-finite value.
+- `result`: the full result. It is the only outcome that carries values.
+
+It formats with the decimal comma and never groups thousands. `make island-size` (CI `build` job) bundles each island (runtime plus definition) with Vite and fails above 30 000 bytes of gzip (`src/config/calculators.json`).
 
 | Aspect | Rule |
 | --- | --- |

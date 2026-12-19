@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate drop-report generate-dry help hooks install install-python dev build lint pr-paths publish run-guard site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate drop-report generate-dry help hooks install install-python island-size dev build lint pr-paths publish run-guard site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -34,6 +34,9 @@ build: ## Build the static site into dist/
 
 docs-lint: ## Check Markdown tables (no empty header)
 	python3 scripts/check_markdown_tables.py
+
+island-size: ## Bundle each calculator island and fail above the 30 kB gzip budget (PDL-53; needs make install)
+	node scripts/island_size.mjs
 
 lint: ## Type-check the project (astro check; a type error fails)
 	npm run check

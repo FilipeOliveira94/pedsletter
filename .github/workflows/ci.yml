@@ -51,6 +51,8 @@ jobs:
       # outside the Astro build.
       - run: make validate-posts
       - run: make lint
+      # PDL-53: each calculator island (runtime + definition) within 30 kB gzip.
+      - run: make island-size
       - run: make build
       # F1-03: noindex, notices, no <script>, no sitemap, robots.txt, _headers.
       - run: make site-check
