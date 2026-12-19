@@ -44,7 +44,7 @@ Runs the path from a validated edition file to the live site: App PR, auto-merge
   | Fri 2026-12-18 | 50264742311 → #136, merged 06:21 | 50288783456, stopped in the guard |
 
   Each backup ended in 10 to 18 seconds with `publish` and `report` skipped; the 12-18 log reads "run guard: src/content/posts/2026-12-18-resumo.md is already on main; nothing to do". The 2026-12-12 edition (#130) came from a late GitHub cron, not the Worker, and was deleted with the crons (#131, "Decisions").
-- 2026-12-19, F2-09 acceptance (PDL-42), each line against its evidence: schedule and manual dispatch only, the Worker slots above and run 47885576295; `concurrency` group `generate` without cancelling and `timeout-minutes` on every job, `generate.yml`; the backup exits, the runs above; a real edition with no manual edit, App PRs #125 to #136; invalid file parked, low budget, fork and forced-failure notice, the 2026-12-01 to 12-04 entry above. The fork line rests on GitHub's documented rules and the repository's settings, not on a live fork PR.
+- 2026-12-19, F2-09 acceptance (PDL-42), each line against its evidence: schedule and manual dispatch only, the Worker slots above and run 47885576295; `concurrency` group `generate` without cancelling and `timeout-minutes` on every job, `generate.yml`; the backup exits, the runs above; a real edition with no manual edit, App PRs #125, #128, #133, #135 and #136; invalid file parked, low budget, fork and forced-failure notice, the 2026-12-01 to 12-04 entry above. The fork line rests on GitHub's documented rules and the repository's settings, not on a live fork PR.
 
 ## Limitations
 
