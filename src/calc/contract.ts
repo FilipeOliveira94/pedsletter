@@ -114,22 +114,50 @@ function range(value: unknown): value is Range {
   return !!r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.min < r.max;
 }
 
-function unique(ids: readonly string[], what: string, fail: (msg: string) => never): void {
+// Field and output ids key plain objects (the values passed to compute and the
+// ones it returns), so an Object.prototype name such as "__proto__" is refused.
+const VALUE_ID = /^[a-z][a-zA-Z0-9]*$/;
+
+function unique(ids: readonly string[], what: string, fail: (msg: string) => never, pattern?: RegExp): void {
   const seen = new Set<string>();
   for (const id of ids) {
     if (!nonEmpty(id)) fail(`${what} with an empty id`);
+    if (pattern && (!pattern.test(id) || id in Object.prototype)) fail(`${what} id "${id}" must be camelCase and not an Object.prototype name`);
     if (seen.has(id)) fail(`duplicate ${what} id "${id}"`);
     seen.add(id);
   }
 }
 
+declare const checkedBrand: unique symbol;
+
+/** A definition that passed defineCalculator: the only kind evaluate() takes. */
+export type Calculator<F extends string = string, O extends string = string> = CalculatorDefinition<F, O> & {
+  readonly [checkedBrand]: true;
+};
+
+// The brand is type-only; this set is its run-time twin, so a plain object that
+// skipped defineCalculator never reaches compute.
+const DEFINED = new WeakSet<object>();
+
+export function isDefined(def: unknown): boolean {
+  return typeof def === "object" && def !== null && DEFINED.has(def);
+}
+
+// Frozen after the checks, so no later edit can break an invariant they proved.
+function deepFreeze(value: unknown): void {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const v of Object.values(value)) deepFreeze(v);
+}
+
 /**
- * Checks a definition and returns it unchanged. `const` type parameters keep the
- * field and output ids literal, so compute's argument and return are typed.
+ * Checks a definition, freezes it and returns it as a Calculator. `const` type
+ * parameters keep the field and output ids literal, so compute's argument and
+ * return are typed.
  */
 export function defineCalculator<const F extends string, const O extends string>(
   def: CalculatorDefinition<F, O>,
-): CalculatorDefinition<F, O> {
+): Calculator<F, O> {
   const fail = (msg: string): never => {
     throw new Error(`calculator "${String(def.id)}": ${msg}`);
   };
@@ -139,7 +167,7 @@ export function defineCalculator<const F extends string, const O extends string>
   if (typeof def.compute !== "function") fail("compute must be a function");
 
   if (!Array.isArray(def.fields) || def.fields.length === 0) fail("needs at least one field");
-  unique(def.fields.map((f) => f.id), "field", fail);
+  unique(def.fields.map((f) => f.id), "field", fail, VALUE_ID);
   for (const f of def.fields) {
     if (!nonEmpty(f.label)) fail(`field "${f.id}": empty label`);
     if (!isUnit(f.unit)) fail(`field "${f.id}": unit "${String(f.unit)}" is not in the catalog`);
@@ -151,7 +179,7 @@ export function defineCalculator<const F extends string, const O extends string>
   }
 
   if (!Array.isArray(def.outputs) || def.outputs.length === 0) fail("needs at least one output");
-  unique(def.outputs.map((o) => o.id), "output", fail);
+  unique(def.outputs.map((o) => o.id), "output", fail, VALUE_ID);
   for (const o of def.outputs) {
     if (!nonEmpty(o.label)) fail(`output "${o.id}": empty label`);
     if (!isUnit(o.unit)) fail(`output "${o.id}": unit "${String(o.unit)}" is not in the catalog`);
@@ -167,5 +195,7 @@ export function defineCalculator<const F extends string, const O extends string>
       fail(`reference "${r.id}": consulted must be a real YYYY-MM-DD date`);
     }
   }
-  return def;
+  deepFreeze(def);
+  DEFINED.add(def);
+  return def as Calculator<F, O>;
 }

@@ -4,7 +4,7 @@
 // before a page can show it. The type-level cases are in calc-contract.types.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defineCalculator } from "../src/calc/contract.ts";
+import { defineCalculator, isDefined } from "../src/calc/contract.ts";
 import { UNITS } from "../src/calc/units.ts";
 import demo from "./fixtures/calc/demo/definition.ts";
 
@@ -22,9 +22,10 @@ const field = (over) => ({ ...base().fields[0], ...over });
 const output = (over) => ({ ...base().outputs[0], ...over });
 const ref = (over) => ({ ...base().references[0], ...over });
 
-test("a valid definition and the fixture pass and come back unchanged", () => {
+test("a valid definition and the fixture pass and come back as the same object", () => {
   const def = base();
   assert.equal(defineCalculator(def), def);
+  assert.equal(def.fields[0].unit, "kg");
   assert.equal(demo.id, "demo");
 });
 
@@ -47,6 +48,10 @@ const invalid = [
   ["a field with a unit outside the catalog", { fields: [field({ unit: "mg/kg" })] }, /unit/],
   ["a field with an empty label", { fields: [field({ label: "" })] }, /label/],
   ["duplicate field ids", { fields: [field(), field()] }, /duplicate/],
+  ["a field id __proto__", { fields: [field({ id: "__proto__" })] }, /Object\.prototype/],
+  ["a field id constructor", { fields: [field({ id: "constructor" })] }, /Object\.prototype/],
+  ["a field id that is not camelCase", { fields: [field({ id: "Peso-kg" })] }, /camelCase/],
+  ["an output id toString", { outputs: [output({ id: "toString" })] }, /Object\.prototype/],
   ["a field without hard limits", { fields: [field({ hardLimits: undefined })] }, /hardLimits/],
   ["hard min equal to max", { fields: [field({ hardLimits: { min: 5, max: 5 } })] }, /hardLimits/],
   ["hard min above max", { fields: [field({ hardLimits: { min: 150, max: 0.3 } })] }, /hardLimits/],
@@ -72,6 +77,21 @@ for (const [name, over, message] of invalid) {
     assert.throws(() => defineCalculator({ ...base(), ...over }), message);
   });
 }
+
+test("a checked definition is frozen, so no later edit undoes a check", () => {
+  const def = defineCalculator(base());
+  assert.throws(() => { def.fields[0].hardLimits.min = NaN; }, TypeError);
+  assert.throws(() => { def.fields.push(field({ id: "altura" })); }, TypeError);
+  assert.throws(() => { def.status = "ativa"; }, TypeError);
+  assert.equal(def.fields[0].hardLimits.min, 0.3);
+});
+
+test("isDefined is true only for what defineCalculator returned", () => {
+  assert.equal(isDefined(defineCalculator(base())), true);
+  assert.equal(isDefined(base()), false);
+  assert.equal(isDefined(null), false);
+  assert.equal(isDefined("demo"), false);
+});
 
 test("the error names the calculator", () => {
   assert.throws(() => defineCalculator({ ...base(), outputs: [] }), /calculator "exemplo"/);

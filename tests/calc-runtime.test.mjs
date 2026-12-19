@@ -147,6 +147,33 @@ for (const [name, compute] of broken) {
   });
 }
 
+test("compute gets a frozen copy, so it cannot change the echoed inputs", () => {
+  const { def, calls } = calc({
+    compute: (values) => {
+      values.peso = 999; // throws: ES modules are strict and the copy is frozen
+      return { values: { razao: 1 }, steps: [] };
+    },
+  });
+  assert.deepEqual(evaluate(def, ok), { kind: "failed" });
+  assert.equal(calls.length, 1);
+  assert.ok(Object.isFrozen(calls[0]));
+});
+
+test("a definition that skipped defineCalculator never computes, even with NaN limits", () => {
+  const calls = [];
+  const raw = {
+    id: "cru",
+    title: "Cru",
+    status: "ativa",
+    fields: [{ id: "a", label: "A", unit: "kg", hardLimits: { min: NaN, max: NaN }, plausible: { min: NaN, max: NaN } }],
+    outputs: [{ id: "x", label: "X", unit: "kg", decimals: 1 }],
+    references: [],
+    compute: (v) => (calls.push(v), { values: { x: v.a }, steps: [] }),
+  };
+  assert.deepEqual(evaluate(raw, { a: 1e9 }), { kind: "failed" });
+  assert.equal(calls.length, 0);
+});
+
 test("the fixture calculator runs through the engine with no engine change", () => {
   const r = evaluate(demo, { a: 12.5, b: 33.3 });
   assert.equal(r.kind, "result");

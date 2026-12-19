@@ -2,12 +2,13 @@
 // It takes numbers (text parsing is the <Calculator> component's, PDL-54),
 // applies the gates in a fixed order and returns either a full result or no
 // values at all. No I/O: nothing here reads or sends anything (AGENTS.md §5).
+//   0. not made by defineCalculator           → failed (compute never runs)
 //   1. status "suspensa"                     → suspended (compute never runs)
 //   2. a missing, non-finite or out-of-hard-limit value → invalid, per field
 //   3. a value outside plausible, not confirmed → confirm, per field
 //   4. compute throws or returns a non-finite value → failed
 //   5. otherwise                              → result, each value with its unit
-import { validDecimals, type CalculatorDefinition } from "./contract.ts";
+import { isDefined, validDecimals, type Calculator } from "./contract.ts";
 import { isUnit, type Unit } from "./units.ts";
 
 export interface FieldError<F extends string> {
@@ -72,10 +73,12 @@ export function formatValue(value: number, decimals: number, unit: Unit): string
 }
 
 export function evaluate<F extends string, O extends string>(
-  def: CalculatorDefinition<F, O>,
+  def: Calculator<F, O>,
   values: Readonly<Partial<Record<F, unknown>>>,
   confirmed: ReadonlySet<F> = new Set(),
 ): Evaluation<F, O> {
+  // Only a definition defineCalculator checked: its ranges are proven finite.
+  if (!isDefined(def)) return { kind: "failed" };
   if (def.status !== "ativa") return { kind: "suspended" };
 
   const errors: FieldError<F>[] = [];
@@ -98,7 +101,8 @@ export function evaluate<F extends string, O extends string>(
   if (warnings.length > 0) return { kind: "confirm", warnings };
 
   try {
-    const { values: out, steps } = def.compute(checked);
+    // A frozen copy: compute cannot change the values echoed back below.
+    const { values: out, steps } = def.compute(Object.freeze({ ...checked }));
     const outputs = def.outputs.map((o) => {
       const value = out[o.id];
       return { id: o.id, label: o.label, value, unit: o.unit, text: formatValue(value, o.decimals, o.unit) };

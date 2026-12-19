@@ -3,6 +3,7 @@
 // refuse; if the contract ever accepts it, the directive is unused and lint
 // fails (ts2578). Nothing here runs.
 import { defineCalculator, type CaseFile, type NumericField, type OutputSpec, type Step } from "../src/calc/contract.ts";
+import { evaluate } from "../src/calc/runtime.ts";
 import type { Unit } from "../src/calc/units.ts";
 import demoCases from "./fixtures/calc/demo/cases.json";
 import demo from "./fixtures/calc/demo/definition.ts";
@@ -63,6 +64,20 @@ defineCalculator({
   references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-19" }],
   compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
 });
+
+// evaluate() takes only what defineCalculator returned.
+const plain = {
+  id: "cru",
+  title: "Cru",
+  status: "ativa",
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [],
+  compute: ({ peso }: { peso: number }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+} as const;
+// @ts-expect-error a plain object skipped defineCalculator's checks
+evaluate(plain, { peso: 70 });
+evaluate(typed, { peso: 70 });
 
 // The fixture's cases.json matches the cases contract.
 const cases: CaseFile = demoCases;
