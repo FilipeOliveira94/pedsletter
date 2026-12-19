@@ -1,0 +1,184 @@
+// Unit tests for the calculator runtime (PDL-53), run by `make test` with
+// Node's built-in runner; Node strips the types from the .ts sources. Every
+// path that must not show a result also asserts that compute never ran.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { defineCalculator } from "../src/calc/contract.ts";
+import { evaluate, formatNumber, formatValue } from "../src/calc/runtime.ts";
+import demo from "./fixtures/calc/demo/definition.ts";
+
+// weight: hard 0.3–150 kg, plausible 1–120 kg; height: hard 20–250 cm, plausible 40–220 cm.
+function calc({ status = "ativa", compute } = {}) {
+  const calls = [];
+  const def = defineCalculator({
+    id: "teste",
+    title: "Teste",
+    status,
+    fields: [
+      { id: "peso", label: "Peso", unit: "kg", hardLimits: { min: 0.3, max: 150 }, plausible: { min: 1, max: 120 } },
+      { id: "altura", label: "Altura", unit: "cm", hardLimits: { min: 20, max: 250 }, plausible: { min: 40, max: 220 } },
+    ],
+    outputs: [{ id: "razao", label: "Razão", unit: "kg/m²", decimals: 1 }],
+    references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-19" }],
+    compute: (values) => {
+      calls.push(values);
+      if (compute) return compute(values);
+      const m = values.altura / 100;
+      const razao = values.peso / (m * m);
+      return { values: { razao }, steps: [{ description: "Altura ao quadrado", value: m * m, unit: "m²", decimals: 2 }] };
+    },
+  });
+  return { def, calls };
+}
+
+const ok = { peso: 70, altura: 175 };
+
+test("valid values give a result with each output, step and input echoed with its unit", () => {
+  const { def, calls } = calc();
+  const r = evaluate(def, ok);
+  assert.equal(r.kind, "result");
+  assert.equal(calls.length, 1);
+  assert.deepEqual(r.outputs, [{ id: "razao", label: "Razão", value: 70 / 1.75 ** 2, unit: "kg/m²", text: "22,9 kg/m²" }]);
+  assert.deepEqual(r.inputs, [
+    { field: "peso", label: "Peso", value: 70, unit: "kg", text: "70 kg" },
+    { field: "altura", label: "Altura", value: 175, unit: "cm", text: "175 cm" },
+  ]);
+  assert.deepEqual(r.steps, [{ description: "Altura ao quadrado", value: 1.75 ** 2, unit: "m²", text: "3,06 m²" }]);
+});
+
+test("the input echo keeps the decimals that were typed", () => {
+  const { def } = calc();
+  const r = evaluate(def, { peso: 12.5, altura: 88.25 });
+  assert.deepEqual(r.inputs.map((i) => i.text), ["12,5 kg", "88,25 cm"]);
+});
+
+test("hard limits are inclusive", () => {
+  const { def, calls } = calc();
+  assert.equal(evaluate(def, { peso: 0.3, altura: 250 }, new Set(["peso", "altura"])).kind, "result");
+  assert.equal(evaluate(def, { peso: 150, altura: 20 }, new Set(["peso", "altura"])).kind, "result");
+  assert.equal(calls.length, 2);
+});
+
+const blocked = [
+  ["below the hard min", { peso: 0.29, altura: 175 }, [{ field: "peso", reason: "belowMin", limit: 0.3 }]],
+  ["above the hard max", { peso: 150.01, altura: 175 }, [{ field: "peso", reason: "aboveMax", limit: 150 }]],
+  ["zero", { peso: 0, altura: 175 }, [{ field: "peso", reason: "belowMin", limit: 0.3 }]],
+  ["a negative value", { peso: -70, altura: 175 }, [{ field: "peso", reason: "belowMin", limit: 0.3 }]],
+  ["NaN", { peso: NaN, altura: 175 }, [{ field: "peso", reason: "notFinite" }]],
+  ["Infinity", { peso: 70, altura: Infinity }, [{ field: "altura", reason: "notFinite" }]],
+  ["a missing field", { peso: 70 }, [{ field: "altura", reason: "missing" }]],
+  ["a string instead of a number", { peso: "70", altura: 175 }, [{ field: "peso", reason: "notFinite" }]],
+  [
+    "two bad fields at once",
+    { peso: 151, altura: 10 },
+    [
+      { field: "peso", reason: "aboveMax", limit: 150 },
+      { field: "altura", reason: "belowMin", limit: 20 },
+    ],
+  ],
+];
+
+for (const [name, values, errors] of blocked) {
+  test(`a value ${name} gives field errors, no result, and compute never runs`, () => {
+    const { def, calls } = calc();
+    const r = evaluate(def, values, new Set(["peso", "altura"]));
+    assert.deepEqual(r, { kind: "invalid", errors });
+    assert.equal(calls.length, 0);
+  });
+}
+
+test("a hard-limit error wins over an implausible value in another field", () => {
+  const { def, calls } = calc();
+  const r = evaluate(def, { peso: 130, altura: 300 });
+  assert.deepEqual(r, { kind: "invalid", errors: [{ field: "altura", reason: "aboveMax", limit: 250 }] });
+  assert.equal(calls.length, 0);
+});
+
+test("an implausible value asks for confirmation, and compute does not run", () => {
+  const { def, calls } = calc();
+  const r = evaluate(def, { peso: 130, altura: 175 });
+  assert.deepEqual(r, { kind: "confirm", warnings: [{ field: "peso", reason: "abovePlausible", limit: 120 }] });
+  assert.equal(calls.length, 0);
+});
+
+test("plausible limits are inclusive", () => {
+  const { def } = calc();
+  assert.equal(evaluate(def, { peso: 1, altura: 220 }).kind, "result");
+  assert.equal(evaluate(def, { peso: 120, altura: 40 }).kind, "result");
+});
+
+test("confirming only some implausible fields still asks for the rest", () => {
+  const { def, calls } = calc();
+  const values = { peso: 0.5, altura: 230 };
+  const r = evaluate(def, values, new Set(["peso"]));
+  assert.deepEqual(r, { kind: "confirm", warnings: [{ field: "altura", reason: "abovePlausible", limit: 220 }] });
+  assert.equal(calls.length, 0);
+  assert.equal(evaluate(def, values, new Set(["peso", "altura"])).kind, "result");
+  assert.equal(calls.length, 1);
+});
+
+test("a confirmation for a field that is plausible changes nothing", () => {
+  const { def } = calc();
+  assert.equal(evaluate(def, ok, new Set(["peso"])).kind, "result");
+});
+
+test("a suspended calculator never computes, even with valid values", () => {
+  const { def, calls } = calc({ status: "suspensa" });
+  assert.deepEqual(evaluate(def, ok), { kind: "suspended" });
+  assert.deepEqual(evaluate(def, { peso: -1 }), { kind: "suspended" });
+  assert.equal(calls.length, 0);
+});
+
+const broken = [
+  ["NaN", () => ({ values: { razao: NaN }, steps: [] })],
+  ["Infinity", () => ({ values: { razao: Infinity }, steps: [] })],
+  ["a missing output", () => ({ values: {}, steps: [] })],
+  ["a non-finite step", () => ({ values: { razao: 20 }, steps: [{ description: "x", value: NaN, unit: "kg", decimals: 1 }] })],
+  ["a step unit outside the catalog", () => ({ values: { razao: 20 }, steps: [{ description: "x", value: 1, unit: "mg", decimals: 1 }] })],
+  ["a step with bad decimals", () => ({ values: { razao: 20 }, steps: [{ description: "x", value: 1, unit: "kg", decimals: 9 }] })],
+  ["a throw", () => { throw new Error("bug"); }],
+];
+
+for (const [name, compute] of broken) {
+  test(`a compute that returns ${name} fails with no partial result`, () => {
+    const { def, calls } = calc({ compute });
+    assert.deepEqual(evaluate(def, ok), { kind: "failed" });
+    assert.equal(calls.length, 1);
+  });
+}
+
+test("the fixture calculator runs through the engine with no engine change", () => {
+  const r = evaluate(demo, { a: 12.5, b: 33.3 });
+  assert.equal(r.kind, "result");
+  assert.deepEqual(r.outputs.map((o) => o.text), ["45,8 cm", "22,90 cm"]);
+});
+
+test("formatValue uses the decimal comma, fixed decimals and the unit", () => {
+  assert.equal(formatValue(1.8125, 2, "m²"), "1,81 m²");
+  assert.equal(formatValue(22.857, 1, "kg/m²"), "22,9 kg/m²");
+  assert.equal(formatValue(60, 2, "cm"), "60,00 cm");
+});
+
+test("formatNumber never groups thousands, so no result reads as an ambiguous 1.500", () => {
+  assert.equal(formatNumber(1500, 0), "1500");
+  assert.equal(formatNumber(1234567.891, 1), "1234567,9");
+});
+
+test("formatNumber rounds half away from zero on the decimal shown", () => {
+  assert.equal(formatNumber(2.345, 2), "2,35");
+  assert.equal(formatNumber(1.005, 2), "1,01");
+  assert.equal(formatNumber(0.125, 2), "0,13");
+  assert.equal(formatNumber(2.5, 0), "3");
+  assert.equal(formatNumber(-2.5, 0), "-3");
+});
+
+test("formatNumber never shows a negative zero", () => {
+  assert.equal(formatNumber(-0, 1), "0,0");
+  assert.equal(formatNumber(-0.001, 2), "0,00");
+});
+
+test("formatNumber refuses decimals outside 0–4 and non-finite values", () => {
+  assert.throws(() => formatNumber(1, 5), /decimals/);
+  assert.throws(() => formatNumber(1, -1), /decimals/);
+  assert.throws(() => formatNumber(NaN, 1), /finite/);
+});

@@ -1,0 +1,123 @@
+// Calculator runtime (PDL-53): the DOM-free half of every calculator island.
+// It takes numbers (text parsing is the <Calculator> component's, PDL-54),
+// applies the gates in a fixed order and returns either a full result or no
+// values at all. No I/O: nothing here reads or sends anything (AGENTS.md §5).
+//   1. status "suspensa"                     → suspended (compute never runs)
+//   2. a missing, non-finite or out-of-hard-limit value → invalid, per field
+//   3. a value outside plausible, not confirmed → confirm, per field
+//   4. compute throws or returns a non-finite value → failed
+//   5. otherwise                              → result, each value with its unit
+import { validDecimals, type CalculatorDefinition } from "./contract.ts";
+import { isUnit, type Unit } from "./units.ts";
+
+export interface FieldError<F extends string> {
+  readonly field: F;
+  readonly reason: "missing" | "notFinite" | "belowMin" | "aboveMax";
+  /** The hard limit crossed, for belowMin and aboveMax. */
+  readonly limit?: number;
+}
+
+export interface FieldWarning<F extends string> {
+  readonly field: F;
+  readonly reason: "belowPlausible" | "abovePlausible";
+  readonly limit: number;
+}
+
+export interface Shown {
+  readonly label: string;
+  readonly value: number;
+  readonly unit: Unit;
+  /** pt-BR text with the unit, e.g. "1,81 m²". */
+  readonly text: string;
+}
+
+export type Evaluation<F extends string, O extends string> =
+  | { readonly kind: "suspended" }
+  | { readonly kind: "invalid"; readonly errors: readonly FieldError<F>[] }
+  | { readonly kind: "confirm"; readonly warnings: readonly FieldWarning<F>[] }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "result";
+      readonly inputs: readonly (Shown & { readonly field: F })[];
+      readonly outputs: readonly (Shown & { readonly id: O })[];
+      readonly steps: readonly (Omit<Shown, "label"> & { readonly description: string })[];
+    };
+
+/** Most decimals an echoed input keeps; inputs are echoed as typed, not padded. */
+const ECHO_DECIMALS = 6;
+
+function format(value: number, min: number, max: number): string {
+  if (!Number.isFinite(value)) throw new Error("cannot format a value that is not finite");
+  // No grouping: "1.500" would read as 1,5 to a pt-BR eye (PDL-54 treats it as
+  // ambiguous). Intl rounds the shortest decimal form half away from zero, and
+  // signDisplay "negative" never shows "-0".
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: min,
+    maximumFractionDigits: max,
+    useGrouping: false,
+    signDisplay: "negative",
+  }).format(value);
+}
+
+/** A number with exactly `decimals` decimals (0 to 4) and the decimal comma. */
+export function formatNumber(value: number, decimals: number): string {
+  if (!validDecimals(decimals)) throw new Error("decimals must be an integer from 0 to 4");
+  return format(value, decimals, decimals);
+}
+
+/** formatNumber plus the unit: "1,81 m²". Throws on a unit outside the catalog. */
+export function formatValue(value: number, decimals: number, unit: Unit): string {
+  if (!isUnit(unit)) throw new Error("unit outside the catalog");
+  return `${formatNumber(value, decimals)} ${unit}`;
+}
+
+export function evaluate<F extends string, O extends string>(
+  def: CalculatorDefinition<F, O>,
+  values: Readonly<Partial<Record<F, unknown>>>,
+  confirmed: ReadonlySet<F> = new Set(),
+): Evaluation<F, O> {
+  if (def.status !== "ativa") return { kind: "suspended" };
+
+  const errors: FieldError<F>[] = [];
+  const warnings: FieldWarning<F>[] = [];
+  const checked = {} as Record<F, number>;
+  for (const f of def.fields) {
+    const v = values[f.id];
+    if (v === undefined || v === null) errors.push({ field: f.id, reason: "missing" });
+    else if (typeof v !== "number" || !Number.isFinite(v)) errors.push({ field: f.id, reason: "notFinite" });
+    else if (v < f.hardLimits.min) errors.push({ field: f.id, reason: "belowMin", limit: f.hardLimits.min });
+    else if (v > f.hardLimits.max) errors.push({ field: f.id, reason: "aboveMax", limit: f.hardLimits.max });
+    else {
+      checked[f.id] = v;
+      if (confirmed.has(f.id)) continue;
+      if (v < f.plausible.min) warnings.push({ field: f.id, reason: "belowPlausible", limit: f.plausible.min });
+      else if (v > f.plausible.max) warnings.push({ field: f.id, reason: "abovePlausible", limit: f.plausible.max });
+    }
+  }
+  if (errors.length > 0) return { kind: "invalid", errors };
+  if (warnings.length > 0) return { kind: "confirm", warnings };
+
+  try {
+    const { values: out, steps } = def.compute(checked);
+    const outputs = def.outputs.map((o) => {
+      const value = out[o.id];
+      return { id: o.id, label: o.label, value, unit: o.unit, text: formatValue(value, o.decimals, o.unit) };
+    });
+    const shownSteps = steps.map((s) => ({
+      description: s.description,
+      value: s.value,
+      unit: s.unit,
+      text: formatValue(s.value, s.decimals, s.unit),
+    }));
+    const inputs = def.fields.map((f) => {
+      const value = checked[f.id];
+      return { field: f.id, label: f.label, value, unit: f.unit, text: `${format(value, 0, ECHO_DECIMALS)} ${f.unit}` };
+    });
+    return { kind: "result", inputs, outputs, steps: shownSteps };
+  } catch {
+    // A throwing compute, or a missing or non-finite value, bad decimals or an
+    // unknown unit in its return: formatValue throws on each, and nothing
+    // partial is returned.
+    return { kind: "failed" };
+  }
+}
