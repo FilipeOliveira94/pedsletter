@@ -13,12 +13,12 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "0.4.10",
-    "astro": "7.4.13"
+    "@astrojs/markdown-satteri": "0.5.0",
+    "astro": "7.5.2"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "typescript": "6.0.3",
-    "vite": "8.4.0"
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
   }
 }
