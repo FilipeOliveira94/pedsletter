@@ -16,15 +16,6 @@ Attributes only. Scope and acceptance live in each GitHub issue; order lives in 
 | growth-charts | [PDL-105](https://github.com/FilipeOliveira94/pedsletter/issues/105) | [docs/epics/growth-charts.md](docs/epics/growth-charts.md) |
 | drug-dosing | [PDL-106](https://github.com/FilipeOliveira94/pedsletter/issues/106) | [docs/epics/drug-dosing.md](docs/epics/drug-dosing.md) |
 
-## v0.3.0 Editions publish on schedule
-
-Value: Editions come out by themselves three times a week, and every run that drops an item reports it. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/3))
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42) | Full trial and production schedule | publishing | infrastructure | v0.3.0 Editions publish on schedule | Hi/- | Sm/- | In progress |
-| [PDL-46](https://github.com/FilipeOliveira94/pedsletter/issues/46) | Drop report as a GitHub issue | publishing | infrastructure | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Md | Delivered |
-
 ## v0.4.0 MVP proven in use
 
 Value: Two weeks of real editions with spend measured, the main user's verdict, and gates G2 and G3 decided. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/4))
@@ -115,17 +106,34 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86) | Indexing | content-rules | visibility | - | Hi/- | Sm/- | Planned |
 
+### Maintenance
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDL-137](https://github.com/FilipeOliveira94/pedsletter/issues/137) | Align AGENTS.md with the external schedule and the label list | publishing | maintenance | - | Hi/- | Sm/- | Planned |
+
 ### Research
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-52](https://github.com/FilipeOliveira94/pedsletter/issues/52) | Free-tier model trial and fallback (conditional) | generation | research | - | Hi/- | Md/- | Planned |
 | [PDL-65](https://github.com/FilipeOliveira94/pedsletter/issues/65) | Real use | validation | research | - | Lo/- | Sm/- | Planned |
-| [PDL-109](https://github.com/FilipeOliveira94/pedsletter/issues/109) | Apply change-ledger lessons L100, L101, L103, L106 | publishing | maintenance | - | Hi/- | Sm/- | Planned |
 
 ## Delivered
 
 One table per closed milestone, newest first. Work delivered before v0.1.0 had no GitHub issue; it is in [`CHANGELOG.md`](CHANGELOG.md) and the frozen phase roadmap.
+
+### v0.3.0 Editions publish on schedule
+
+Value: Editions come out by themselves three times a week, and every run that drops an item reports it. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/3))
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42) | Full trial and production schedule | publishing | infrastructure | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-46](https://github.com/FilipeOliveira94/pedsletter/issues/46) | Drop report as a GitHub issue | publishing | infrastructure | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Md | Delivered |
+| [PDL-109](https://github.com/FilipeOliveira94/pedsletter/issues/109) | Apply change-ledger lessons L100, L101, L103, L106 | publishing | maintenance | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-117](https://github.com/FilipeOliveira94/pedsletter/issues/117) | External trigger for the generation schedule | publishing | fix | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-121](https://github.com/FilipeOliveira94/pedsletter/issues/121) | Link previews (Open Graph tags and image) | site | user-requested | v0.3.0 Editions publish on schedule | Hi/Hi | Sm/Sm | Delivered |
 
 ### v0.2.0 Distinct look on any screen
 
