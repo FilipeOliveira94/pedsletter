@@ -86,6 +86,11 @@ test("a checked definition is frozen, so no later edit undoes a check", () => {
   assert.equal(def.fields[0].hardLimits.min, 0.3);
 });
 
+test("a shallow-frozen fields list still gets its fields frozen", () => {
+  const def = defineCalculator({ ...base(), fields: Object.freeze([field()]) });
+  assert.throws(() => { def.fields[0].hardLimits.min = NaN; }, TypeError);
+});
+
 test("isDefined is true only for what defineCalculator returned", () => {
   assert.equal(isDefined(defineCalculator(base())), true);
   assert.equal(isDefined(base()), false);

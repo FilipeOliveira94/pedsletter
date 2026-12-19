@@ -144,10 +144,12 @@ export function isDefined(def: unknown): boolean {
 }
 
 // Frozen after the checks, so no later edit can break an invariant they proved.
-function deepFreeze(value: unknown): void {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return;
+// It walks into objects that were already frozen, whose children may not be.
+function deepFreeze(value: unknown, seen = new Set<object>()): void {
+  if (typeof value !== "object" || value === null || seen.has(value)) return;
+  seen.add(value);
   Object.freeze(value);
-  for (const v of Object.values(value)) deepFreeze(v);
+  for (const v of Object.values(value)) deepFreeze(v, seen);
 }
 
 /**
