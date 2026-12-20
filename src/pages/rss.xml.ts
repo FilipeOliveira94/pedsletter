@@ -1,7 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { avisos, doseAviso, feed, site } from "../config/site";
-import { DOSE } from "../lib/dose";
+import { avisos, DOSE, doseAviso, feed, site } from "../config/site";
 import { montarFeed } from "../lib/feed";
 
 // RSS feed (F1-08): the last published editions, each with the AI notice.

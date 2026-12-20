@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import AvisoIA from "../components/AvisoIA.astro";
+import ComDoses from "../components/ComDoses.astro";
 import Contagem from "../components/Contagem.astro";
 import Base from "../layouts/Base.astro";
 import { site } from "../config/site";
@@ -31,12 +32,12 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
             <li class="cartao">
               <div class="miolo">
                 <h3>
-                  <a href={`/edicoes/${e.id}/`}>{e.data.titulo}</a>
+                  <a href={`/edicoes/${e.id}/`}><ComDoses texto={e.data.titulo} /></a>
                 </h3>
                 <p class="meta">
                   {formatarData(e.data.data)} · {formatarDiaSemana(e.data.data)}
                 </p>
-                <p class="resumo">{e.data.resumo}</p>
+                <p class="resumo"><ComDoses texto={e.data.resumo} /></p>
                 <Contagem artigos={e.data.artigos} />
               </div>
             </li>
