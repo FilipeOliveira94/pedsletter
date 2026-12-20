@@ -25,8 +25,10 @@ test("the fixture island bundles the runtime and measures under the budget", asy
   const [demo] = await measure(root, findDefinitions(root).filter((d) => d.id === "demo"));
   assert.ok(demo.gzipBytes > 0);
   assert.ok(demo.gzipBytes < config.islandBudgetGzipBytes);
-  // The runtime and the definition are both in the bundle, minified.
+  // The runtime, the DOM layer (PDL-54) and the definition are all in the bundle, minified.
   assert.match(demo.code, /suspended/);
+  assert.match(demo.code, /Confirmar e calcular/);
+  assert.match(demo.code, /data-calculator/);
   assert.match(demo.code, /Comprimento A/);
   assert.doesNotMatch(demo.code, /\n\s+/);
 });

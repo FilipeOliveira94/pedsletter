@@ -59,6 +59,10 @@ jobs:
       # F1-04: the fixture editions, built apart into dist-fixtures/ (never
       # deployed), pass the same site check plus the edition-page checks.
       - run: make fixture-check
+      # PDL-54: the <Calculator> fixture pages in Chromium, keyboard only, with
+      # axe and the calculator CSP; also checks that dist/ ships no script.
+      - run: npx playwright install --with-deps chromium
+      - run: make calc-browser
 
   docs-lint:
     name: docs-lint

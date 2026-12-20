@@ -27,7 +27,7 @@ src/content/posts/    one .md file per edition
 src/components/       AI notice, wordmark, category badge and counts
 src/pages/            home, edition, about, notice, privacy, RSS, 404 (category and tag pages come with F3-11)
 src/markdown/         Sätteri plugins: HTML escape, dose marks, edition items
-src/calc/             calculator contract, unit catalog and runtime (PDL-53); one folder per calculator
+src/calc/             calculator contract, unit catalog, runtime (PDL-53), parser and DOM layer (PDL-54); one folder per calculator
 scripts/              format, content, link, authorship and site checks
 pipeline/             collector, generator, gate, publisher, run guard and drop report (Python)
 workers/              the Cloudflare Worker that dispatches the generation schedule (PDL-117); deployed by Filipe
@@ -163,7 +163,9 @@ A calculator is three files and no engine change (PDL-53): `src/calc/<id>/defini
 - `failed`: `compute` threw or returned a non-finite value.
 - `result`: the full result. It is the only outcome that carries values.
 
-It formats with the decimal comma and never groups thousands. `make island-size` (CI `build` job) bundles each island (runtime plus definition) with Vite and fails above 30 000 bytes of gzip (`src/config/calculators.json`).
+It formats with the decimal comma and never groups thousands. `make island-size` (CI `build` job) bundles each island (the DOM layer, the runtime and one definition) with Vite and fails above 30 000 bytes of gzip (`src/config/calculators.json`).
+
+The `<Calculator>` component (`src/components/Calculator.astro`, PDL-54) renders the form from the definition at build time: label, unit, field, error slot, the confirmation box and the result region. It has no script of its own. The page adds a module script that imports the definition module and calls `mountCalculator` (`src/calc/mount.ts`). That DOM layer parses each field (`src/calc/parse.ts`: `12,5` and `12.5` alike, `3.450` refused as ambiguous, a comma always decimal), hands the numbers to `evaluate()` and shows its outcome. The fields stay disabled until it mounts, and inputs have no `name`. `astro.config.mjs` never inlines a script, so a calculator page only loads `/_astro/*.js` and works under `script-src 'self'`. `make calc-browser` (CI `build` job) drives the fixture pages that only `--mode fixtures` builds (`tests/fixtures/calc/pagina/`) in Chromium, with the keyboard only, axe and that policy, and checks that `dist/` has no script.
 
 | Aspect | Rule |
 | --- | --- |

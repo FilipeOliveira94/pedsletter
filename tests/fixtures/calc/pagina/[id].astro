@@ -1,0 +1,43 @@
+---
+// Fixture pages for the <Calculator> browser test (PDL-54), under
+// /teste/calculadoras/<id>/. astro.config.mjs injects this route only in
+// `astro build --mode fixtures` (make fixture-check), so the production build
+// has no such page and no script. The script imports each definition module
+// directly, as a real calculator page does (Calculator.astro).
+//   demo          the fictional calculator of tests/fixtures/calc/demo
+//   suspensa      a suspended one: disabled, with its notice
+//   nao-definida  a copy of demo that skipped defineCalculator (a spread drops
+//                 the PDL-53 mark): evaluate() refuses it, so it stays disabled
+import Calculator from "../../../../src/components/Calculator.astro";
+import type { Calculator as Definition } from "../../../../src/calc/contract.ts";
+import Base from "../../../../src/layouts/Base.astro";
+import demo from "../demo/definition.ts";
+import suspensa from "./suspensa.ts";
+
+export function getStaticPaths() {
+  return [{ params: { id: "demo" } }, { params: { id: "suspensa" } }, { params: { id: "nao-definida" } }];
+}
+
+const pages: Record<string, Definition> = {
+  demo,
+  suspensa,
+  "nao-definida": { ...demo, id: "nao-definida", title: "Não definida (fictícia)" } as Definition,
+};
+const definition = pages[Astro.params.id ?? ""] ?? demo;
+---
+
+<Base title={definition.title}>
+  <h1>{definition.title}</h1>
+  <Calculator definition={definition} />
+</Base>
+
+<script>
+  import type { Calculator as Definition } from "../../../../src/calc/contract.ts";
+  import { mountCalculator } from "../../../../src/calc/mount.ts";
+  import demo from "../demo/definition.ts";
+  import suspensa from "./suspensa.ts";
+
+  mountCalculator(demo);
+  mountCalculator(suspensa);
+  mountCalculator({ ...demo, id: "nao-definida" } as Definition);
+</script>

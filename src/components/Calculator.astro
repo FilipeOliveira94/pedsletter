@@ -1,0 +1,179 @@
+---
+// <Calculator> (PDL-54): the form of one calculator, rendered at build time
+// from its definition (src/calc/<id>/definition.ts). It has no script of its
+// own: the page adds a module script that imports the same definition module
+// and calls mountCalculator (src/calc/mount.ts), because the defineCalculator
+// mark does not survive props:
+//   <Calculator definition={imc} />
+//   <script>
+//     import imc from "../../calc/imc/definition.ts";
+//     import { mountCalculator } from "../../calc/mount.ts";
+//     mountCalculator(imc);
+//   </script>
+// Until it mounts (or without JavaScript, or when the calculator is suspended)
+// the fields stay disabled. Inputs have no name, so even a forced submit sends
+// no typed value anywhere (AGENTS.md §5).
+import type { Calculator } from "../calc/contract";
+import { messages } from "../calc/messages";
+import { UNITS } from "../calc/units";
+
+interface Props {
+  definition: Calculator;
+}
+
+const { definition: def } = Astro.props;
+const p = `calc-${def.id}`;
+const suspended = def.status !== "ativa";
+---
+
+<section class="calculadora" data-calculator={def.id} aria-label={def.title}>
+  <p class="calc-aviso" data-role="notice">{suspended ? messages.suspended : messages.needsJs}</p>
+  <form class="calc-form" novalidate data-role="form">
+    <fieldset class="calc-campos" disabled data-role="fields">
+      {
+        def.fields.map((f) => (
+          <div class="calc-campo">
+            <label for={`${p}-${f.id}`}>
+              {f.label}
+              <span class="sr-only">{messages.unitSpoken(UNITS[f.unit].spoken)}</span>
+            </label>
+            <span class="calc-entrada">
+              <input
+                id={`${p}-${f.id}`}
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                data-field={f.id}
+              />
+              <span class="calc-unidade" aria-hidden="true">
+                {f.unit}
+              </span>
+            </span>
+            <p class="calc-erro" id={`${p}-${f.id}-msg`} data-role="message" data-for={f.id} hidden />
+          </div>
+        ))
+      }
+      <button class="calc-botao" type="submit">{messages.submit}</button>
+    </fieldset>
+    <div class="calc-confirmar" data-role="confirm" hidden>
+      <p>{messages.confirmIntro}</p>
+      <ul data-role="warnings"></ul>
+      <button class="calc-botao" type="button" data-role="confirm-button">{messages.confirmButton}</button>
+    </div>
+  </form>
+  <p class="sr-only" role="status" data-role="status"></p>
+  <div class="calc-resultado" data-role="result" hidden>
+    <h2>{messages.resultHeading}</h2>
+    <dl data-role="outputs"></dl>
+    <h3>{messages.inputsHeading}</h3>
+    <ul data-role="inputs"></ul>
+    <h3>{messages.stepsHeading}</h3>
+    <ol data-role="steps"></ol>
+  </div>
+</section>
+
+<style>
+  .calculadora {
+    max-width: 40rem;
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .calc-aviso {
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--superficie);
+  }
+  .calc-aviso:empty {
+    display: none;
+  }
+  .calc-campos {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .calc-campo {
+    margin: 0 0 1rem;
+  }
+  .calc-campo label {
+    display: block;
+    font-weight: 600;
+  }
+  .calc-entrada {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .calc-entrada input {
+    width: 9rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--suave);
+    border-radius: 6px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: inherit;
+  }
+  .calc-entrada input[aria-invalid="true"] {
+    border-color: var(--alerta);
+    border-width: 2px;
+  }
+  .calc-erro {
+    margin: 0.3rem 0 0;
+    color: var(--alerta);
+  }
+  .calc-botao {
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--destaque);
+    color: var(--fundo);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .calc-botao:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .calc-form input:focus-visible,
+  .calc-botao:focus-visible {
+    outline: 3px solid var(--foco);
+    outline-offset: 2px;
+  }
+  .calc-confirmar,
+  .calc-resultado {
+    margin: 1.25rem 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--superficie);
+  }
+  .calc-resultado h2 {
+    margin-top: 0;
+  }
+  .calc-resultado dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+  }
+  .calc-resultado dt {
+    font-weight: 600;
+  }
+  .calc-resultado dd {
+    margin: 0;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
