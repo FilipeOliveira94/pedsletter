@@ -128,6 +128,25 @@ function unique(ids: readonly string[], what: string, fail: (msg: string) => nev
   }
 }
 
+/**
+ * The rules for a list of published sources, shared by a definition and its
+ * cases.json (cases.ts): at least one, unique ids, a citation, an https url and
+ * a real date consulted. `fail` throws with the caller's context.
+ */
+export function checkReferences(refs: unknown, fail: (msg: string) => never): asserts refs is readonly Reference[] {
+  if (!Array.isArray(refs) || refs.length === 0) fail("needs at least one reference");
+  const list = refs as readonly Reference[];
+  // A null entry has no id, so unique() fails on it before the loop reads it.
+  unique(list.map((r) => r?.id as string), "reference", fail);
+  for (const r of list) {
+    if (!nonEmpty(r.citation)) fail(`reference "${r.id}": empty citation`);
+    if (typeof r.url !== "string" || !r.url.startsWith("https://")) fail(`reference "${r.id}": url must be https`);
+    if (typeof r.consulted !== "string" || !realDate(r.consulted)) {
+      fail(`reference "${r.id}": consulted must be a real YYYY-MM-DD date`);
+    }
+  }
+}
+
 declare const checkedBrand: unique symbol;
 
 /** A definition that passed defineCalculator: the only kind evaluate() takes. */
@@ -188,15 +207,7 @@ export function defineCalculator<const F extends string, const O extends string>
     if (!validDecimals(o.decimals)) fail(`output "${o.id}": decimals must be an integer from 0 to ${MAX_DECIMALS}`);
   }
 
-  if (!Array.isArray(def.references) || def.references.length === 0) fail("needs at least one reference");
-  unique(def.references.map((r) => r.id), "reference", fail);
-  for (const r of def.references) {
-    if (!nonEmpty(r.citation)) fail(`reference "${r.id}": empty citation`);
-    if (typeof r.url !== "string" || !r.url.startsWith("https://")) fail(`reference "${r.id}": url must be https`);
-    if (typeof r.consulted !== "string" || !realDate(r.consulted)) {
-      fail(`reference "${r.id}": consulted must be a real YYYY-MM-DD date`);
-    }
-  }
+  checkReferences(def.references, fail);
   deepFreeze(def);
   DEFINED.add(def);
   return def as Calculator<F, O>;

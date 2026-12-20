@@ -15,7 +15,8 @@ import { build } from "vite";
 
 const RUNTIME = "src/calc/runtime.ts";
 const MOUNT = "src/calc/mount.ts";
-const SOURCES = [
+/** Where calculators live; the case runner (PDL-55) scans the same folders. */
+export const SOURCES = [
   { dir: "src/calc", fixture: false },
   { dir: "tests/fixtures/calc", fixture: true },
 ];
