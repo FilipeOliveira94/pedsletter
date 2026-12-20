@@ -2,15 +2,18 @@
 // AI text in an edition title, summary or item title, with each dose marked as
 // in the body (PDL-107, F1-04): dotted underline, hover text and the visible
 // "confira no artigo". Each part is an escaped text expression, never set:html,
-// so markup the model wrote stays text. No script.
+// so markup the model wrote stays text. No script. The text is cleaned as the
+// plain-text marks clean it (limparXml), so a control character inside a dose
+// cannot leave it marked in the <title> and bare here.
 import { DOSE, doseAviso } from "../config/site";
 import { partirDoses } from "../lib/dose";
+import { limparXml } from "../lib/feed";
 
 interface Props {
   texto: string;
 }
 
-const partes = partirDoses(Astro.props.texto, DOSE);
+const partes = partirDoses(limparXml(Astro.props.texto), DOSE);
 ---
 
 {

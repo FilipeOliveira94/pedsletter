@@ -36,8 +36,8 @@ export function escaparXml(texto: string): string {
 }
 
 // A title or summary is AI text: each dose gets the visible mark as plain text
-// (F1-08; titles and the page <title>, PDL-107). The
-// text is cleaned first, so a character dropped later cannot hide a dose.
+// (F1-08; the feed title and the page <title>, PDL-107). The text is cleaned
+// first, so a character dropped later cannot hide a dose.
 export function marcarDoses(texto: string, dose: RegExp, aviso: string): string {
   if (!dose.global) throw new Error("the dose regex must be global");
   return limparXml(texto).replace(dose, (m) => `${m} (${aviso})`);

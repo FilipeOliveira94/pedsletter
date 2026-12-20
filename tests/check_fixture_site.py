@@ -185,7 +185,7 @@ def check(dist: Path) -> list[str]:
         need(plain in corpo, f"edition: plain text {plain!r} missing or altered")
     # Every dose span on the page sits in a region checked here (PDL-107).
     all_doses, _ = dose_marks(page, mark)
-    need(len(all_doses) == 6, f"edition: {len(all_doses)} dose marks on the page, expected 6 {all_doses}")
+    need(len(all_doses) == 7, f"edition: {len(all_doses)} dose marks on the page, expected 7 {all_doses}")
 
     # Edition title and item titles (PDL-107): the dose marked as in the body;
     # the date and the plain count beside it left alone.
@@ -194,10 +194,13 @@ def check(dist: Path) -> list[str]:
     need(texts == ["20 mg/kg/dia"] and ok, f"edition: <h1> dose marks {texts}")
     need("Edição de teste de 16/11/2026: <span" in h1 and "</span> em 120 crianças</h1>" in h1,
          "edition: <h1> plain text missing or altered")
-    for name, start, end in (("contents list", '<nav class="indice"', "</nav>"),
-                             ("sources list", '<ul class="fontes">', "</ul>")):
+    # The second source's title holds "3\x01 mg": the control character is
+    # dropped, as in the plain-text marks, and the dose is marked, not hidden.
+    for name, start, end, expected in (("contents list", '<nav class="indice"', "</nav>", ["5 mg/kg"]),
+                                       ("sources list", '<ul class="fontes">', "</ul>", ["5 mg/kg", "3 mg"])):
         texts, ok = dose_marks(region(page, start, end), mark)
-        need(texts == ["5 mg/kg"] and ok, f"edition: {name} item title dose marks {texts}")
+        need(texts == expected and ok, f"edition: {name} item title dose marks {texts}")
+    need("\x01" not in page, "edition: a control character from a title reached the page")
     title = re.search(r"<title>([^<]*)</title>", page)
     need(title is not None and title.group(1)
          == f"Edição de teste de 16/11/2026: 20 mg/kg/dia ({mark}) em 120 crianças · PedsLetter",
