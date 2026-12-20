@@ -1,6 +1,6 @@
 # PedsLetter
 
-AI-generated summaries of pediatric literature, guidelines, alerts and news, and of general medicine that affects pediatrics, published three times a week. A reference section for pediatricians (calculators, growth charts and other material) comes in later phases. A personal-use project with no sign-up, no e-mail and no ads; the only running cost is the Claude API, up to US$30 a month.
+AI-generated summaries of pediatric literature, guidelines, alerts and news, and of general medicine that affects pediatrics, published three times a week. A reference section for pediatricians (calculators, growth charts and other material) comes in later phases. A personal-use project with no sign-up, no e-mail and no ads; the running costs are the Claude API, up to US$30 a month, and the domain, about R$40 a year.
 
 > **Aviso.** Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. Confira sempre a fonte original.
 >
@@ -31,7 +31,7 @@ The site is not indexable: every page carries `noindex` and there is no sitemap.
 | MVP in use: two weeks of editions and the main user's verdict | Next (v0.4.0) | `validation` |
 | Category and tag pages, search and theme toggle | Next (v0.5.0) | `site` |
 | Drug-free calculators, growth charts and reference material | Later, after gate G3 | `reference-section`, `growth-charts` |
-| Domain, clinical review, association with a physician, indexing and drug calculators | Future, only with an explicit decision | `content-rules`, `drug-dosing`, `site` |
+| Domain setup (bought 2026-12-19), clinical review, association with a physician, indexing and drug calculators | Future, only with an explicit decision | `content-rules`, `drug-dosing`, `site` |
 
 ## 🧱 Stack
 
@@ -42,7 +42,7 @@ The site is not indexable: every page carries `noindex` and there is no sitemap.
 | Repository and CI | GitHub, public repository, GitHub Actions | Free |
 | Analytics | None for now (F1-09 withdrawn); any future analytics stays cookieless | Free |
 | Generation | A GitHub Actions script that calls the Claude API (Haiku 5.5 to search, Sonnet 5.5 to write), Monday, Wednesday and Friday mornings ([ADR-004](docs/decisions/0004-generation-by-claude-api.md)) | Up to US$30 a month; about US$0.19–0.28 a run measured |
-| Domain | `pedsletter.com.br` | Paid; with the public release |
+| Domain | `pedsletter.com.br` ([ADR-006](docs/decisions/0006-domain-registration.md)) | About R$40 a year |
 
 Details in [`docs/architecture/overview.md`](docs/architecture/overview.md).
 

@@ -15,7 +15,7 @@ Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-000
 | Generation | Claude API (Haiku 5.5 searches, Sonnet 5.5 writes; ADR-004), called by the same script | Triages the candidates and writes the summaries as structured output, Monday, Wednesday and Friday mornings; up to US$30 a month | F2-12, F2-09 |
 | Pre-push gate | Python, in the generation job | Checks each item before any push and drops the ones that fail | F2-13 |
 | Bot | GitHub App installed only on this repository | Opens the edition PR with a token created on each run and turns on auto-merge | F2-05 |
-| Domain | `pedsletter.com.br` | Final address; until phase 9 the site lives on `*.pages.dev` | F4-01, F4-02 |
+| Domain | `pedsletter.com.br` at registro.br (ADR-006) | Final address, registered 2026-12-19; the site lives on `*.pages.dev` until PDL-81 configures the domain | PDL-80, PDL-81 |
 
 Astro was chosen over Hugo or Eleventy because TypeScript calculators with tests are simpler there, and over a hosted blog because that would have neither calculators nor file validation. The pipeline is Python because the F0-08 trial code is Python and tested, and the site toolchain validates the file anyway (ADR-004).
 
@@ -185,4 +185,4 @@ Drug calculators come only in phase 9, and so does the generic weight-based dose
 | Privacy | No personal data collected: no sign-up, form, comment or e-mail; no analytics for now |
 | Accessibility | WCAG 2.2 AA: 4.5:1 contrast, keyboard use, 44 px touch targets. In the calculators: labels, errors via `aria-describedby`, result in `aria-live` and `inputmode="decimal"` |
 | Performance | Zero JavaScript outside the calculators, checked by the page walker (F1-03) and a `script-src 'none'` policy; 30 kB gzip per island; system fonts; from phase 5, Lighthouse CI blocks merge below 95, except for the SEO category (F3-04) |
-| Cost | Only the Claude API, up to US$30 a month for every run, split between scheduled runs, development and eval runs and a reserve, until the domain is bought in phase 9 (ADR-004) |
+| Cost | The Claude API, up to US$30 a month for every run, split between scheduled runs, development and eval runs and a reserve (ADR-004), and the domain, about R$40 a year (ADR-006). Any other cost needs an ADR |

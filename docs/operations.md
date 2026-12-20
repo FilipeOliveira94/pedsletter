@@ -121,6 +121,18 @@ $W delete                        # deletes the Worker, its crons and its secret
 
 Then delete the token on GitHub's fine-grained tokens page. No schedule is left: editions come only from manual dispatch until another trigger replaces it. Removing `workers/schedule-trigger/` from the repository is a separate PR.
 
+## Renew the domain
+
+`pedsletter.com.br` expires on 2027-12-19 (ADR-006). Keep a calendar reminder a month before. Renew in the registro.br panel with the account that registered it, and pay there; registro.br writes to the domain's contact e-mail about the expiry.
+
+Check the new date on the public record, reading only the dates (the record also carries the registrant's name; never paste it into an issue, PR or log):
+
+```sh
+curl -s https://rdap.registro.br/domain/pedsletter.com.br | python3 -c 'import json,sys; print([(e["eventAction"], e["eventDate"]) for e in json.load(sys.stdin)["events"]])'
+```
+
+If the domain lapses, `pedsletter.com.br` stops answering; the site still answers on `pedsletter.pages.dev`.
+
 ## Manual generation run
 
 1. Before a paid run, check two things in the Claude Console (AGENTS.md §8): the API credits (Plans & Billing), and the workspace's rate limit for web search tool uses.

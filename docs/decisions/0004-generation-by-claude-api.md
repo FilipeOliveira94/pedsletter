@@ -5,7 +5,7 @@
 | State | `approved` |
 | Opened | 2026-11-25 |
 | Decided | 2026-11-25 (Filipe, in the F0-07 planning thread) |
-| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08); 2026-11-28 (Filipe's choice after F2-16: Haiku 5.5 searches, Sonnet 5.5 writes; recorded in F2-01) |
+| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08); 2026-11-28 (Filipe's choice after F2-16: Haiku 5.5 searches, Sonnet 5.5 writes; recorded in F2-01); 2026-12-19 (the cost rule moves to ADR-006 once the domain is bought; recorded in PDL-80) |
 | Owner | Filipe (product owner) |
 | Index ID | ADR-004 |
 | Related issues | F0-07, F0-08, F0-09, F2-05, F2-09, F2-11 to F2-13, F2-16, F3-02, F3-05, F3-07, F7-08 |
@@ -54,7 +54,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 
 ## Consequences
 
-- The cost rule changes: from "zero until the domain" to "only the Claude API, up to US$30 a month, until the domain" (AGENTS.md §1 and §8).
+- The cost rule changes: from "zero until the domain" to "only the Claude API, up to US$30 a month, until the domain" (AGENTS.md §1 and §8). Since the domain was bought (2026-12-19), [ADR-006](0006-domain-registration.md) holds the cost rule: the API limit here is unchanged, and the domain is a separate yearly cost.
 - New issues: F0-08 (cost and quality spike), F2-10 to F2-15 (App, collection, generator, grounding, budget, failure alert) and F3-05 (eval set). F0-02 and F2-06 are withdrawn. The 2026-11-26 review merged or cut several of these; each withdrawn row in `ROADMAP.md` names where its acceptance went.
 - The Anthropic API key and the GitHub App private key are new secrets. Both appear in the operations guide (F2-07), with how to revoke them.
 - The generation prompt and its validators are Hi-risk areas in the project's "Agent workflow" block.
