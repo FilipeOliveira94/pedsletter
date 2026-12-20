@@ -65,7 +65,7 @@ const suspended = def.status !== "ativa";
   </form>
   <p class="sr-only" role="status" data-role="status"></p>
   <div class="calc-resultado" data-role="result" hidden>
-    <h2>{messages.resultHeading}</h2>
+    <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
     <h3>{messages.inputsHeading}</h3>
     <ul data-role="inputs"></ul>

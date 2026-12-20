@@ -26,6 +26,7 @@ const values = [
   ["3,450", 3.45],
   ["100,000", 100],
   ["3,125", 3.125],
+  ["0,123456", 0.123456],
 ];
 
 for (const [text, expected] of values) {
@@ -75,6 +76,7 @@ const invalid = [
   "12٫5", // Arabic decimal separator
   "<img src=x onerror=alert(1)>",
   "12,5​", // zero-width space, which trim() keeps
+  "0,1234567", // a 7th decimal would be computed but echoed rounded
 ];
 
 for (const text of invalid) {

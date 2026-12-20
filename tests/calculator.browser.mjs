@@ -139,7 +139,9 @@ const state = (page) =>
       messageB: q('[data-for="b"]').hidden ? null : q('[data-for="b"]').textContent,
       invalidA: q('input[data-field="a"]').getAttribute("aria-invalid"),
       describedA: q('input[data-field="a"]').getAttribute("aria-describedby"),
-      status: q('[data-role="status"]').textContent,
+      // A repeated announcement ends in a no-break space (mount.ts); statusRaw keeps it.
+      status: q('[data-role="status"]').textContent.replace(/ $/, ""),
+      statusRaw: q('[data-role="status"]').textContent,
       focus: document.activeElement?.getAttribute("data-field") ?? document.activeElement?.getAttribute("data-role") ?? document.activeElement?.tagName,
     };
   });
@@ -223,8 +225,11 @@ describe("<Calculator> in Chromium", () => {
     assert.deepEqual(await axe(page), []);
 
     await fill(page, "12.5", "20");
-    const point = await state(page);
-    assert.deepEqual(point, comma);
+    const { statusRaw: pointRaw, ...point } = await state(page);
+    const { statusRaw: commaRaw, ...sameAsComma } = comma;
+    assert.deepEqual(point, sameAsComma);
+    // The same announcement twice still changes the live region's text.
+    assert.notEqual(pointRaw, commaRaw);
     await checkClean(ctx);
     await ctx.context.close();
   });
@@ -286,6 +291,8 @@ describe("<Calculator> in Chromium", () => {
     s = await state(page);
     assert.equal(s.resultShown, true);
     assert.deepEqual(s.inputs, ["Comprimento A: 5 cm", "Comprimento B: 20 cm"]);
+    // The confirmation box is gone; focus goes to the result, not the page.
+    assert.equal(s.focus, "result-heading");
 
     // Recalculating the confirmed value does not ask again.
     await tabTo(page, 'button[type="submit"]');

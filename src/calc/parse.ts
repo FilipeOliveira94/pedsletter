@@ -2,7 +2,8 @@
 // the decimal comma and the decimal point alike ("12,5" and "12.5" are the
 // same number) and refuses everything else rather than guess:
 //   - plain ASCII digits, an optional leading "-", at most one separator with
-//     digits on both sides; no grouping, exponent, "+", unit or other script;
+//     digits on both sides and at most 6 after it; no grouping, exponent, "+",
+//     unit or other script;
 //   - a point followed by exactly three digits after a 1-to-3-digit integer
 //     part other than 0 ("3.450", "1.500") is ambiguous: it may be a thousands
 //     separator, so the field asks again instead of guessing;
@@ -17,7 +18,9 @@ export type ParseResult =
 /** Longest text a field takes, after trimming; past it, "invalid" instead of a rounded number. */
 export const MAX_INPUT_LENGTH = 20;
 
-const NUMBER = /^-?[0-9]+(?:[.,][0-9]+)?$/;
+// At most 6 decimals: the result echoes each input with up to 6 (runtime.ts),
+// so the value computed is always the value echoed.
+const NUMBER = /^-?[0-9]+(?:[.,][0-9]{1,6})?$/;
 const AMBIGUOUS = /^-?[1-9][0-9]{0,2}\.[0-9]{3}$/;
 
 export function parseDecimal(text: unknown): ParseResult {

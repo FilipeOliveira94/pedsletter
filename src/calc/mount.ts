@@ -44,6 +44,7 @@ interface Parts {
   readonly outputs: HTMLElement;
   readonly echo: HTMLElement;
   readonly steps: HTMLElement;
+  readonly resultHeading: HTMLElement;
 }
 
 function find(root: HTMLElement, fields: readonly NumericField[]): Parts | null {
@@ -72,8 +73,9 @@ function find(root: HTMLElement, fields: readonly NumericField[]): Parts | null 
   const outputs = role("outputs");
   const echo = role("inputs");
   const steps = role("steps");
-  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps) return null;
-  return { notice, form, fieldset, inputs, fieldMessages, confirm, warnings, confirmButton, status, result, outputs, echo, steps };
+  const resultHeading = role("result-heading");
+  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
+  return { notice, form, fieldset, inputs, fieldMessages, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
 }
 
 /**
@@ -113,6 +115,14 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
 
   const confirmed = new Map<F, number>();
   let pending: readonly FieldWarning<F>[] = [];
+  let lastStatus = "";
+
+  // A live region may stay silent when it gets the same text again (a second
+  // submit with the same error), so a repeat gets a trailing no-break space.
+  const announce = (text: string) => {
+    parts.status.textContent = text === lastStatus ? `${text} ` : text;
+    lastStatus = parts.status.textContent;
+  };
 
   const setMessage = (id: F, text: string | null) => {
     const input = parts.inputs.get(id)!;
@@ -151,6 +161,8 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
   };
 
   const run = () => {
+    // The confirmation box hides below; focus must not fall to the page.
+    const fromConfirm = document.activeElement === parts.confirmButton;
     clearOutcome();
     const values: Partial<Record<F, number>> = {};
     const parseErrors: [F, string][] = [];
@@ -174,7 +186,7 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
     }
     if (errors.size > 0) {
       for (const f of fields) setMessage(f.id, errors.get(f.id) ?? null);
-      parts.status.textContent = messages.status.errors(errors.size);
+      announce(messages.status.errors(errors.size));
       const first = fields.find((f) => errors.has(f.id))!;
       parts.inputs.get(first.id)!.focus();
       return;
@@ -191,7 +203,7 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
         );
       }
       parts.confirm.hidden = false;
-      parts.status.textContent = messages.status.confirm;
+      announce(messages.status.confirm);
       parts.confirmButton.focus();
       return;
     }
@@ -200,12 +212,14 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
       for (const i of outcome.inputs) parts.echo.append(el("li", `${i.label}: ${i.text}`));
       for (const s of outcome.steps) parts.steps.append(el("li", `${s.description}: ${s.text}`));
       parts.result.hidden = false;
-      parts.status.textContent = messages.status.result(outcome.outputs.map((o) => `${o.label} ${o.text}`));
+      announce(messages.status.result(outcome.outputs.map((o) => `${o.label} ${o.text}`)));
+      if (fromConfirm) parts.resultHeading.focus();
       return;
     }
     // "suspended" cannot happen after the probe; "failed" shows no value.
-    parts.status.textContent = messages.failed;
+    announce(messages.failed);
     parts.notice.textContent = messages.failed;
+    if (fromConfirm) parts.form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
   };
 
   parts.form.addEventListener("submit", (event) => {

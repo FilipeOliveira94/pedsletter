@@ -61,7 +61,8 @@ jobs:
       - run: make fixture-check
       # PDL-54: the <Calculator> fixture pages in Chromium, keyboard only, with
       # axe and the calculator CSP; also checks that dist/ ships no script.
-      - run: npx playwright install --with-deps chromium
+      # One retry: a flaky apt or CDN download should not fail the required check.
+      - run: npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
       - run: make calc-browser
 
   docs-lint:
