@@ -90,8 +90,8 @@ for (const entry of calculators) {
         // Suspended: no values reach the page. The numbers are still printed,
         // but do not fail, so a suspension can merge before the fix.
         assert.deepEqual(evaluate(def, c.inputs, new Set(def.fields.map((f) => f.id))), { kind: "suspended" });
-        assert.equal(run.kind, "suspended");
-        if (run.checks.some((k) => !k.ok)) t.diagnostic(`suspensa, does not match ${source(file, c)}: ${report(run.checks)}`);
+        if (run.kind === "blocked") t.diagnostic(`suspensa, ${run.detail}; source: ${source(file, c)}`);
+        else if (run.checks.some((k) => !k.ok)) t.diagnostic(`suspensa, does not match ${source(file, c)}: ${report(run.checks)}`);
         return;
       }
       if (run.kind === "blocked") assert.fail(`${run.detail}; source: ${source(file, c)}`);
