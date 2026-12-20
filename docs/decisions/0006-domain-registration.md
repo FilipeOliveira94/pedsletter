@@ -53,6 +53,7 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
 - 2026-12-19, before the purchase: registro.br's availability API answered `status: 0` (available) and `rdap.registro.br/domain/pedsletter.com.br` answered 404.
 - 2026-12-19, after the purchase, from `rdap.registro.br/domain/pedsletter.com.br` (values not recorded): registration 2026-12-19, expiration 2027-12-19, nameservers `a.auto.dns.br` and `b.auto.dns.br` (registro.br DNS), DNSSEC off, status `nicbr waiting activation`; the registrant's identifier type is `cpf`; the record carries the registrant's name and country, and contacts with name and e-mail.
 - `scripts/authorship_check.py --text-env` over the full public record: pass; a positive control with a block-listed name in the same variable: fail, as it should.
+- 2026-12-20: the owner confirmed in the registro.br panel that the domain is active and that he can edit its DNS zone, with two-factor login on.
 - The PDL-80 PR records the checks.
 
 ## Review when
@@ -65,4 +66,4 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
 ## Notes
 
 - The price is from public price reports (registro.br's own price page did not render for a script); the owner approved a spend of about R$40 a year before the purchase.
-- On 2026-12-19 the record's status was `nicbr waiting activation`: registered, waiting for registro.br to confirm the payment.
+- The public record still read `nicbr waiting activation` on 2026-12-20, after the owner saw the domain active in the panel and started the nameserver change for PDL-81 (the record then listed `b.sec.dns.br` and `c.sec.dns.br`). PDL-81 checks the status and the delegation once the change settles.
