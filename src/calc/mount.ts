@@ -160,9 +160,9 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
     return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
   };
 
-  const run = () => {
-    // The confirmation box hides below; focus must not fall to the page.
-    const fromConfirm = document.activeElement === parts.confirmButton;
+  // fromConfirm: the confirmation box hides below, so focus must not fall to
+  // the page. A flag, not activeElement: some browsers do not focus a clicked button.
+  const run = (fromConfirm = false) => {
     clearOutcome();
     const values: Partial<Record<F, number>> = {};
     const parseErrors: [F, string][] = [];
@@ -232,7 +232,7 @@ function mount<F extends string, O extends string>(root: HTMLElement, def: Calcu
       const parsed = parseDecimal(parts.inputs.get(w.field)!.value);
       if (parsed.ok) confirmed.set(w.field, parsed.value);
     }
-    run();
+    run(true);
   });
   for (const f of fields) {
     parts.inputs.get(f.id)!.addEventListener("input", () => {
