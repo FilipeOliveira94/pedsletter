@@ -90,6 +90,11 @@ test("a dose in the summary gets the visible mark; a lab value does not", () => 
   assert.throws(() => marcarDoses("1 mg", new RegExp(doses.patterns[0], "i"), MARCA));
 });
 
+test("a dose in the title gets the visible mark once; the date beside it does not (PDL-107)", () => {
+  const [item] = items(montarFeed([edicao(5, { titulo: "Edição de 05/10/2026: 20 mg/kg/dia <b>&</b>" })], opcoes));
+  assert.equal(field(item, "title"), `Edição de 05/10/2026: 20 mg/kg/dia (${MARCA}) &lt;b&gt;&amp;&lt;/b&gt;`);
+});
+
 test("same-day editions sort by id, so the order is stable", () => {
   const xml = montarFeed([edicao(5, { id: "a" }), edicao(5, { id: "b" })], opcoes);
   assert.deepEqual(items(xml).map((i) => field(i, "link").split("/").at(-2)), ["b", "a"]);

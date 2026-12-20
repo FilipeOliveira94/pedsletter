@@ -487,6 +487,47 @@ class SiteCheckTest(unittest.TestCase):
         self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": desc})))
         self.assertEqual(self.findings(), [])
 
+    # Titles (PDL-107): the tab title, og:title and a feed item title are plain
+    # text, so a dose there carries the plain mark, as og:description does.
+    def test_page_title_dose_without_mark(self):
+        source = page(ai=True).replace("<title>t</title>", "<title>Usa 20 mg/kg/dia · P</title>")
+        self.write("edicoes/e1/index.html", source)
+        self.assertFails("edicoes/e1/index.html", "<title>: 1 dose(s) without the mark")
+
+    def test_page_title_dose_with_mark_passes(self):
+        title = f"<title>Usa 20 mg/kg/dia ({RULES.dose_mark}) em 16/11/2026 · P</title>"
+        self.write("edicoes/e1/index.html", page(ai=True).replace("<title>t</title>", title))
+        self.assertEqual(self.findings(), [])
+
+    def test_title_inside_template_is_not_the_page_title(self):
+        head = '<meta name="robots" content="noindex, nofollow"><template><title>20 mg</title></template>'
+        self.write("edicoes/e1/index.html", page(head=head, ai=True))
+        self.assertEqual(self.findings(), [])
+
+    def test_parser_collects_the_page_title(self):
+        parser = sc.PageParser()
+        parser.feed("<html><head><template><title>x</title></template><title>A &amp; 1 mg</title></head></html>")
+        parser.close()
+        self.assertEqual(parser.title, "A & 1 mg")
+        self.assertNotIn("A & 1 mg", " ".join(parser.text))
+
+    def test_og_title_dose_without_mark(self):
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:title": "Usa 20 mg/kg/dia"})))
+        self.assertFails("edicoes/e1/index.html", "og:title: 1 dose(s) without the mark")
+
+    def test_og_title_dose_with_mark_passes(self):
+        title = f"Usa 20 mg/kg/dia ({RULES.dose_mark})"
+        self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:title": title})))
+        self.assertEqual(self.findings(), [])
+
+    def test_feed_title_dose_without_mark(self):
+        self.write(FEED, rss(item(1, title="Usa 20 mg/kg/dia"), item(2)))
+        self.assertFails(FEED, "item 1: title: 1 dose(s) without the mark")
+
+    def test_feed_title_dose_with_mark_passes(self):
+        self.write(FEED, rss(item(1, title=f"Usa 20 mg/kg/dia ({RULES.dose_mark})"), item(2)))
+        self.assertEqual(self.findings(), [])
+
 
 
 class RealConfigTest(unittest.TestCase):

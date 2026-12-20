@@ -35,7 +35,8 @@ export function escaparXml(texto: string): string {
   return limparXml(texto).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 }
 
-// A summary is AI text: each dose gets the visible mark as plain text. The
+// A title or summary is AI text: each dose gets the visible mark as plain text
+// (F1-08; titles and the page <title>, PDL-107). The
 // text is cleaned first, so a character dropped later cannot hide a dose.
 export function marcarDoses(texto: string, dose: RegExp, aviso: string): string {
   if (!dose.global) throw new Error("the dose regex must be global");
@@ -58,7 +59,7 @@ export function montarFeed(edicoes: readonly EdicaoFeed[], o: OpcoesFeed): strin
     const descricao = `${marcarDoses(e.resumo, o.dose, o.doseAviso)} ${o.avisoIA}`;
     return [
       "    <item>",
-      `      <title>${x(e.titulo)}</title>`,
+      `      <title>${x(marcarDoses(e.titulo, o.dose, o.doseAviso))}</title>`,
       `      <link>${x(link)}</link>`,
       `      <guid isPermaLink="true">${x(link)}</guid>`,
       `      <pubDate>${e.data.toUTCString()}</pubDate>`,
