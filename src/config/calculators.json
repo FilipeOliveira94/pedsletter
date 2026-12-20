@@ -1,0 +1,4 @@
+{
+  "_comment": "Calculator engine settings (PDL-53). islandBudgetGzipBytes is the 30 kB gzip budget per island of AGENTS.md §5, read as 30 000 bytes (the stricter reading); scripts/island_size.mjs (make island-size, CI build job) fails above it.",
+  "islandBudgetGzipBytes": 30000
+}

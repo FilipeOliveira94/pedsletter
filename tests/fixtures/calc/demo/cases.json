@@ -1,0 +1,29 @@
+{
+  "calculator": "demo",
+  "references": [
+    {
+      "id": "ficticia",
+      "citation": "Referência fictícia para os testes do motor.",
+      "url": "https://example.org/",
+      "consulted": "2026-12-19"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Dois comprimentos inteiros",
+      "reference": "ficticia",
+      "location": "Exemplo 1 (fictício)",
+      "inputs": { "a": 50, "b": 70 },
+      "expected": { "soma": 120, "media": 60 },
+      "tolerance": { "soma": 0.05, "media": 0.005 }
+    },
+    {
+      "description": "Comprimentos com decimal",
+      "reference": "ficticia",
+      "location": "Exemplo 2 (fictício)",
+      "inputs": { "a": 12.5, "b": 33.3 },
+      "expected": { "soma": 45.8, "media": 22.9 },
+      "tolerance": { "soma": 0.05, "media": 0.005 }
+    }
+  ]
+}
