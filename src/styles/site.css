@@ -632,6 +632,11 @@ a.fontes-titulo {
 .dose-aviso::after {
   content: ")";
 }
+/* On the header, where the edition title sits (PDL-107), the mark takes the
+   header's muted colour: --suave on --capa fails contrast. */
+.capa .dose-aviso {
+  color: var(--capa-suave);
+}
 
 /* ---- Desktop --------------------------------------------------------- */
 @media (min-width: 40rem) {
