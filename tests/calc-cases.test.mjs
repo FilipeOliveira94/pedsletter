@@ -51,7 +51,10 @@ function source(file, c) {
 
 function report(checks) {
   return checks
-    .map((k) => `${k.output}: got ${k.value}, expected ${k.expected}, difference ${k.difference}, tolerance ${k.tolerance}`)
+    .map(
+      (k) =>
+        `${k.output}: got ${k.value} (shown "${k.shown}"), expected ${k.expected} (shown "${k.expectedShown}"), difference ${k.difference}, tolerance ${k.tolerance}`,
+    )
     .join("; ");
 }
 
@@ -225,6 +228,17 @@ test("a value outside the tolerance fails, with value, expected, difference and 
   assert.equal(k.expected, 23);
   assert.equal(k.tolerance, 0.05);
   assert.ok(Math.abs(k.difference - (k.value - 23)) < 1e-12);
+});
+
+test("a value within the tolerance that the page shows as another number fails", () => {
+  // 0.35 - 0.3 is 0.04999… in floating point, inside 0.05, but 0.35 shows "0,4".
+  const def = calc("ativa", () => ({ values: { razao: 0.35 }, steps: [] }));
+  const run = runCase(def, { ...okCase(), expected: { razao: 0.3 } });
+  assert.equal(run.kind, "mismatch");
+  const [k] = run.checks;
+  assert.ok(Math.abs(k.difference) <= k.tolerance);
+  assert.equal(k.shown, "0,4");
+  assert.equal(k.expectedShown, "0,3");
 });
 
 test("an input outside the hard limits blocks the case", () => {

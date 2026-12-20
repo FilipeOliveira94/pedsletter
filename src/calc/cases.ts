@@ -5,7 +5,7 @@
 // output with the source's value. tests/calc-cases.test.mjs turns every case
 // into a test. Only the tests import this file, so it never reaches a page.
 import { checkReferences, MAX_DECIMALS, type Calculator, type Case, type CaseFile } from "./contract.ts";
-import { evaluate } from "./runtime.ts";
+import { evaluate, formatNumber } from "./runtime.ts";
 
 export interface OutputCheck {
   readonly output: string;
@@ -13,6 +13,9 @@ export interface OutputCheck {
   readonly expected: number;
   readonly difference: number;
   readonly tolerance: number;
+  /** The value and the expected value as the page shows them, at the output's decimals. */
+  readonly shown: string;
+  readonly expectedShown: string;
   readonly ok: boolean;
 }
 
@@ -22,8 +25,9 @@ export type CaseRun =
 
 /**
  * The loosest tolerance a case may use: half a unit of the output's last shown
- * decimal (0.05 at 1 decimal). A passing case then proves that the number the
- * page shows rounds to the source's value (Filipe, PDL-55 Q2).
+ * decimal (0.05 at 1 decimal). With the shown-text check in compare(), a
+ * passing case proves that the number the page shows is the source's value
+ * rounded to the shown decimals (Filipe, PDL-55 Q2).
  */
 export function maxTolerance(decimals: number): number {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS) {
@@ -93,13 +97,20 @@ export function checkCaseFile(def: Calculator, raw: unknown): CaseFile {
   return file as unknown as CaseFile;
 }
 
+// Within the tolerance and shown the same: at the tolerance's edge a value can
+// pass the difference and still round to another shown number (0.35 against
+// 0.3 at 1 decimal shows "0,4"), so the shown text is compared too.
 function compare(def: Calculator, c: Case, values: Readonly<Record<string, number | undefined>>): OutputCheck[] {
   return def.outputs.map((o) => {
     const value = values[o.id];
     const expected = c.expected[o.id] as number;
     const tolerance = c.tolerance[o.id] as number;
-    const difference = typeof value === "number" ? value - expected : Number.NaN;
-    return { output: o.id, value, expected, difference, tolerance, ok: Math.abs(difference) <= tolerance };
+    const finite = typeof value === "number" && Number.isFinite(value);
+    const difference = finite ? value - expected : Number.NaN;
+    const shown = finite ? formatNumber(value, o.decimals) : "";
+    const expectedShown = formatNumber(expected, o.decimals);
+    const ok = Math.abs(difference) <= tolerance && shown === expectedShown;
+    return { output: o.id, value, expected, difference, tolerance, shown, expectedShown, ok };
   });
 }
 
