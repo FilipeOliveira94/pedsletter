@@ -150,7 +150,7 @@ Probe the live domain from outside (network, free, not in CI):
 make domain-check
 ```
 
-It checks each redirect in one hop with the path and query kept, the certificate, HSTS (at least a year, `includeSubDomains`), `noindex` in the header and the page, the canonical link, the feed's links and that no sitemap is served. The probes live in `src/config/domain.json`. Exit 0 means every probe passed.
+It checks each redirect in one hop with the path and query kept, the certificate, HSTS (at least a year, `includeSubDomains`), `noindex` in the header and the page, the canonical link, the feed's links and that no sitemap is served. The probes live in `src/config/domain.json`. Exit 0 means every probe passed. CI cannot see the dashboard redirects, so run it after any change to the zone, the redirects or the Pages custom domains, after renewing the domain, and before PDL-86 turns indexing on.
 
 ## Manual generation run
 
