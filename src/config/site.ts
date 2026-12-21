@@ -1,3 +1,4 @@
+import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
@@ -27,7 +28,9 @@ export const postsDir = `./${postsJson.dir}`;
 export const fixtureMode = "fixtures";
 export const fixturePostsDir = "./tests/fixtures/posts";
 
-// Mark and hover text beside each dose in an edition body (F1-04, F0-11).
+// Doses to mark in edition bodies, titles, summaries and the feed, and the mark
+// and hover text beside each (F1-04, F0-11, PDL-107).
+export const DOSE = regexDoses(dosePatterns);
 export const doseAviso = dosePatterns.mark;
 
 // Mandatory notices (AGENTS.md §4). Exact wording; do not edit. The text lives

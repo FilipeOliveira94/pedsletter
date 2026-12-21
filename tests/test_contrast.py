@@ -77,6 +77,12 @@ class ContrastTest(unittest.TestCase):
                 self.assertIn(c, tokens)
                 self.assertIn(f"{c}-t", tokens)
 
+    def test_dose_mark_on_the_header_uses_the_header_colour(self):
+        # The edition title's dose mark (PDL-107) sits on --capa, where the
+        # body's --suave reads at about 1.2:1; capa-suave/capa is a TEXT_PAIR.
+        start = CSS.index(".capa .dose-aviso {")
+        self.assertIn("color: var(--capa-suave);", CSS[start: CSS.index("}", start)])
+
     def test_ratio_reference_values(self):
         self.assertAlmostEqual(ratio("#000000", "#ffffff"), 21.0, places=1)
         self.assertAlmostEqual(ratio("#777777", "#ffffff"), 4.48, places=2)

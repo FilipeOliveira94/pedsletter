@@ -37,15 +37,16 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   `og:site_name` and `twitter:card`, outside `<template>` and `<noscript>`;
   `og:url` sits under `siteUrl`, `og:image` is exactly `siteUrl` plus the
   image of `og.json` and that file is in the build; an `og:description` other
-  than the default starts with the AI prefix, and every dose in it is
-  followed by its mark;
+  than the default starts with the AI prefix, and every dose in it, in
+  `og:title` and in the page `<title>` (the first one outside `<template>` and
+  `<noscript>`) is followed by its mark (PDL-107);
 - at least one page exists, so an empty build never passes;
 - the RSS feed (F1-08) exists at the path in `src/config/feed.json`, parses as
   XML with no DOCTYPE, has an `rss` root of version 2.0 and one `channel`
   whose description holds both notices, and at most `limite` items, each with
   a title, a link under `siteUrl` to a page in the build, a matching guid and a description holding
-  the AI notice, where every dose from `dose-patterns.json` is followed by its
-  mark. The `/*` header rule above covers its `X-Robots-Tag`.
+  the AI notice, where every dose from `dose-patterns.json` in the title or the
+  description is followed by its mark. The `/*` header rule above covers its `X-Robots-Tag`.
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
@@ -210,6 +211,10 @@ class PageParser(HTMLParser):
         self.og: dict[str, str] = {}
         # Every <link rel="canonical"> href outside <template> and <noscript> (PDL-81).
         self.canonical: list[str] = []
+        # Text of the first <title> outside <template> and <noscript>, the one a
+        # browser shows in the tab (PDL-107); None when there is none.
+        self.title: str | None = None
+        self._title_open = False
         self.external: list[str] = []
         self.body_class = body_class
         # Visible text collected before the first element with body_class, or None.
@@ -251,6 +256,9 @@ class PageParser(HTMLParser):
         if (self.body_class and self.text_before_body is None
                 and self.body_class in a.get("class", "").split()):
             self.text_before_body = " ".join(self.text)
+        if tag == "title" and self.title is None and not self._inert():
+            self.title = ""
+            self._title_open = True
         hidden = tag in HIDDEN_TEXT or "hidden" in a
         if tag not in VOID:
             self._stack.append((tag, hidden, tag in INERT))
@@ -262,6 +270,8 @@ class PageParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "style":
             self._in_style = False
+        if tag == "title":
+            self._title_open = False
         for i in range(len(self._stack) - 1, -1, -1):
             if self._stack[i][0] == tag:
                 del self._stack[i:]
@@ -270,6 +280,8 @@ class PageParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._in_style:
             self.external.extend(css_external(data))
+        if self._title_open and self.title is not None:
+            self.title += data
         if not self._hidden():
             self.text.append(data)
 
@@ -304,6 +316,8 @@ def check_og(rel: str, og: dict[str, str], rules: Rules, dist: Path | None) -> l
         out.append(Finding(rel, f"og:description lacks the AI prefix {rules.og.ai_prefix!r}"))
     if n := unmarked_doses(description, rules):
         out.append(Finding(rel, f"og:description: {n} dose(s) without the mark"))
+    if n := unmarked_doses(normalize(og.get("og:title", "")), rules):
+        out.append(Finding(rel, f"og:title: {n} dose(s) without the mark"))
     return out
 
 
@@ -327,6 +341,8 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) ->
     parser.close()
     out: list[Finding] = check_og(rel, parser.og, rules, dist)
     out.extend(check_canonical(rel, parser.canonical, parser.og.get("og:url", ""), rules))
+    if n := unmarked_doses(normalize(parser.title or ""), rules):
+        out.append(Finding(rel, f"<title>: {n} dose(s) without the mark"))
     tokens = {t.strip().lower() for c in parser.robots for t in c.split(",")}
     if "noindex" not in tokens:
         out.append(Finding(rel, 'no <meta name="robots"> with noindex'))
@@ -460,8 +476,11 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
     prefix = feed.site_url + "/"
     for n, item in enumerate(items, 1):
         link = _text(item, "link")
-        if not _text(item, "title"):
+        title = _text(item, "title")
+        if not title:
             out.append(Finding(rel, f"item {n}: no title"))
+        elif unmarked := unmarked_doses(title, rules):
+            out.append(Finding(rel, f"item {n}: title: {unmarked} dose(s) without the mark"))
         if not link.startswith(prefix):
             out.append(Finding(rel, f"item {n}: link outside {prefix}"))
         elif not (dist / link[len(prefix):] / "index.html").is_file():

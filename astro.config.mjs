@@ -1,24 +1,59 @@
 // @ts-check
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
+import { fixtureMode } from "./src/config/site.ts";
 import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
 
-// Static output only. No integrations: no sitemap until phase 9 (AGENTS.md §4).
+// `astro build --mode fixtures` (make fixture-check). The config has no other
+// way to see the mode, so it reads the CLI arguments.
+function cliMode() {
+  // The project has no Node type definitions, so `process` is read untyped.
+  /** @type {string[]} */
+  const args = /** @type {any} */ (globalThis).process?.argv ?? [];
+  const inline = args.find((a) => a.startsWith("--mode="));
+  if (inline) return inline.slice("--mode=".length);
+  const i = args.indexOf("--mode");
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+// The <Calculator> fixture pages (PDL-54), only in the fixture build: the
+// production build gets no test page and no script from them.
+/** @type {import("astro").AstroIntegration} */
+const calculatorFixtures = {
+  name: "pedsletter-calculator-fixtures",
+  hooks: {
+    "astro:config:setup": ({ injectRoute }) => {
+      injectRoute({ pattern: "/teste/calculadoras/[id]", entrypoint: "./tests/fixtures/calc/pagina/[id].astro" });
+    },
+  },
+};
+
+// Static output only. No sitemap integration until phase 9 (AGENTS.md §4).
 // Edition bodies are the only Markdown: raw HTML is shown as text, and each
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
 // an item with its category badge (F3-10); it runs before markDoses, which
 // would otherwise change the heading text it matches against the frontmatter. Sätteri is Astro 7's default
 // processor; raw HTML stays off (rawHtml: false is its default). Footnotes are
 // off: editions have none, and their labels would render in English.
+// Scripts are never inlined (PDL-54): Astro inlines a script under Vite's
+// assetsInlineLimit (4 096 B) into the HTML, which a calculator page's
+// `script-src 'self'` policy would block. Returning undefined for other files
+// keeps Vite's default for them.
 export default defineConfig({
   output: "static",
+  integrations: cliMode() === fixtureMode ? [calculatorFixtures] : [],
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],
       hastPlugins: [categorizeItems, markDoses],
       features: { gfm: { footnotes: false } },
     }),
+  },
+  vite: {
+    build: {
+      assetsInlineLimit: (file) => (/\.[cm]?js$/.test(file) ? false : undefined),
+    },
   },
 });

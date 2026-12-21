@@ -11,6 +11,11 @@ output that:
   https keeps its text and loses its link; footnotes stay off; ids are unique;
 - a dose in the body carries the "confira no artigo" mark and a plain number,
   a percentage and a lab value do not;
+- a dose in the edition title (the `<h1>`, the home card), the home summary
+  and an item title (the contents and sources lists) carries the same mark,
+  and in the page `<title>`, `og:title` and the feed title the plain
+  "(confira no artigo)", once; the date and plain count beside it do not
+  (PDL-107);
 - the withdrawn edition's page shows "Edição retirada", the date and the
   escaped reason, and nothing of its title, summary, tags, body or sources
   appears in any built file (F2-07);
@@ -80,6 +85,25 @@ class DoseParser(HTMLParser):
             self.doses[-1] = (title, text + data)
         elif self._in == "dose-aviso":
             self.marks[-1] += data
+
+
+def region(source: str, start: str, end: str) -> str:
+    """The text from the first `start` to the next `end` after it, or ""."""
+    i = source.find(start)
+    j = source.find(end, i) if i != -1 else -1
+    return source[i:j + len(end)] if j != -1 else ""
+
+
+def dose_marks(fragment: str, mark: str) -> tuple[list[str], bool]:
+    """The dose texts in an HTML fragment, and whether each has the hover text
+    and is followed by exactly the visible mark (F1-04, PDL-107)."""
+    parser = DoseParser()
+    parser.feed(fragment)
+    parser.close()
+    ok = (all(title == mark for title, _ in parser.doses) and len(parser.marks) == len(parser.doses)
+          and all(m.strip() == mark for m in parser.marks)
+          and fragment.count(f'</span> <span class="dose-aviso">{mark}</span>') == len(parser.doses))
+    return [t for _, t in parser.doses], ok
 
 
 def check(dist: Path) -> list[str]:
@@ -152,17 +176,35 @@ def check(dist: Path) -> list[str]:
         need(f'href="{anchor}"' in page, f"edition: contents pane does not link {anchor}")
     need('aria-label="Itens por categoria"' in page, "edition: category count missing")
 
-    # Dose marks: exactly the two doses, each titled and followed by the mark.
-    parser = DoseParser()
-    parser.feed(page)
-    parser.close()
-    texts = sorted(t for _, t in parser.doses)
-    need(texts == sorted(["50 mg/kg/dia", "10–15 mg/kg/dose"]), f"edition: dose marks {texts}")
-    need(all(title == mark for title, _ in parser.doses), "edition: a dose lacks the hover text")
-    need(len(parser.marks) == len(parser.doses) and all(m.strip() == mark for m in parser.marks),
-         "edition: a dose lacks the visible mark")
+    # Dose marks in the body: exactly the heading's and the two in the text,
+    # each titled and followed by the mark.
+    texts, ok = dose_marks(corpo, mark)
+    need(sorted(texts) == sorted(["5 mg/kg", "50 mg/kg/dia", "10–15 mg/kg/dose"]), f"edition: body dose marks {texts}")
+    need(ok, "edition: a body dose lacks the hover text or the visible mark")
     for plain in ("120 crianças", "95%", "10 g/dL"):
-        need(plain in page, f"edition: plain text {plain!r} missing or altered")
+        need(plain in corpo, f"edition: plain text {plain!r} missing or altered")
+    # Every dose span on the page sits in a region checked here (PDL-107).
+    all_doses, _ = dose_marks(page, mark)
+    need(len(all_doses) == 7, f"edition: {len(all_doses)} dose marks on the page, expected 7 {all_doses}")
+
+    # Edition title and item titles (PDL-107): the dose marked as in the body;
+    # the date and the plain count beside it left alone.
+    h1 = region(page, "<h1>", "</h1>")
+    texts, ok = dose_marks(h1, mark)
+    need(texts == ["20 mg/kg/dia"] and ok, f"edition: <h1> dose marks {texts}")
+    need("Edição de teste de 16/11/2026: <span" in h1 and "</span> em 120 crianças</h1>" in h1,
+         "edition: <h1> plain text missing or altered")
+    # The second source's title holds "3\x01 mg": the control character is
+    # dropped, as in the plain-text marks, and the dose is marked, not hidden.
+    for name, start, end, expected in (("contents list", '<nav class="indice"', "</nav>", ["5 mg/kg"]),
+                                       ("sources list", '<ul class="fontes">', "</ul>", ["5 mg/kg", "3 mg"])):
+        texts, ok = dose_marks(region(page, start, end), mark)
+        need(texts == expected and ok, f"edition: {name} item title dose marks {texts}")
+    need("\x01" not in page, "edition: a control character from a title reached the page")
+    title = re.search(r"<title>([^<]*)</title>", page)
+    need(title is not None and title.group(1)
+         == f"Edição de teste de 16/11/2026: 20 mg/kg/dia ({mark}) em 120 crianças · PedsLetter",
+         f"edition: <title> is {title.group(1) if title else None!r}")
 
     # Withdrawn edition (F2-07): its URL says "Edição retirada", the date and the
     # reason (escaped), and nothing of its content appears in any built file.
@@ -200,6 +242,16 @@ def check(dist: Path) -> list[str]:
     # Home lists the published edition.
     need(f'href="/edicoes/{PUBLISHED}/"' in home, "home: no link to the published edition")
     need("Edição de teste de 16/11/2026" in home, "home: published edition title missing")
+    # Home card (PDL-107): the title's and the summary's dose marked, the lab
+    # value and the date left alone, the summary's markup escaped.
+    card = region(home, '<li class="cartao">', "</li>")
+    texts, ok = dose_marks(region(card, "<h3>", "</h3>"), mark)
+    need(texts == ["20 mg/kg/dia"] and ok, f"home: title dose marks {texts}")
+    resumo = region(card, '<p class="resumo">', "</p>")
+    texts, ok = dose_marks(resumo, mark)
+    need(texts == ["50 mg/kg/dia"] and ok, f"home: summary dose marks {texts}")
+    need("&amp; &lt;b&gt;HTML&lt;/b&gt;, e 10 g/dL.</p>" in resumo and "<b>" not in home,
+         "home: summary markup not escaped or lab value altered")
     need("1 artigo</li>" in home and "1 alerta</li>" in home, "home: category count of the edition missing")
     need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
          "home: no feed autodiscovery link")
@@ -209,7 +261,8 @@ def check(dist: Path) -> list[str]:
     og = json.loads((ROOT / "src" / "config" / "og.json").read_text(encoding="utf-8"))
     site = json.loads((ROOT / "src" / "config" / "feed.json").read_text(encoding="utf-8"))["siteUrl"].rstrip("/")
     base = f"{site}/edicoes/{PUBLISHED}/"
-    need('<meta property="og:title" content="Edição de teste de 16/11/2026">' in page, "og: edition title missing")
+    need(f'<meta property="og:title" content="Edição de teste de 16/11/2026: 20 mg/kg/dia ({mark}) em 120 crianças">'
+         in page, "og: edition title missing or its dose not marked once")
     need(f'<meta property="og:url" content="{base}">' in page, "og: edition url wrong")
     need(f'<link rel="canonical" href="{base}">' in page, "canonical: edition url wrong (PDL-81)")
     need(f'<meta property="og:image" content="{site}/og.png">' in page, "og: image url wrong")
@@ -242,7 +295,8 @@ def check(dist: Path) -> list[str]:
     need(len(items) == 1, f"feed: {len(items)} items, expected 1")
     if items:
         it = items[0]
-        need(it.findtext("title") == "Edição de teste de 16/11/2026", "feed: published title missing")
+        need(it.findtext("title") == f"Edição de teste de 16/11/2026: 20 mg/kg/dia ({mark}) em 120 crianças",
+             "feed: published title missing or its dose not marked once")
         need(it.findtext("link") == f"{site}/edicoes/{PUBLISHED}/", "feed: link wrong")
         need(it.findtext("pubDate") == "Mon, 16 Nov 2026 00:00:00 GMT", "feed: pubDate wrong (day shift?)")
         desc = it.findtext("description") or ""

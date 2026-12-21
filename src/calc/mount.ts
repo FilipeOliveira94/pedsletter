@@ -1,0 +1,248 @@
+// DOM layer of the <Calculator> component (PDL-54). It reads the text of each
+// field (parse.ts), hands the numbers to evaluate() (runtime.ts, PDL-53, which
+// owns every gate) and shows its outcome. It never computes, rounds or checks a
+// limit by itself.
+//   - Nothing leaves the browser: no request, no storage, no URL change; the
+//     inputs have no name and every submit is cancelled (AGENTS.md §5).
+//   - Every string goes in with textContent; typed text is never written back.
+//   - A confirmation belongs to the value it confirmed: editing the field asks
+//     again. Editing any field clears the result, so a result never sits next
+//     to values it was not computed from.
+import type { Calculator, NumericField } from "./contract.ts";
+import { messages } from "./messages.ts";
+import { parseDecimal } from "./parse.ts";
+import { evaluate, type FieldError, type FieldWarning } from "./runtime.ts";
+import type { Unit } from "./units.ts";
+
+/** Limits and echoed values keep up to 6 decimals, the way runtime.ts echoes inputs. */
+function shown(value: number, unit: Unit): string {
+  const text = new Intl.NumberFormat("pt-BR", {
+    maximumFractionDigits: 6,
+    useGrouping: false,
+    signDisplay: "negative",
+  }).format(value);
+  return `${text} ${unit}`;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+interface Parts {
+  readonly notice: HTMLElement;
+  readonly form: HTMLFormElement;
+  readonly fieldset: HTMLFieldSetElement;
+  readonly inputs: ReadonlyMap<string, HTMLInputElement>;
+  readonly fieldMessages: ReadonlyMap<string, HTMLElement>;
+  readonly confirm: HTMLElement;
+  readonly warnings: HTMLElement;
+  readonly confirmButton: HTMLButtonElement;
+  readonly status: HTMLElement;
+  readonly result: HTMLElement;
+  readonly outputs: HTMLElement;
+  readonly echo: HTMLElement;
+  readonly steps: HTMLElement;
+  readonly resultHeading: HTMLElement;
+}
+
+function find(root: HTMLElement, fields: readonly NumericField[]): Parts | null {
+  const role = (name: string) => root.querySelector<HTMLElement>(`[data-role="${name}"]`);
+  const inputs = new Map<string, HTMLInputElement>();
+  const fieldMessages = new Map<string, HTMLElement>();
+  for (const f of fields) {
+    const input = root.querySelector<HTMLInputElement>(`input[data-field="${f.id}"]`);
+    const message = root.querySelector<HTMLElement>(`[data-role="message"][data-for="${f.id}"]`);
+    if (!input || !message) return null;
+    inputs.set(f.id, input);
+    fieldMessages.set(f.id, message);
+  }
+  // Every input must belong to a field of this definition.
+  if (root.querySelectorAll("input").length !== fields.length) return null;
+  const form = role("form");
+  const fieldset = role("fields");
+  const confirmButton = role("confirm-button");
+  if (!(form instanceof HTMLFormElement) || !(fieldset instanceof HTMLFieldSetElement)) return null;
+  if (!(confirmButton instanceof HTMLButtonElement)) return null;
+  const notice = role("notice");
+  const confirm = role("confirm");
+  const warnings = role("warnings");
+  const status = role("status");
+  const result = role("result");
+  const outputs = role("outputs");
+  const echo = role("inputs");
+  const steps = role("steps");
+  const resultHeading = role("result-heading");
+  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
+  return { notice, form, fieldset, inputs, fieldMessages, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
+}
+
+/**
+ * Mounts every <Calculator> of `def` on the page (those whose data-calculator is
+ * def.id). Returns how many it mounted. A suspended calculator, or one that
+ * evaluate() would refuse, stays disabled with its notice.
+ */
+export function mountCalculator<F extends string, O extends string>(def: Calculator<F, O>): number {
+  let mounted = 0;
+  for (const root of document.querySelectorAll<HTMLElement>("[data-calculator]")) {
+    if (root.dataset.calculator !== def.id) continue;
+    mount(root, def);
+    mounted += 1;
+  }
+  return mounted;
+}
+
+function mount<F extends string, O extends string>(root: HTMLElement, def: Calculator<F, O>): void {
+  const fields = def.fields as readonly NumericField<F>[];
+  const parts = find(root, fields);
+  const notice = root.querySelector<HTMLElement>('[data-role="notice"]');
+  if (!parts) {
+    if (notice) notice.textContent = messages.failed;
+    return;
+  }
+  // Empty values: an active, checked definition answers "invalid"; a suspended
+  // one "suspended"; one that skipped defineCalculator "failed".
+  const probe = evaluate(def, {} as Partial<Record<F, number>>);
+  if (probe.kind === "suspended") {
+    parts.notice.textContent = messages.suspended;
+    return;
+  }
+  if (probe.kind === "failed") {
+    parts.notice.textContent = messages.failed;
+    return;
+  }
+
+  const confirmed = new Map<F, number>();
+  let pending: readonly FieldWarning<F>[] = [];
+  let lastStatus = "";
+
+  // A live region may stay silent when it gets the same text again (a second
+  // submit with the same error), so a repeat gets a trailing no-break space.
+  const announce = (text: string) => {
+    parts.status.textContent = text === lastStatus ? `${text} ` : text;
+    lastStatus = parts.status.textContent;
+  };
+
+  const setMessage = (id: F, text: string | null) => {
+    const input = parts.inputs.get(id)!;
+    const message = parts.fieldMessages.get(id)!;
+    if (text === null) {
+      message.textContent = "";
+      message.hidden = true;
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    } else {
+      message.textContent = text;
+      message.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", message.id);
+    }
+  };
+
+  const clearOutcome = () => {
+    parts.result.hidden = true;
+    parts.outputs.replaceChildren();
+    parts.echo.replaceChildren();
+    parts.steps.replaceChildren();
+    parts.confirm.hidden = true;
+    parts.warnings.replaceChildren();
+    parts.status.textContent = "";
+    pending = [];
+  };
+
+  const fieldOf = (id: F) => fields.find((f) => f.id === id)!;
+
+  const errorText = (e: FieldError<F>): string => {
+    const f = fieldOf(e.field);
+    if (e.reason === "belowMin") return messages.field.belowMin(shown(e.limit!, f.unit));
+    if (e.reason === "aboveMax") return messages.field.aboveMax(shown(e.limit!, f.unit));
+    return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
+  };
+
+  // fromConfirm: the confirmation box hides below, so focus must not fall to
+  // the page. A flag, not activeElement: some browsers do not focus a clicked button.
+  const run = (fromConfirm = false) => {
+    clearOutcome();
+    const values: Partial<Record<F, number>> = {};
+    const parseErrors: [F, string][] = [];
+    for (const f of fields) {
+      const parsed = parseDecimal(parts.inputs.get(f.id)!.value);
+      if (parsed.ok) {
+        values[f.id] = parsed.value;
+        setMessage(f.id, null);
+      } else {
+        parseErrors.push([f.id, messages.field[parsed.reason]]);
+      }
+    }
+    // Text that is not a number never reaches evaluate(): its message wins.
+    const errors = new Map<F, string>(parseErrors);
+    const confirmedNow = new Set<F>();
+    for (const [id, value] of confirmed) if (values[id] === value) confirmedNow.add(id);
+    const outcome = evaluate(def, values, confirmedNow);
+
+    if (outcome.kind === "invalid") {
+      for (const e of outcome.errors) if (!errors.has(e.field)) errors.set(e.field, errorText(e));
+    }
+    if (errors.size > 0) {
+      for (const f of fields) setMessage(f.id, errors.get(f.id) ?? null);
+      announce(messages.status.errors(errors.size));
+      const first = fields.find((f) => errors.has(f.id))!;
+      parts.inputs.get(first.id)!.focus();
+      return;
+    }
+    if (outcome.kind === "confirm") {
+      pending = outcome.warnings;
+      for (const w of outcome.warnings) {
+        const f = fieldOf(w.field);
+        parts.warnings.append(
+          el(
+            "li",
+            messages.warning(f.label, shown(values[w.field]!, f.unit), shown(f.plausible.min, f.unit), shown(f.plausible.max, f.unit)),
+          ),
+        );
+      }
+      parts.confirm.hidden = false;
+      announce(messages.status.confirm);
+      parts.confirmButton.focus();
+      return;
+    }
+    if (outcome.kind === "result") {
+      for (const o of outcome.outputs) parts.outputs.append(el("dt", o.label), el("dd", o.text));
+      for (const i of outcome.inputs) parts.echo.append(el("li", `${i.label}: ${i.text}`));
+      for (const s of outcome.steps) parts.steps.append(el("li", `${s.description}: ${s.text}`));
+      parts.result.hidden = false;
+      announce(messages.status.result(outcome.outputs.map((o) => `${o.label} ${o.text}`)));
+      if (fromConfirm) parts.resultHeading.focus();
+      return;
+    }
+    // "suspended" cannot happen after the probe; "failed" shows no value.
+    announce(messages.failed);
+    parts.notice.textContent = messages.failed;
+    if (fromConfirm) parts.form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  };
+
+  parts.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    run();
+  });
+  parts.confirmButton.addEventListener("click", () => {
+    // Confirm only what was warned about, at the value still in the field.
+    for (const w of pending) {
+      const parsed = parseDecimal(parts.inputs.get(w.field)!.value);
+      if (parsed.ok) confirmed.set(w.field, parsed.value);
+    }
+    run(true);
+  });
+  for (const f of fields) {
+    parts.inputs.get(f.id)!.addEventListener("input", () => {
+      clearOutcome();
+      confirmed.delete(f.id);
+      setMessage(f.id, null);
+      parts.notice.textContent = "";
+    });
+  }
+
+  parts.notice.textContent = "";
+  parts.fieldset.disabled = false;
+}

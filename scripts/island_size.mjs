@@ -1,9 +1,10 @@
 // Island size check (PDL-53, AGENTS.md §5: at most 30 kB gzip per island).
 // Bundles each calculator island the way Astro's production build does (Vite,
 // minified ES module, in memory, nothing written) and gzips it with Node's
-// zlib at its default level. Each island is the runtime plus one definition:
-// every src/calc/<id>/definition.ts, plus the fixture under tests/ so the check
-// never runs empty. PDL-54 adds the DOM layer to the same entry.
+// zlib at its default level. Each island is the page script of PDL-54 (the
+// DOM layer, src/calc/mount.ts, mounting one definition) plus every runtime
+// export: every src/calc/<id>/definition.ts, plus the fixture under tests/ so
+// the check never runs empty.
 //   node scripts/island_size.mjs [--budget BYTES]    (make island-size)
 // Prints one line per calculator; exits 1 when any island is over the budget.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -13,7 +14,9 @@ import { gzipSync } from "node:zlib";
 import { build } from "vite";
 
 const RUNTIME = "src/calc/runtime.ts";
-const SOURCES = [
+const MOUNT = "src/calc/mount.ts";
+/** Where calculators live; the case runner (PDL-55) scans the same folders. */
+export const SOURCES = [
   { dir: "src/calc", fixture: false },
   { dir: "tests/fixtures/calc", fixture: true },
 ];
@@ -33,13 +36,17 @@ export function findDefinitions(root) {
   return found;
 }
 
-// The entry keeps everything alive the way a page script would: its exports
-// are assigned to a global, so the bundler cannot drop the runtime as unused.
+// The entry is a calculator page's script (Calculator.astro) and also keeps
+// every runtime export alive through a global, so the measure never shrinks
+// because the bundler dropped something the page does not call yet.
 function entrySource(root, file) {
   const runtime = JSON.stringify(resolve(root, RUNTIME));
+  const mount = JSON.stringify(resolve(root, MOUNT));
   return [
     `import * as runtime from ${runtime};`,
+    `import { mountCalculator } from ${mount};`,
     `import definition from ${JSON.stringify(file)};`,
+    `mountCalculator(definition);`,
     `globalThis.__island = { runtime, definition };`,
   ].join("\n");
 }
