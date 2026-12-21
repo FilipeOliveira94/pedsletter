@@ -26,8 +26,12 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
 - `robots.txt` exists and has no `Disallow` and no `Sitemap` line;
 - `_headers` has a `/*` rule with `X-Robots-Tag` including `noindex` and a
   `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
-  `script-src-elem` and `script-src-attr`, when present, are too); no rule
-  detaches either header with `!`;
+  `script-src-elem` and `script-src-attr`, when present, are too), and a
+  `Strict-Transport-Security` with `max-age` of at least a year and
+  `includeSubDomains` (PDL-81); no rule detaches any of the three with `!`;
+- every page has exactly one `<link rel="canonical">` outside `<template>` and
+  `<noscript>`, under `siteUrl` and equal to `og:url` (PDL-81); it names an
+  address and fetches nothing, so it is not a third-party request;
 - every page has the link-preview tags (PDL-121): `og:title`, `og:description`,
   `og:type`, `og:url`, `og:image` with width, height and alt, `og:locale`,
   `og:site_name` and `twitter:card`, outside `<template>` and `<noscript>`;
@@ -77,6 +81,7 @@ INERT = {"template", "noscript"}
 # Void elements never get an end tag, so they never open a hiding scope.
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 CSP_SCRIPT_DIRECTIVES = {"script-src", "script-src-elem", "script-src-attr"}
+HSTS_MIN_AGE = 31536000  # one year (PDL-81)
 ROBOTS_FORBIDDEN = re.compile(r"^\s*(disallow|sitemap)\s*:", re.IGNORECASE)
 # Attributes that make the browser fetch a resource; <img> is left out (see above).
 RESOURCE_ATTRS = {
@@ -203,6 +208,8 @@ class PageParser(HTMLParser):
         self.sitemap_link = False
         # Link-preview tags (PDL-121): first value of each og:* property and twitter:* name.
         self.og: dict[str, str] = {}
+        # Every <link rel="canonical"> href outside <template> and <noscript> (PDL-81).
+        self.canonical: list[str] = []
         self.external: list[str] = []
         self.body_class = body_class
         # Visible text collected before the first element with body_class, or None.
@@ -228,9 +235,14 @@ class PageParser(HTMLParser):
             key = a.get("property", "").strip().lower() or a.get("name", "").strip().lower()
             if key.startswith(("og:", "twitter:")):
                 self.og.setdefault(key, a.get("content", "").strip())
-        if tag == "link" and "sitemap" in a.get("rel", "").lower().split():
+        rel = set(a.get("rel", "").lower().split())
+        if tag == "link" and "sitemap" in rel:
             self.sitemap_link = True
-        for attr in RESOURCE_ATTRS.get(tag, ()):
+        # rel="canonical" names the page's address; the browser fetches nothing (PDL-81).
+        canonical_only = tag == "link" and rel == {"canonical"}
+        if canonical_only and not self._inert():
+            self.canonical.append(a.get("href", "").strip())
+        for attr in () if canonical_only else RESOURCE_ATTRS.get(tag, ()):
             urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
             self.external.extend(u for u in urls if is_external(u))
         self.external.extend(css_external(a.get("style", "")))
@@ -295,11 +307,26 @@ def check_og(rel: str, og: dict[str, str], rules: Rules, dist: Path | None) -> l
     return out
 
 
+def check_canonical(rel: str, hrefs: list[str], og_url: str, rules: Rules) -> list[Finding]:
+    """One canonical link (PDL-81), absolute under siteUrl and equal to og:url."""
+    if rules.feed is None:
+        return []
+    if len(hrefs) != 1:
+        return [Finding(rel, f'{len(hrefs)} <link rel="canonical"> elements, expected 1')]
+    prefix = rules.feed.site_url + "/"
+    if not hrefs[0].startswith(prefix):
+        return [Finding(rel, f"canonical outside {prefix}")]
+    if hrefs[0] != og_url:
+        return [Finding(rel, "canonical differs from og:url")]
+    return []
+
+
 def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) -> list[Finding]:
     parser = PageParser(rules.ai_notice_body_class)
     parser.feed(source)
     parser.close()
     out: list[Finding] = check_og(rel, parser.og, rules, dist)
+    out.extend(check_canonical(rel, parser.canonical, parser.og.get("og:url", ""), rules))
     tokens = {t.strip().lower() for c in parser.robots for t in c.split(",")}
     if "noindex" not in tokens:
         out.append(Finding(rel, 'no <meta name="robots"> with noindex'))
@@ -366,6 +393,16 @@ def csp_blocks_scripts(policy: str) -> bool:
     return sources.get("script-src") == ["'none'"] and all(v == ["'none'"] for v in sources.values())
 
 
+def hsts_ok(value: str) -> bool:
+    """`max-age` of at least a year and `includeSubDomains` (RFC 6797; names case-insensitive, value may be quoted)."""
+    directives = {}
+    for part in value.split(";"):
+        name, _, arg = part.strip().partition("=")
+        directives.setdefault(name.strip().lower(), arg.strip().strip('"'))
+    age = directives.get("max-age", "")
+    return age.isdigit() and int(age) >= HSTS_MIN_AGE and "includesubdomains" in directives
+
+
 def check_headers(dist: Path) -> list[Finding]:
     path = dist / "_headers"
     rules, detached = parse_headers(path.read_text(encoding="utf-8-sig")) if path.is_file() else ({}, [])
@@ -373,13 +410,16 @@ def check_headers(dist: Path) -> list[Finding]:
     out = [
         Finding("_headers", f"rule {pattern} detaches {name} with !")
         for pattern, name in detached
-        if name in ("x-robots-tag", "content-security-policy")
+        if name in ("x-robots-tag", "content-security-policy", "strict-transport-security")
     ]
     robots = {t.strip().lower() for v in root.get("x-robots-tag", []) for t in v.split(",")}
     if "noindex" not in robots:
         out.append(Finding("_headers", "no X-Robots-Tag with noindex on /*"))
     if not any(csp_blocks_scripts(v) for v in root.get("content-security-policy", [])):
         out.append(Finding("_headers", "no Content-Security-Policy with script-src 'none' on /*"))
+    if not any(hsts_ok(v) for v in root.get("strict-transport-security", [])):
+        out.append(Finding("_headers", f"no Strict-Transport-Security with max-age >= {HSTS_MIN_AGE} "
+                                       "and includeSubDomains on /*"))
     return out
 
 

@@ -39,6 +39,6 @@ export const avisos = avisosJson;
 export const feed = { siteUrl: feedJson.siteUrl, path: feedJson.path, limite: feedJson.limite } as const;
 
 // Link previews (PDL-121): Open Graph and Twitter card tags in Base.astro.
-// Absolute URLs use feed.siteUrl, the one address F4-02 moves to the domain.
+// Absolute URLs, and the canonical link, use feed.siteUrl: the final domain (PDL-81).
 // The values live in og.json so that scripts/site_check.py checks the same ones.
 export const og = ogJson;

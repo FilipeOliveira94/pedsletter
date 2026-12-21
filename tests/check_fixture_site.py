@@ -207,10 +207,12 @@ def check(dist: Path) -> list[str]:
     # Link previews (PDL-121): edition title, AI prefix, dose marked, markup
     # escaped; the withdrawn page keeps the default text.
     og = json.loads((ROOT / "src" / "config" / "og.json").read_text(encoding="utf-8"))
-    base = f"https://pedsletter.pages.dev/edicoes/{PUBLISHED}/"
+    site = json.loads((ROOT / "src" / "config" / "feed.json").read_text(encoding="utf-8"))["siteUrl"].rstrip("/")
+    base = f"{site}/edicoes/{PUBLISHED}/"
     need('<meta property="og:title" content="Edição de teste de 16/11/2026">' in page, "og: edition title missing")
     need(f'<meta property="og:url" content="{base}">' in page, "og: edition url wrong")
-    need('<meta property="og:image" content="https://pedsletter.pages.dev/og.png">' in page, "og: image url wrong")
+    need(f'<link rel="canonical" href="{base}">' in page, "canonical: edition url wrong (PDL-81)")
+    need(f'<meta property="og:image" content="{site}/og.png">' in page, "og: image url wrong")
     need('<meta property="og:type" content="article">' in page, "og: edition type is not article")
     og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', page)
     desc = og_desc.group(1) if og_desc else ""
@@ -227,7 +229,8 @@ def check(dist: Path) -> list[str]:
         need(f'<meta property="og:description" content="{og["description"]}">' in g,
              "og: withdrawn description is not the default")
     need(f'<meta property="og:description" content="{og["description"]}">' in home, "og: home description wrong")
-    need('<meta property="og:url" content="https://pedsletter.pages.dev/">' in home, "og: home url wrong")
+    need(f'<meta property="og:url" content="{site}/">' in home, "og: home url wrong")
+    need(f'<link rel="canonical" href="{site}/">' in home, "canonical: home url wrong (PDL-81)")
 
     # Feed (F1-08): the published edition only, dose marked, markup escaped.
     feed_path = dist / "rss.xml"
@@ -240,7 +243,7 @@ def check(dist: Path) -> list[str]:
     if items:
         it = items[0]
         need(it.findtext("title") == "Edição de teste de 16/11/2026", "feed: published title missing")
-        need(it.findtext("link") == f"https://pedsletter.pages.dev/edicoes/{PUBLISHED}/", "feed: link wrong")
+        need(it.findtext("link") == f"{site}/edicoes/{PUBLISHED}/", "feed: link wrong")
         need(it.findtext("pubDate") == "Mon, 16 Nov 2026 00:00:00 GMT", "feed: pubDate wrong (day shift?)")
         desc = it.findtext("description") or ""
         need(f"50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")

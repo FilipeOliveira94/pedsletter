@@ -1,0 +1,12 @@
+{
+  "_comment": "Live domain check (PDL-81), read by scripts/domain_check.py only. The final address is siteUrl in feed.json. Each redirectFrom origin must answer probePath with a 301 to siteUrl plus probePath. Only the production pedsletter.pages.dev redirects; branch previews (<branch>.pedsletter.pages.dev) stay readable (Filipe, 2026-12-20). notFound paths must answer 404: no sitemap before PDL-86.",
+  "redirectFrom": [
+    "http://pedsletter.com.br",
+    "http://www.pedsletter.com.br",
+    "https://www.pedsletter.com.br",
+    "https://pedsletter.pages.dev",
+    "http://pedsletter.pages.dev"
+  ],
+  "probePath": "/sobre/?origem=domain-check",
+  "notFound": ["/sitemap.xml", "/sitemap-index.xml", "/sitemap-0.xml"]
+}

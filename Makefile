@@ -1,7 +1,7 @@
 # PedsLetter — common development commands
 # Requires: GNU make, Node.js (version in .nvmrc), npm and Python 3 with venv.
 
-.PHONY: authorship batch-windows check-sources collect content-check docs-lint fixture-check generate drop-report generate-dry help hooks install install-python island-size dev build lint pr-paths publish run-guard site-check test validate-posts
+.PHONY: authorship batch-windows check-sources collect content-check docs-lint domain-check fixture-check generate drop-report generate-dry help hooks install install-python island-size dev build lint pr-paths publish run-guard site-check test validate-posts
 
 # No Astro telemetry, locally or in CI (AGENTS.md §8).
 export ASTRO_TELEMETRY_DISABLED := 1
@@ -43,6 +43,9 @@ lint: ## Type-check the project (astro check; a type error fails)
 
 site-check: ## Walk dist/ for noindex, notices, scripts, sitemap, robots.txt and _headers (F1-03; needs make build)
 	python3 scripts/site_check.py dist
+
+domain-check: ## Probe the live domain: 301s, certificate, HSTS, noindex, canonical, feed, no sitemap (PDL-81; network, free)
+	python3 scripts/domain_check.py
 
 fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cache) and check it (F1-04)
 	npm run build -- --mode fixtures --outDir dist-fixtures --force
