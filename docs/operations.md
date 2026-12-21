@@ -199,6 +199,10 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
 
+**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
+
+Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
+
 ## Takedown
 
 The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a GitHub issue from the "Reportar um erro" form), a complaint or an error you find yourself:
@@ -214,10 +218,6 @@ The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in
 ## Spot check after publication
 
 Skim each new edition within 24 to 48 hours of its publication: the titles, any number or dose, and that each source link opens the right article. Withdraw or correct as above. This is an operational habit, not a review: the site claims none, and the AI notice stays as it is.
-
-**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
-
-Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
 
 ## Correct an edition
 

@@ -492,7 +492,8 @@ def check_sitemap(dist: Path, rules: Rules) -> tuple[list[Finding], dict[str, st
             continue
         page = loc[len(prefix):]
         page = page + "index.html" if page == "" or page.endswith("/") else page
-        if ".." in page.split("/") or not page.endswith(".html") or not (dist / page).is_file():
+        if (page.startswith("/") or ".." in page.split("/") or not page.endswith(".html")
+                or not (dist / page).is_file()):
             out.append(Finding(rel, f"{loc}: no page in the build"))
         elif page in pages:
             out.append(Finding(rel, f"{loc}: listed twice"))
@@ -544,8 +545,10 @@ def hsts_ok(value: str) -> bool:
     return age.isdigit() and int(age) >= HSTS_MIN_AGE and "includesubdomains" in directives
 
 
-def robots_tokens(rule: dict[str, list[str]]) -> set[str]:
-    return {t.strip().lower() for v in rule.get("x-robots-tag", []) for t in v.split(",")}
+def robots_tokens(rule: dict[str, list[str]], any_bot: bool = False) -> set[str]:
+    """X-Robots-Tag directives; with any_bot, a bot-scoped one ("googlebot: noindex") counts too."""
+    tokens = {t.strip().lower() for v in rule.get("x-robots-tag", []) for t in v.split(",")}
+    return {t.rsplit(":", 1)[-1].strip() for t in tokens} if any_bot else tokens
 
 
 def check_headers(dist: Path, site_rules: Rules | None = None) -> list[Finding]:
@@ -559,9 +562,11 @@ def check_headers(dist: Path, site_rules: Rules | None = None) -> list[Finding]:
     ]
     ix = site_rules.indexing if site_rules is not None else None
     if ix is not None and ix.on:
-        # Cloudflare joins a header set on /* and on a path, so a noindex here closes every page.
-        if robots_tokens(root) & NOINDEX_TOKENS:
-            out.append(Finding("_headers", "X-Robots-Tag with noindex on /* while indexing is on"))
+        # Cloudflare joins a header set by every matching rule, so a noindex on /* closes
+        # every page, and one on any other pattern closes the pages it matches.
+        for pattern, rule in rules.items():
+            if pattern not in ix.noindex_header_paths and robots_tokens(rule, any_bot=True) & NOINDEX_TOKENS:
+                out.append(Finding("_headers", f"X-Robots-Tag with noindex on {pattern} while indexing is on"))
         for p in ix.noindex_header_paths:
             if not robots_tokens(rules.get(p, {})) & NOINDEX_TOKENS:
                 out.append(Finding("_headers", f"no X-Robots-Tag with noindex on {p}"))

@@ -794,6 +794,22 @@ class IndexingOnTest(unittest.TestCase):
         self.write("_headers", HEADERS_ON.replace("/*\n", "/*\n  X-Robots-Tag: noindex\n"))
         self.assertFails("_headers", "X-Robots-Tag with noindex on /*")
 
+    def test_headers_noindex_on_other_pattern_fails(self):
+        self.write("_headers", HEADERS_ON + "/edicoes/*\n  X-Robots-Tag: noindex\n")
+        self.assertFails("_headers", "X-Robots-Tag with noindex on /edicoes/* while indexing is on")
+
+    def test_headers_bot_scoped_noindex_on_root_fails(self):
+        self.write("_headers", HEADERS_ON.replace("/*\n", "/*\n  X-Robots-Tag: googlebot: noindex\n"))
+        self.assertFails("_headers", "X-Robots-Tag with noindex on /*")
+
+    def test_headers_nosnippet_on_root_passes(self):
+        self.write("_headers", HEADERS_ON.replace("/*\n", "/*\n  X-Robots-Tag: nosnippet\n"))
+        self.assertEqual(self.findings(), [])
+
+    def test_sitemap_absolute_path_loc_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/", "//etc/hosts.html"))
+        self.assertFails(RULES.indexing.sitemap, "no page in the build")
+
     def test_headers_without_feed_noindex_fails(self):
         self.write("_headers", HEADERS_ON.split("/rss.xml")[0])
         self.assertFails("_headers", "no X-Robots-Tag with noindex on /rss.xml")
