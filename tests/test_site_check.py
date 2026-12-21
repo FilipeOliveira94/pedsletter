@@ -9,6 +9,7 @@ Run: make test
 import contextlib
 import dataclasses
 import io
+import re
 import shutil
 import sys
 import tempfile
@@ -37,7 +38,11 @@ HEADERS = """# comment
   Content-Security-Policy: script-src 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 """
-HSTS = "  Strict-Transport-Security: max-age=31536000; includeSubDomains\n"
+# The calculator rule as public/_headers ships it (PDL-57).
+CALC_POLICY = "script-src 'self'; script-src-attr 'none'; connect-src 'none'; form-action 'none'"
+CALC_RULE = f"/calculadoras/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {CALC_POLICY}\n"
+HEADERS += CALC_RULE
+HSTS ="  Strict-Transport-Security: max-age=31536000; includeSubDomains\n"
 ROBOTS = "User-agent: *\nAllow: /\n"
 SITE = RULES.feed.site_url
 FEED = RULES.feed.path
@@ -181,9 +186,8 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails("sobre/index.html", "<script>")
 
     def test_script_allowed_under_calculator_path(self):
-        rules = sc.Rules(RULES.avisos, ai_notice_paths=["index.html"], script_allowed_paths=["calculadoras/*"])
-        self.write("calculadoras/imc/index.html", page("<script>1</script>"))
-        self.assertEqual(sc.check(self.dist, rules), [])
+        self.write("calculadoras/imc/index.html", page('<script type="module" src="/_astro/a.js"></script>'))
+        self.assertEqual(self.findings(), [])
 
     def test_sitemap_file_fails(self):
         self.write("sitemap-index.xml", "<xml/>")
@@ -238,9 +242,161 @@ class SiteCheckTest(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_headers_detach_on_subpath_fails(self):
-        self.write("_headers", HEADERS + "/calculadoras/*\n  ! Content-Security-Policy\n  ! X-Robots-Tag\n  ! Strict-Transport-Security\n")
+        # X-Robots-Tag and HSTS are never detached; the CSP only on a calcHeaderPaths rule.
+        self.write("_headers", HEADERS + "/calculadoras/*\n  ! X-Robots-Tag\n  ! Strict-Transport-Security\n"
+                   "/sobre/*\n  ! Content-Security-Policy\n")
         found = [f.message for f in self.findings() if f.path == "_headers"]
-        self.assertEqual(len(found), 3, found)
+        self.assertEqual(sorted(found), ["rule /calculadoras/* detaches strict-transport-security with !",
+                                         "rule /calculadoras/* detaches x-robots-tag with !",
+                                         "rule /sobre/* detaches content-security-policy with !"])
+        # The page under /sobre/ is left with no CSP at all.
+        self.assertFails("sobre/index.html", "no Content-Security-Policy with script-src 'none' for /sobre/")
+
+    # The calculator policy, per page as Cloudflare applies _headers (PDL-57).
+    def calc_page(self, rel="calculadoras/imc/index.html"):
+        self.write(rel, page('<script type="module" src="/_astro/a.js"></script>'))
+
+    def test_pages_without_script_keep_script_none_and_hsts(self):
+        self.calc_page()
+        found = sc.check(self.dist, OFF)
+        self.assertEqual(found, [])
+        headers = sc.effective_headers(sc.parse_header_rules(HEADERS), "/sobre/")
+        self.assertEqual(headers["content-security-policy"], ["script-src 'none'"])
+        self.assertEqual(headers["strict-transport-security"], ["max-age=31536000; includeSubDomains"])
+        calc = sc.effective_headers(sc.parse_header_rules(HEADERS), "/calculadoras/imc/")
+        self.assertEqual(calc["content-security-policy"], [CALC_POLICY])
+        self.assertEqual(calc["strict-transport-security"], ["max-age=31536000; includeSubDomains"])
+
+    def test_calc_rule_without_detach_fails(self):
+        # Cloudflare joins both policies and the browser enforces script-src 'none' too (PDL-54 finding).
+        self.calc_page()
+        self.write("_headers", HEADERS.replace("  ! Content-Security-Policy\n", ""))
+        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: script-src is not exactly 'self'")
+        self.assertFails("_headers", "does not detach the /* Content-Security-Policy first")
+
+    def test_calc_rule_before_root_detaches_nothing(self):
+        self.calc_page()
+        base = HEADERS.replace(CALC_RULE, "")
+        self.write("_headers", CALC_RULE + base)
+        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: script-src is not exactly 'self'")
+        self.assertFails("_headers", "comes before /*")
+
+    def test_calc_policy_set_before_detach_fails(self):
+        # Emulated in line order, the detach removes the rule's own value too.
+        self.calc_page()
+        self.write("_headers", HEADERS.replace(CALC_RULE, f"/calculadoras/*\n  Content-Security-Policy: {CALC_POLICY}\n"
+                                                         "  ! Content-Security-Policy\n"))
+        self.assertFails("calculadoras/imc/index.html", "no Content-Security-Policy for /calculadoras/imc/")
+        self.assertFails("_headers", "does not detach the /* Content-Security-Policy first")
+
+    def test_calc_policy_weakened_fails(self):
+        cases = {
+            "connect-src": (CALC_POLICY.replace("; connect-src 'none'", ""), "connect-src is not 'none'"),
+            "connect-src self": (CALC_POLICY.replace("connect-src 'none'", "connect-src 'self'"), "connect-src is not 'none'"),
+            "unsafe-inline": (CALC_POLICY.replace("script-src 'self';", "script-src 'self' 'unsafe-inline';"),
+                              "script-src is not exactly 'self'"),
+            "host": (CALC_POLICY.replace("script-src 'self';", "script-src 'self' https://cdn.example;"),
+                     "script-src is not exactly 'self'"),
+            "script-src-elem": (CALC_POLICY + "; script-src-elem 'self' 'unsafe-inline'", "script-src-elem is not 'self'"),
+            "script-src-attr": (CALC_POLICY.replace("script-src-attr 'none'", "script-src-attr 'unsafe-inline'"),
+                                "script-src-attr is not 'none'"),
+            "form-action": (CALC_POLICY.replace("; form-action 'none'", ""), "form-action is not 'none'"),
+            "report-uri": (CALC_POLICY + "; report-uri https://r.example/", "it sends violation reports"),
+            "second policy": (CALC_POLICY + ", script-src 'self'", "connect-src is not 'none'"),
+        }
+        for name, (policy, why) in cases.items():
+            with self.subTest(name):
+                self.calc_page()
+                self.write("_headers", HEADERS.replace(CALC_POLICY, policy))
+                self.assertFails("calculadoras/imc/index.html", why)
+                self.assertFails("_headers", why)
+
+    def test_calc_policy_extra_directive_passes(self):
+        self.calc_page()
+        self.write("_headers", HEADERS.replace(CALC_POLICY, "default-src 'self'; " + CALC_POLICY))
+        self.assertEqual(self.findings(), [])
+
+    def test_calc_rule_with_two_policies_fails(self):
+        self.write("_headers", HEADERS + f"  Content-Security-Policy: {CALC_POLICY}\n")
+        self.assertFails("_headers", "needs one detach, then one Content-Security-Policy")
+
+    def test_calc_page_without_calc_rule_fails(self):
+        self.calc_page()
+        self.write("_headers", HEADERS.replace(CALC_RULE, ""))
+        self.assertFails("calculadoras/imc/index.html", "not the calculator policy")
+
+    def test_script_page_elsewhere_still_fails(self):
+        # A page outside the calculator paths keeps script-src 'none' and fails with a script.
+        self.calc_page("sobre/index.html")
+        self.assertFails("sobre/index.html", "<script> element(s) outside the calculators")
+        self.assertEqual(sc.effective_headers(sc.parse_header_rules(HEADERS), "/sobre/")["content-security-policy"],
+                         ["script-src 'none'"])
+
+    def test_fixture_page_takes_production_headers(self):
+        self.calc_page("teste/calculadoras/demo/index.html")
+        self.assertEqual(self.findings(), [])
+        self.assertEqual(sc.page_url("teste/calculadoras/demo/index.html", OFF), "/calculadoras/demo/")
+
+    def test_fixture_page_without_alias_fails(self):
+        # Positive control: without the alias the fixture page gets the /* policy.
+        self.calc_page("teste/calculadoras/demo/index.html")
+        rules = dataclasses.replace(OFF, fixture_header_alias={})
+        found = sc.check(self.dist, rules)
+        self.assertTrue(any(f.path == "teste/calculadoras/demo/index.html" and "not the calculator policy" in f.message
+                            for f in found), found)
+
+    def test_page_without_any_csp_fails(self):
+        self.write("_headers", HEADERS.replace("  Content-Security-Policy: script-src 'none'\n", ""))
+        self.assertFails("sobre/index.html", "no Content-Security-Policy with script-src 'none' for /sobre/")
+        self.assertFails("index.html", "no Content-Security-Policy with script-src 'none' for /")
+
+    def test_hsts_detached_from_a_page_fails(self):
+        self.write("_headers", HEADERS + "/sobre/*\n  ! Strict-Transport-Security\n")
+        self.assertFails("sobre/index.html", "no Strict-Transport-Security")
+
+    def test_unmodelled_pattern_fails(self):
+        for pattern in ("/:lang/*", "/a/*/b/*", "https://pedsletter.com.br/*"):
+            with self.subTest(pattern):
+                self.write("_headers", HEADERS + f"{pattern}\n  X-Frame-Options: DENY\n")
+                self.assertFails("_headers", f"rule {pattern}: placeholder, second splat or host pattern")
+
+    def test_emulation(self):
+        rules = sc.parse_header_rules("/*\n  A: 1\n/a/*\n  A: 2\n/a/b\n  ! A\n  A: 3\n/*.css\n  ! A\n")
+        self.assertEqual(sc.effective_headers(rules, "/"), {"a": ["1"]})
+        self.assertEqual(sc.effective_headers(rules, "/a/"), {"a": ["1", "2"]})
+        self.assertEqual(sc.effective_headers(rules, "/a/b"), {"a": ["3"]})
+        self.assertEqual(sc.effective_headers(rules, "/x.css"), {})
+        self.assertEqual(sc.effective_headers(rules, "/a"), {"a": ["1"]})
+        self.assertEqual(sc.csp_policies(["a 1, b 2", "c 3"]), ["a 1", "b 2", "c 3"])
+
+    def test_page_url(self):
+        self.assertEqual(sc.page_url("index.html", OFF), "/")
+        self.assertEqual(sc.page_url("sobre/index.html", OFF), "/sobre/")
+        self.assertEqual(sc.page_url("404.html", OFF), "/404.html")
+
+    def test_csp_for_cli(self):
+        headers = self.dist / "_headers"
+        for url, want, code in (("/calculadoras/x/", CALC_POLICY, 0), ("/teste/calculadoras/demo/", CALC_POLICY, 0),
+                                ("/", "script-src 'none'", 0), ("/rss.xml", "script-src 'none'", 0)):
+            with self.subTest(url):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(sc.main(["--csp-for", url, str(headers)]), code)
+                self.assertEqual(out.getvalue().strip(), want)
+        self.write("_headers", "/rss.xml\n  X-Robots-Tag: noindex\n")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sc.main(["--csp-for", "/", str(headers)]), 1)
+
+    def test_calc_paths_config_must_cover_script_pages(self):
+        for over, msg in (
+            ({"script_allowed_paths": ["calculadoras/*/index.html", "ferramentas/*/index.html"]}, "is under no calcHeaderPaths"),
+            ({"fixture_header_alias": {}}, "teste/calculadoras/*/index.html"),
+            ({"calc_header_paths": ["/calculadoras/:id"]}, "must be /<path>/*"),
+            ({"fixture_header_alias": {"/teste/": "/"}}, "must be relative folders"),
+        ):
+            with self.subTest(over):
+                with self.assertRaisesRegex(sc.SetupError, re.escape(msg)):
+                    sc.check_calc_paths(dataclasses.replace(RULES, **over))
 
     def test_headers_csp_script_src_elem_loosened_fails(self):
         self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: script-src 'none'; script-src-elem 'self'\n" + HSTS)
@@ -640,7 +796,7 @@ HEADERS_ON = """/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
   X-Robots-Tag: noindex, nofollow
-"""
+""" + CALC_RULE
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
 
@@ -854,6 +1010,22 @@ class RealConfigTest(unittest.TestCase):
 
     def test_ai_notice_body_class(self):
         self.assertEqual(RULES.ai_notice_body_class, "corpo")
+
+    def test_shipped_headers_give_the_calculator_policy(self):
+        # public/_headers as Cloudflare applies it (PDL-57): the calculator policy alone on a
+        # calculator page, script-src 'none' everywhere else, HSTS on both.
+        text = (ROOT / "public" / "_headers").read_text(encoding="utf-8")
+        rules = sc.parse_header_rules(text)
+        calc = sc.effective_headers(rules, "/calculadoras/imc/")
+        self.assertEqual(sc.csp_policies(calc["content-security-policy"]), [CALC_POLICY])
+        for url in ("/", "/sobre/", "/edicoes/2026-12-21/", "/rss.xml", "/calculadoras"):
+            with self.subTest(url):
+                h = sc.effective_headers(rules, url)
+                self.assertEqual(h["content-security-policy"], ["script-src 'none'"])
+                self.assertTrue(sc.hsts_ok(h["strict-transport-security"][0]))
+        self.assertTrue(sc.hsts_ok(calc["strict-transport-security"][0]))
+        self.assertEqual(sc.check_calc_rules(rules, RULES.calc_header_paths), [])
+        self.assertEqual(RULES.calc_header_paths, ["/calculadoras/*"])
 
     def test_og_config(self):
         self.assertEqual((OG.image, OG.width, OG.height), ("og.png", 1200, 630))

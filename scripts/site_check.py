@@ -42,7 +42,20 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
   `script-src-elem` and `script-src-attr`, when present, are too), and a
   `Strict-Transport-Security` with `max-age` of at least a year and
-  `includeSubDomains` (PDL-81); no rule detaches any of the three with `!`;
+  `includeSubDomains` (PDL-81); no rule detaches `X-Robots-Tag` or HSTS with
+  `!`, and only a `calcHeaderPaths` rule detaches the CSP: that rule comes
+  after `/*`, detaches first and then sets the calculator policy (PDL-57);
+- every page gets, from `_headers` as Cloudflare applies it (rules in file
+  order, a header set by several matching rules joined with a comma, `!`
+  removing only what earlier rules and earlier lines added), HSTS as above
+  and a CSP: on a `scriptAllowedPaths` page every policy is the calculator
+  policy (`script-src 'self'`, `script-src-elem` absent or `'self'`,
+  `script-src-attr` absent or `'none'`, `connect-src 'none'`,
+  `form-action 'none'`, no `report-uri` or `report-to`); on any other page
+  one policy has `script-src 'none'` (PDL-57). A fixture page takes the
+  headers of its production path (`fixtureHeaderAlias`). The emulation reads
+  path patterns with at most one `*` splat; a placeholder (`:name`), a second
+  splat or a host pattern is a finding;
 - every page has exactly one `<link rel="canonical">` outside `<template>` and
   `<noscript>`, under `siteUrl` and equal to `og:url` (PDL-81); it names an
   address and fetches nothing, so it is not a third-party request;
@@ -72,6 +85,10 @@ link-preview rules from `src/config/og.json`, the switch and its rules from
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
     python3 scripts/site_check.py dist
+
+`--csp-for <URL path> <_headers file>` prints the Content-Security-Policy
+Cloudflare would send for that path, as one comma-joined value (exit 1 when
+none); `tests/calculator.browser.mjs` serves the fixture pages with it.
 """
 
 from __future__ import annotations
@@ -170,6 +187,10 @@ class Rules:
     indexing: IndexingRules | None = None
     # Start of the error-report link (PDL-86); empty skips that check.
     report_prefix: str = ""
+    # `_headers` patterns that may detach the /* CSP for the calculator policy (PDL-57).
+    calc_header_paths: list[str] = field(default_factory=list)
+    # dist-relative prefix of a fixture page -> the production prefix whose headers it gets.
+    fixture_header_alias: dict[str, str] = field(default_factory=dict)
 
     @property
     def indexing_on(self) -> bool:
@@ -210,6 +231,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             indexing=IndexingRules(indexing["indexavel"], str(indexing["sitemap"]), str(indexing["robots"]),
                                    tuple(str(p) for p in indexing["noindexHeaderPaths"])),
             report_prefix=f'{report["issueUrl"]}?template={report["template"]}&',
+            calc_header_paths=[str(p) for p in paths["calcHeaderPaths"]],
+            fixture_header_alias={str(k): str(v) for k, v in paths["fixtureHeaderAlias"].items()},
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SetupError(f"cannot read the site-check config: {exc}") from exc
@@ -225,7 +248,30 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         raise SetupError("indexing.json needs a sitemap*.xml name and a robots directive without noindex")
     if not rules.report_prefix.startswith("https://"):
         raise SetupError("report.json needs an https issueUrl")
+    check_calc_paths(rules)
     return rules
+
+
+def check_calc_paths(rules: Rules) -> None:
+    """Every script page sits under a calculator header rule, so the page list and `_headers` cannot drift (PDL-57)."""
+    for p in rules.calc_header_paths:
+        if not (p.startswith("/") and p.endswith("/*") and p.count("*") == 1 and ":" not in p):
+            raise SetupError(f"site-check.json: calcHeaderPaths entry {p!r} must be /<path>/*")
+    for k, v in rules.fixture_header_alias.items():
+        if not (k.endswith("/") and v.endswith("/") and not k.startswith("/") and not v.startswith("/")):
+            raise SetupError(f"site-check.json: fixtureHeaderAlias {k!r} -> {v!r} must be relative folders")
+    for glob in rules.script_allowed_paths:
+        url = "/" + alias(glob, rules)
+        if not any(url.startswith(p[:-1]) for p in rules.calc_header_paths):
+            raise SetupError(f"site-check.json: scriptAllowedPaths entry {glob!r} is under no calcHeaderPaths rule")
+
+
+def alias(rel: str, rules: Rules) -> str:
+    """A fixture page's dist-relative path mapped to the production path whose headers it gets."""
+    for prefix, target in rules.fixture_header_alias.items():
+        if rel.startswith(prefix):
+            return target + rel[len(prefix):]
+    return rel
 
 
 def normalize(text: str) -> str:
@@ -502,37 +548,160 @@ def check_sitemap(dist: Path, rules: Rules) -> tuple[list[Finding], dict[str, st
     return out, pages
 
 
-def parse_headers(text: str) -> tuple[dict[str, dict[str, list[str]]], list[tuple[str, str]]]:
-    """Cloudflare `_headers`: an unindented URL pattern, then indented `Name: value` lines.
+@dataclass(frozen=True)
+class HeaderRule:
+    """One `_headers` block: its URL pattern and its lines in order, as
+    ("set", lowercased name, value) or ("detach", lowercased name, "")."""
+    pattern: str
+    ops: tuple[tuple[str, str, str], ...]
 
-    Returns the rules and the `! Name` detach lines as (pattern, lowercased name).
-    """
-    rules: dict[str, dict[str, list[str]]] = {}
-    detached: list[tuple[str, str]] = []
-    pattern = ""
-    current: dict[str, list[str]] | None = None
+
+def parse_header_rules(text: str) -> list[HeaderRule]:
+    """Cloudflare `_headers`: an unindented URL pattern, then indented `Name: value` or `! Name` lines."""
+    blocks: list[tuple[str, list[tuple[str, str, str]]]] = []
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not line[0].isspace():
-            pattern = line.strip()
-            current = rules.setdefault(pattern, {})
+            blocks.append((line.strip(), []))
+        elif not blocks:
+            continue
         elif line.strip().startswith("!"):
-            detached.append((pattern, line.strip()[1:].strip().lower()))
-        elif current is not None and ":" in line:
+            blocks[-1][1].append(("detach", line.strip()[1:].strip().lower(), ""))
+        elif ":" in line:
             name, value = line.split(":", 1)
-            current.setdefault(name.strip().lower(), []).append(value.strip())
+            blocks[-1][1].append(("set", name.strip().lower(), value.strip()))
+    return [HeaderRule(p, tuple(ops)) for p, ops in blocks]
+
+
+def parse_headers(text: str) -> tuple[dict[str, dict[str, list[str]]], list[tuple[str, str]]]:
+    """The rules by pattern (values of a repeated pattern merged) and the `! Name` detach
+    lines as (pattern, lowercased name)."""
+    rules: dict[str, dict[str, list[str]]] = {}
+    detached: list[tuple[str, str]] = []
+    for rule in parse_header_rules(text):
+        current = rules.setdefault(rule.pattern, {})
+        for op, name, value in rule.ops:
+            if op == "detach":
+                detached.append((rule.pattern, name))
+            else:
+                current.setdefault(name, []).append(value)
     return rules, detached
+
+
+def pattern_regex(pattern: str) -> re.Pattern[str] | None:
+    """A path pattern with at most one `*` splat (greedy, may be empty); None for what the
+    emulation does not model: a placeholder, a second splat or a host pattern."""
+    if not pattern.startswith("/") or pattern.count("*") > 1 or re.search(r":[A-Za-z]", pattern):
+        return None
+    return re.compile(".*".join(re.escape(part) for part in pattern.split("*")))
+
+
+def effective_headers(header_rules: list[HeaderRule], url: str) -> dict[str, list[str]]:
+    """The headers Cloudflare sends for `url`: matching rules in file order, a repeated
+    header joined, `! Name` removing what earlier rules and lines added."""
+    out: dict[str, list[str]] = {}
+    for rule in header_rules:
+        rx = pattern_regex(rule.pattern)
+        if rx is None or not rx.fullmatch(url):
+            continue
+        for op, name, value in rule.ops:
+            if op == "detach":
+                out.pop(name, None)
+            else:
+                out.setdefault(name, []).append(value)
+    return out
+
+
+def csp_policies(values: list[str]) -> list[str]:
+    """Each policy of a Content-Security-Policy header; Cloudflare joins repeated values with a comma."""
+    return [p.strip() for v in values for p in v.split(",") if p.strip()]
+
+
+def csp_directives(policy: str) -> dict[str, list[str]]:
+    """Directive -> lowercased sources; the first occurrence of a directive wins (CSP3)."""
+    out: dict[str, list[str]] = {}
+    for directive in policy.split(";"):
+        parts = directive.split()
+        if parts:
+            out.setdefault(parts[0].lower(), [p.lower() for p in parts[1:]])
+    return out
 
 
 def csp_blocks_scripts(policy: str) -> bool:
     """`script-src 'none'`, and no `script-src-elem` or `-attr` that loosens it."""
-    sources = {}
-    for directive in policy.split(";"):
-        parts = directive.split()
-        if parts and parts[0].lower() in CSP_SCRIPT_DIRECTIVES:
-            sources.setdefault(parts[0].lower(), [p.lower() for p in parts[1:]])
+    sources = {k: v for k, v in csp_directives(policy).items() if k in CSP_SCRIPT_DIRECTIVES}
     return sources.get("script-src") == ["'none'"] and all(v == ["'none'"] for v in sources.values())
+
+
+def calc_policy_problem(policy: str) -> str | None:
+    """Why `policy` is not the calculator policy (PDL-57), or None: site scripts only, no
+    inline script, no connection, no form submission, no violation report sent out."""
+    d = csp_directives(policy)
+    if d.get("script-src") != ["'self'"]:
+        return "script-src is not exactly 'self'"
+    if d.get("script-src-elem", ["'self'"]) != ["'self'"]:
+        return "script-src-elem is not 'self'"
+    if d.get("script-src-attr", ["'none'"]) != ["'none'"]:
+        return "script-src-attr is not 'none'"
+    if d.get("connect-src") != ["'none'"]:
+        return "connect-src is not 'none'"
+    if d.get("form-action") != ["'none'"]:
+        return "form-action is not 'none'"
+    if "report-uri" in d or "report-to" in d:
+        return "it sends violation reports"
+    return None
+
+
+def page_url(rel: str, rules: Rules) -> str:
+    """The URL path a built page is served at, after the fixture alias."""
+    rel = alias(rel, rules)
+    return "/" + (rel[: -len("index.html")] if rel == "index.html" or rel.endswith("/index.html") else rel)
+
+
+def check_page_headers(rel: str, header_rules: list[HeaderRule], rules: Rules) -> list[Finding]:
+    """The CSP and HSTS this page gets (PDL-57): the calculator policy on a script page, script-src 'none' elsewhere."""
+    url = page_url(rel, rules)
+    headers = effective_headers(header_rules, url)
+    policies = csp_policies(headers.get("content-security-policy", []))
+    out: list[Finding] = []
+    if matches(rel, rules.script_allowed_paths):
+        if not policies:
+            out.append(Finding(rel, f"no Content-Security-Policy for {url}"))
+        for p in policies:
+            if why := calc_policy_problem(p):
+                out.append(Finding(rel, f"Content-Security-Policy for {url} is not the calculator policy: {why}"))
+    elif not any(csp_blocks_scripts(p) for p in policies):
+        out.append(Finding(rel, f"no Content-Security-Policy with script-src 'none' for {url}"))
+    if not any(hsts_ok(v) for v in headers.get("strict-transport-security", [])):
+        out.append(Finding(rel, f"no Strict-Transport-Security with max-age >= {HSTS_MIN_AGE} "
+                                f"and includeSubDomains for {url}"))
+    return out
+
+
+def check_calc_rules(header_rules: list[HeaderRule], calc_paths: list[str]) -> list[Finding]:
+    """A calculator rule comes after /*, detaches the CSP first, then sets the calculator policy (PDL-57)."""
+    out: list[Finding] = []
+    root = next((i for i, r in enumerate(header_rules) if r.pattern == "/*"), None)
+    for i, rule in enumerate(header_rules):
+        if rule.pattern not in calc_paths:
+            continue
+        csp = [(op, value) for op, name, value in rule.ops if name == "content-security-policy"]
+        if not csp:
+            # A block that leaves the CSP alone; the pages it matches are checked one by one.
+            continue
+        if root is not None and i < root:
+            out.append(Finding("_headers", f"rule {rule.pattern} comes before /*, so its ! detaches nothing"))
+        if csp[0][0] != "detach":
+            out.append(Finding("_headers", f"rule {rule.pattern} does not detach the /* Content-Security-Policy first"))
+        sets = [value for op, value in csp if op == "set"]
+        if len(sets) != 1 or any(op == "detach" for op, _ in csp[1:]):
+            out.append(Finding("_headers", f"rule {rule.pattern} needs one detach, then one Content-Security-Policy"))
+        for value in sets:
+            for p in csp_policies([value]):
+                if why := calc_policy_problem(p):
+                    out.append(Finding("_headers", f"rule {rule.pattern}: not the calculator policy: {why}"))
+    return out
 
 
 def hsts_ok(value: str) -> bool:
@@ -553,13 +722,20 @@ def robots_tokens(rule: dict[str, list[str]], any_bot: bool = False) -> set[str]
 
 def check_headers(dist: Path, site_rules: Rules | None = None) -> list[Finding]:
     path = dist / "_headers"
-    rules, detached = parse_headers(path.read_text(encoding="utf-8-sig")) if path.is_file() else ({}, [])
+    text = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    rules, detached = parse_headers(text)
+    header_rules = parse_header_rules(text)
     root = rules.get("/*", {})
+    calc_paths = site_rules.calc_header_paths if site_rules is not None else []
     out = [
         Finding("_headers", f"rule {pattern} detaches {name} with !")
         for pattern, name in detached
-        if name in ("x-robots-tag", "content-security-policy", "strict-transport-security")
+        if name in ("x-robots-tag", "strict-transport-security")
+        or (name == "content-security-policy" and pattern not in calc_paths)
     ]
+    out.extend(Finding("_headers", f"rule {r.pattern}: placeholder, second splat or host pattern, not checked")
+               for r in header_rules if pattern_regex(r.pattern) is None)
+    out.extend(check_calc_rules(header_rules, calc_paths))
     ix = site_rules.indexing if site_rules is not None else None
     if ix is not None and ix.on:
         # Cloudflare joins a header set by every matching rule, so a noindex on /* closes
@@ -645,6 +821,9 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
         found, listed = check_sitemap(dist, rules)
         findings.extend(found)
     pages = 0
+    headers_file = dist / "_headers"
+    # No _headers at all is one finding from check_headers, not one per page.
+    header_rules = parse_header_rules(headers_file.read_text(encoding="utf-8-sig")) if headers_file.is_file() else None
     for path in sorted(p for p in dist.rglob("*") if p.is_file()):
         rel = path.relative_to(dist).as_posix()
         if SITEMAP_FILE.fullmatch(path.name) and rel != own_sitemap:
@@ -652,6 +831,8 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
         if path.suffix.lower() == ".html":
             pages += 1
             findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules, dist, listed.get(rel)))
+            if header_rules is not None:
+                findings.extend(check_page_headers(rel, header_rules, rules))
         elif path.suffix.lower() == ".css":
             findings.extend(Finding(rel, f"third-party request: {u}") for u in css_external(path.read_text(encoding="utf-8")))
     if not pages:
@@ -662,10 +843,29 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
     return findings
 
 
+def csp_for(url: str, headers_file: Path) -> int:
+    """Print the CSP Cloudflare would send for `url` (after the fixture alias), comma-joined as it sends it."""
+    try:
+        rules = load_rules()
+        text = headers_file.read_text(encoding="utf-8-sig")
+    except (SetupError, OSError) as exc:
+        print(f"site check: {exc}", file=sys.stderr)
+        return 2
+    url = "/" + alias(url.lstrip("/"), rules)
+    policies = csp_policies(effective_headers(parse_header_rules(text), url).get("content-security-policy", []))
+    if not policies:
+        print(f"site check: no Content-Security-Policy for {url}", file=sys.stderr)
+        return 1
+    print(", ".join(policies))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if len(args) == 3 and args[0] == "--csp-for":
+        return csp_for(args[1], Path(args[2]))
     if len(args) != 1:
-        print("usage: site_check.py <dist dir>", file=sys.stderr)
+        print("usage: site_check.py <dist dir> | --csp-for <URL path> <_headers file>", file=sys.stderr)
         return 2
     dist = Path(args[0])
     try:

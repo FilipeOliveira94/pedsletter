@@ -2,11 +2,16 @@
 // `make calc-browser` after `make build` and `make fixture-check`. Not named
 // *.test.mjs, so `make test` (which runs before any build) skips it.
 //
-// It serves dist-fixtures/ from a local server that sends the calculator
-// page policy below and drives Chromium (Playwright) with the keyboard only.
-// axe-core checks each state. The production build (dist/) is checked too:
-// no fixture page and no script reach it.
+// It serves dist-fixtures/ from a local server that sends, for each path, the
+// Content-Security-Policy the built _headers gives it as Cloudflare applies it
+// (scripts/site_check.py --csp-for, PDL-57; a fixture page takes the policy of
+// its /calculadoras/ path), and drives Chromium (Playwright) with the keyboard
+// only. axe-core checks each state. The production build (dist/) is checked
+// too: no fixture page and no script reach it. The privacy tests (PDL-57)
+// prove that no typed value leaves the browser: no request, no storage, nothing
+// in the URL, each check with a positive control.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -20,9 +25,23 @@ const site = join(root, "dist-fixtures");
 const prod = join(root, "dist");
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
-// The policy a calculator page needs (PDL-57 ships it in _headers): scripts
-// from the site only, no inline script, no connection, no form submission.
-const CSP = "script-src 'self'; connect-src 'none'; form-action 'none'";
+// The policy a calculator page needs: scripts from the site only, no inline
+// script, no connection, no form submission (public/_headers, PDL-57).
+const CALC_CSP = "script-src 'self'; script-src-attr 'none'; connect-src 'none'; form-action 'none'";
+const cspCache = new Map();
+
+/** The CSP the built _headers gives `path` (site_check.py emulates Cloudflare's rules). */
+function cspFor(path) {
+  if (!cspCache.has(path)) {
+    const r = spawnSync("python3", [join(root, "scripts/site_check.py"), "--csp-for", path, join(site, "_headers")], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 0, `--csp-for ${path}: ${r.stderr}`);
+    cspCache.set(path, r.stdout.trim());
+  }
+  return cspCache.get(path);
+}
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -46,7 +65,7 @@ function serve() {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": CSP });
+    res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": cspFor(path) });
     res.end(readFileSync(file));
   });
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
@@ -58,6 +77,9 @@ let browser;
 
 before(async () => {
   assert.ok(existsSync(join(site, "teste/calculadoras/demo/index.html")), "run make fixture-check first");
+  // The fixture pages run under exactly the shipped calculator policy, and every other path under script-src 'none'.
+  assert.equal(cspFor("/teste/calculadoras/demo/"), CALC_CSP);
+  assert.equal(cspFor("/"), "script-src 'none'");
   server = await serve();
   origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch();
@@ -362,6 +384,174 @@ describe("<Calculator> in Chromium", () => {
     const r = root$(ctx.page);
     await assertDisabled(r);
     assert.match(await r.locator('[data-role="notice"]').textContent(), /precisa de JavaScript/);
+    await ctx.context.close();
+  });
+});
+
+// PDL-57: no typed value leaves the browser (AGENTS.md §5). The typed values
+// carry marker digits that no fixture text holds, so a leak anywhere shows them.
+const MARKERS = ["3291", "6017"];
+const A = "187,3291";
+const B = "54,6017";
+const LOW_A = "5,3291"; // inside the hard limits, below the plausible range: asks for confirmation
+
+/** A demo page with every recorder on: requests (page and workers), sockets, workers, CSP violations. */
+async function openPrivate() {
+  const context = await browser.newContext({ locale: "pt-BR" });
+  const page = await context.newPage();
+  const requests = [];
+  const sockets = [];
+  const workers = [];
+  context.on("request", (r) => requests.push({ url: r.url(), method: r.method(), body: r.postData() ?? "" }));
+  context.on("serviceworker", (w) => workers.push(w.url()));
+  page.on("websocket", (w) => sockets.push(w.url()));
+  page.on("worker", (w) => workers.push(w.url()));
+  await page.addInitScript(() => {
+    window.__violations = [];
+    document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective));
+  });
+  await page.goto(`${origin}/teste/calculadoras/demo/`);
+  await page.waitForLoadState("networkidle");
+  const start = {
+    requests: requests.length,
+    url: page.url(),
+    history: await page.evaluate(() => history.length),
+  };
+  return { context, page, requests, sockets, workers, start };
+}
+
+/** Everything the browser keeps for the origin that outlives the page. */
+async function storage(ctx) {
+  const inPage = await ctx.page.evaluate(async () => ({
+    localStorage: Object.keys(localStorage),
+    sessionStorage: Object.keys(sessionStorage),
+    cookie: document.cookie,
+    indexedDB: (await indexedDB.databases()).map((d) => d.name),
+    caches: await caches.keys(),
+    serviceWorkers: (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope),
+  }));
+  const state = await ctx.context.storageState();
+  return { ...inPage, cookies: state.cookies.map((c) => c.name), origins: state.origins.map((o) => o.origin) };
+}
+
+/** What left, or could leave, the page since it loaded; empty fields mean nothing did. */
+async function privacyReport(ctx) {
+  const { page, requests, sockets, workers, start } = ctx;
+  // Let any queued request, beacon or timer fire before reading the recorders.
+  await page.waitForLoadState("networkidle");
+  const after = requests.slice(start.requests);
+  const url = page.url();
+  const title = await page.title();
+  const stored = await storage(ctx);
+  const sent = JSON.stringify(requests);
+  const kept = JSON.stringify(stored);
+  return {
+    requests: after.map((r) => `${r.method} ${r.url}`),
+    sockets,
+    workers,
+    violations: await page.evaluate(() => window.__violations),
+    stored: Object.entries(stored).filter(([, v]) => v.length > 0).map(([k]) => k),
+    urlChanged: url !== start.url,
+    historyAdded: (await page.evaluate(() => history.length)) - start.history,
+    markers: MARKERS.filter((m) => sent.includes(m) || kept.includes(m) || decodeURIComponent(url).includes(m) || title.includes(m)),
+  };
+}
+
+const CLEAN = { requests: [], sockets: [], workers: [], violations: [], stored: [], urlChanged: false, historyAdded: 0, markers: [] };
+
+describe("privacy: no typed value leaves the browser (PDL-57)", () => {
+  test("a full calculation, a confirmation and a recalculation: no request, no storage, nothing in the URL", async () => {
+    const ctx = await openPrivate();
+    const { page } = ctx;
+    // The page load itself fetched only same-site files, with no query.
+    for (const r of ctx.requests) {
+      assert.ok(r.url.startsWith(`${origin}/`) && !r.url.includes("?") && r.method === "GET", r.url);
+    }
+
+    await fill(page, A, B);
+    assert.equal((await state(page)).resultShown, true);
+    await fill(page, LOW_A, B);
+    assert.equal((await state(page)).confirmShown, true);
+    await page.keyboard.press("Enter");
+    assert.equal((await state(page)).resultShown, true);
+    await tabTo(page, 'button[type="submit"]');
+    await page.keyboard.press("Space");
+    const s = await state(page);
+    assert.equal(s.resultShown, true);
+    assert.deepEqual(s.inputs, ["Comprimento A: 5,3291 cm", "Comprimento B: 54,6017 cm"]);
+
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await ctx.context.close();
+  });
+
+  test("a reload brings back no typed value", async () => {
+    const ctx = await openPrivate();
+    const { page } = ctx;
+    await fill(page, A, B);
+    assert.equal((await state(page)).resultShown, true);
+    for (const f of ["a", "b"]) assert.equal(await field(page, f).getAttribute("autocomplete"), "off");
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(await Promise.all(["a", "b"].map((f) => field(page, f).inputValue())), ["", ""]);
+    assert.equal((await state(page)).resultShown, false);
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  test("positive control: a fetch is blocked by connect-src and recorded", async () => {
+    const ctx = await openPrivate();
+    const outcome = await ctx.page.evaluate((m) => fetch(`/x?v=${m}`).then(() => "sent", () => "blocked"), MARKERS[0]);
+    assert.equal(outcome, "blocked");
+    const report = await privacyReport(ctx);
+    assert.ok(report.violations.includes("connect-src"), JSON.stringify(report));
+    await ctx.context.close();
+  });
+
+  test("positive control: a request carrying a typed value is recorded", async () => {
+    const ctx = await openPrivate();
+    // Listen first: the request can fire before evaluate() returns.
+    const sent = ctx.page.waitForRequest(/x\.png/);
+    await ctx.page.evaluate((m) => {
+      window.__img = new Image();
+      window.__img.src = `/x.png?v=${m}`;
+    }, MARKERS[0]);
+    await sent;
+    const report = await privacyReport(ctx);
+    assert.equal(report.requests.length, 1, JSON.stringify(report));
+    assert.deepEqual(report.markers, [MARKERS[0]]);
+    await ctx.context.close();
+  });
+
+  test("positive control: each kind of storage is recorded", async () => {
+    const ctx = await openPrivate();
+    await ctx.page.evaluate(async (m) => {
+      localStorage.setItem("v", m);
+      sessionStorage.setItem("v", m);
+      document.cookie = `v=${m}`;
+      await new Promise((ok, fail) => {
+        const r = indexedDB.open(`v${m}`);
+        r.onsuccess = () => {
+          r.result.close();
+          ok();
+        };
+        r.onerror = fail;
+      });
+      await caches.open(`v${m}`);
+    }, MARKERS[1]);
+    const report = await privacyReport(ctx);
+    assert.deepEqual(report.stored.sort(), ["caches", "cookie", "cookies", "indexedDB", "localStorage", "origins", "sessionStorage"]);
+    assert.deepEqual(report.markers, [MARKERS[1]]);
+    await ctx.context.close();
+  });
+
+  test("positive control: a typed value in the URL is recorded", async () => {
+    const ctx = await openPrivate();
+    await ctx.page.evaluate((m) => history.pushState(null, "", `?v=${m}`), MARKERS[0]);
+    const report = await privacyReport(ctx);
+    assert.equal(report.urlChanged, true);
+    assert.equal(report.historyAdded, 1);
+    assert.deepEqual(report.markers, [MARKERS[0]]);
     await ctx.context.close();
   });
 });
