@@ -141,8 +141,15 @@ Two dashboard redirects send every other address to `https://pedsletter.com.br` 
 
 | Redirect | Where | Rule |
 | --- | --- | --- |
-| `http://` and `www.` | Zone `pedsletter.com.br` → Rules → Redirect Rules (Single Redirect) | When `http.request.scheme eq "http" or http.host eq "www.pedsletter.com.br"`: dynamic target `concat("https://pedsletter.com.br", http.request.uri.path)`, 301, preserve query string |
+| `http://` and `www.` | Zone `pedsletter.com.br` → Rules → Redirect Rules (Single Redirect) | Custom filter expression `(not ssl) or (http.host eq "www.pedsletter.com.br")`: dynamic target `concat("https://pedsletter.com.br", http.request.uri.path)`, 301, preserve query string |
 | `pedsletter.pages.dev` | Account → Bulk Redirects: one list and one rule | Source `pedsletter.pages.dev`, target `https://pedsletter.com.br`, 301; preserve query string, subpath matching, preserve path suffix; subdomains not included, so branch previews (`<branch>.pedsletter.pages.dev`) stay readable |
+
+The Single Redirect only works in one hop with these zone settings:
+
+- It is the zone's only active redirect rule. The dashboard's "Redirect from WWW to root" template matches `https://www.*` only, and an http-to-https rule that keeps the host sends `http://www` to `https://www` first.
+- SSL/TLS → Edge Certificates → "Always Use HTTPS" is off; it runs before redirect rules and keeps the host. The rule's `not ssl` covers plain http.
+- The `www` DNS record (CNAME to `pedsletter.pages.dev`) stays Proxied. Without the record, `www` stops resolving; a DNS-only record skips the rule.
+- The rule editor rejects `http.request.scheme`; use `ssl`.
 
 Probe the live domain from outside (network, free, not in CI):
 
