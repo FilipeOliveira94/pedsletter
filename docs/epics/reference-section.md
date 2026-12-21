@@ -43,7 +43,7 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
     Each check has a positive control: a fetch blocked by `connect-src`, an image request carrying a marker, each kind of storage, and a `pushState`.
   - Limits:
     - The emulation covers path patterns with at most one splat. A placeholder, a second splat or a host pattern is a finding, not modelled.
-    - Whether Cloudflare applies `_headers` to a 404 is not documented, so the live header on a calculator path is checked on PDL-61's preview.
+    - Checked live on the branch preview (2026-12-21, `curl -sI`): `/` and `/sobre/` get `script-src 'none'`. `/calculadoras/x/` and `/calculadoras/` (404s) get the calculator policy alone, so the detach works and Cloudflare applies `_headers` to a 404. All of them get HSTS. A real calculator page is first served on PDL-61's preview.
     - The service-worker check has no positive control, because the fixture site has no worker script to register.
     - `connect-src 'none'` blocks fetch, XHR, beacons and sockets, but not image or other resource loads. "No request" rests on the island code and the browser test, not on the CSP alone.
     - `/calculadoras/*` also matches a hub page such as `calculadoras/index.html`, which `scriptAllowedPaths` does not list. That page gets the calculator policy and fails the `script-src 'none'` check, so it fails closed. A calculator index joins `scriptAllowedPaths` or lives elsewhere.
