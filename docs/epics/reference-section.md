@@ -45,6 +45,8 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
     - The emulation covers path patterns with at most one splat. A placeholder, a second splat or a host pattern is a finding, not modelled.
     - Whether Cloudflare applies `_headers` to a 404 is not documented, so the live header on a calculator path is checked on PDL-61's preview.
     - The service-worker check has no positive control, because the fixture site has no worker script to register.
+    - `connect-src 'none'` blocks fetch, XHR, beacons and sockets, but not image or other resource loads. "No request" rests on the island code and the browser test, not on the CSP alone.
+    - `/calculadoras/*` also matches a hub page such as `calculadoras/index.html`, which `scriptAllowedPaths` does not list. That page gets the calculator policy and fails the `script-src 'none'` check, so it fails closed. A calculator index joins `scriptAllowedPaths` or lives elsewhere.
 - 2026-12-20, PDL-55, the reference case runner (`tests/calc-cases.test.mjs`, logic in `src/calc/cases.ts`; `make test`, which CI runs in the required `authorship` job):
   - Every folder under `src/calc/` and `tests/fixtures/calc/` that has a `definition.ts` or a `cases.json` must have both, or the test fails. A definition outside such a folder (the page fixtures in `tests/fixtures/calc/pagina/`) is no calculator.
   - A `cases.json` has at least one case. Its references follow the definition's rules (`checkReferences`, shared). Each case names one of them, a location in the source and a unique description, with exactly the definition's inputs and outputs as finite numbers.
