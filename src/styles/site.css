@@ -316,6 +316,12 @@ main > ul {
   font-size: 1rem;
   line-height: 1.5;
 }
+.aviso-ia p {
+  margin: 0;
+}
+.aviso-ia p + p {
+  margin-top: 0.25rem;
+}
 .rodape {
   border-top: 1px solid var(--linha);
   padding: 1rem;
@@ -586,6 +592,14 @@ main > ul {
       display: none;
     }
   }
+}
+.reportar {
+  margin: 1.5rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linha);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  color: var(--suave);
 }
 .fontes-secao h2 {
   margin: 2rem 0 0.75rem;

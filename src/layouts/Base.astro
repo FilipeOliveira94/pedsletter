@@ -1,6 +1,6 @@
 ---
 import Marca from "../components/Marca.astro";
-import { avisos, feed, indexavel, nav, og, site } from "../config/site";
+import { avisos, feed, indexacao, indexavel, nav, og, site } from "../config/site";
 import "../styles/site.css";
 
 interface Props {
@@ -8,9 +8,14 @@ interface Props {
   // Link-preview text (PDL-121); an edition passes og.aiPrefix and its resumo.
   description?: string;
   type?: "website" | "article";
+  // Opt in to indexing (PDL-86): the home, the published editions and the
+  // pages in indexing.json. Every other page (withdrawn editions, 404,
+  // calculators, test pages) stays noindex without passing anything.
+  indexar?: boolean;
 }
 
-const { title, description = og.description, type = "website" } = Astro.props;
+const { title, description = og.description, type = "website", indexar = false } = Astro.props;
+const robots = indexavel && indexar ? indexacao.robots : "noindex, nofollow";
 const pageTitle = title ? `${title} · ${site.title}` : site.title;
 const base = feed.siteUrl.replace(/\/+$/, "");
 const ogUrl = `${base}${Astro.url.pathname}`;
@@ -23,7 +28,7 @@ const ogImage = `${base}/${og.image}`;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    {!indexavel && <meta name="robots" content="noindex, nofollow" />}
+    <meta name="robots" content={robots} />
     <title>{pageTitle}</title>
     <link rel="canonical" href={ogUrl} />
     <meta property="og:title" content={title ?? site.title} />

@@ -13,7 +13,7 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
 );
 ---
 
-<Base>
+<Base indexar>
   <div class="abertura" slot="abertura">
     <h1>{site.title}</h1>
     <p class="lema">

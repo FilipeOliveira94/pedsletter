@@ -33,7 +33,7 @@ A short, scheduled digest in Brazilian Portuguese, written by AI from a fixed so
 - Static Astro site on Cloudflare Pages; no server, no sign-up, no e-mail, no ads, no analytics.
 - No JavaScript outside the future calculators (§5). The CSP is `script-src 'none'`. Anything interactive (search, a theme toggle, reader-adjustable type) needs an ADR first and belongs to F3-12.
 - No third-party requests: fonts self-hosted or system.
-- Not indexable until phase 9: `noindex` everywhere, no sitemap.
+- Indexed since PDL-86, without review (ADR-0007): the home, published editions and the Sobre, Aviso and Privacidade pages are in the sitemap; everything else carries `noindex`.
 - Content is in Brazilian Portuguese; edition bodies are plain Markdown written by AI and rendered through Sätteri with raw HTML off.
 - Item categories, fixed in `src/config/posts.json`: `artigo` (article), `diretriz` (guideline), `alerta` (alert), `noticia` (news). Each item also carries a free-text `tipo` (study design or notice type), a source name and an access level.
 - Light and dark themes follow the system setting; a manual toggle is F3-12.

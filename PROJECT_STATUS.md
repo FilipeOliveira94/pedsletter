@@ -5,7 +5,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 ## Now
 
 - **Open milestones:** [v0.4.0 First calculator on its own domain](https://github.com/FilipeOliveira94/pedsletter/milestone/4) (current), [v0.5.0 Browse, search and proven use](https://github.com/FilipeOliveira94/pedsletter/milestone/5), [v0.6.0 More bedside calculators](https://github.com/FilipeOliveira94/pedsletter/milestone/6).
-- **Live:** the site on `pedsletter.com.br` (`http://`, `www.` and `pedsletter.pages.dev` redirect there), deployed by Cloudflare Pages on each merge to `main`, not indexable. Eight editions so far (2026-11-30 to 12-18), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
+- **Live:** the site on `pedsletter.com.br` (`http://`, `www.` and `pedsletter.pages.dev` redirect there), deployed by Cloudflare Pages on each merge to `main`, indexed without review once PDL-86 merges (ADR-0007; Search Console in PDL-150). Eight editions so far (2026-11-30 to 12-18), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
 - **Schedule live:** a Cloudflare Worker cron on the Workers Free plan dispatches the scheduled runs (ADR-005, `approved`). Its five slots from 2026-12-09 to 12-18 each published the edition at 06:17 Brasília, and each 08:47 backup stopped in the guard ([publishing](docs/epics/publishing.md), "Reports").
 
 ## Health

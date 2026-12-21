@@ -157,7 +157,7 @@ Probe the live domain from outside (network, free, not in CI):
 make domain-check
 ```
 
-It checks each redirect in one hop with the path and query kept, the certificate, HSTS (at least a year, `includeSubDomains`), `noindex` in the header and the page, the canonical link, the feed's links and that no sitemap is served. The probes live in `src/config/domain.json`. Exit 0 means every probe passed. CI cannot see the dashboard redirects, so run it after any change to the zone, the redirects or the Pages custom domains, after renewing the domain, and before PDL-86 turns indexing on.
+It checks each redirect in one hop with the path and query kept, the certificate, HSTS (at least a year, `includeSubDomains`), the canonical link and the feed's links. It reads the indexing switch (`src/config/indexing.json`, PDL-86): with it on, the home has no `noindex` in the header or the page and has `noarchive`, `/sitemap.xml` answers with a sitemap that lists the home, `robots.txt` has the `Sitemap` line and no `Disallow`, and `/rss.xml` sends `noindex`; with it off, the home has `noindex` in both, `/sitemap.xml` answers 404 and `robots.txt` has no `Sitemap` line. Other sitemap names (`notFound` in `src/config/domain.json`) always answer 404. Exit 0 means every probe passed. CI cannot see the dashboard redirects, so run it after any change to the zone, the redirects or the Pages custom domains, after renewing the domain, and after every deploy that flips the switch.
 
 ## Manual generation run
 
@@ -194,9 +194,26 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 2. Push and open a PR. `make validate-posts` fails a `retirado` file without a reason. Merge once the checks pass.
 3. Once Cloudflare deploys `main`, check the site:
    - the home page and `/rss.xml` no longer list the edition, so nothing links to it any more;
-   - type its URL in the browser, `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources.
+   - type its URL in the browser, `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources;
+   - its page source has `<meta name="robots" content="noindex, nofollow">`, and `https://pedsletter.com.br/sitemap.xml` no longer lists it.
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
+
+## Takedown
+
+The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a GitHub issue from the "Reportar um erro" form), a complaint or an error you find yourself:
+
+1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). Reply on the issue with what was done; do not repeat any personal or patient data, and delete the issue when it holds some.
+2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason and the reply name nobody.
+3. Once the deploy shows the withdrawal, request removal of the URL from Google's results in Search Console (PDL-150 sets this up; until then, the page drops out when Google crawls it again).
+4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404.
+5. Last resort, when indexing itself is the problem: set `indexavel` to `false` in `src/config/indexing.json`, put `X-Robots-Tag: noindex, nofollow` back on `/*` in `public/_headers` (`make site-check` fails until both agree), open a PR and merge it. Every page then carries `noindex` and the sitemap is gone.
+
+`noarchive` keeps search engines that cache pages from showing a copy; it does not reach the Wayback Machine or copies made before the withdrawal.
+
+## Spot check after publication
+
+Skim each new edition within 24 to 48 hours of its publication: the titles, any number or dose, and that each source link opens the right article. Withdraw or correct as above. This is an operational habit, not a review: the site claims none, and the AI notice stays as it is.
 
 **Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
 

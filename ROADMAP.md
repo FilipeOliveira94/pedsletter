@@ -107,6 +107,7 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86) | Indexing | content-rules | visibility | - | Hi/- | Sm/- | Planned |
+| [PDL-150](https://github.com/FilipeOliveira94/pedsletter/issues/150) | Search Console | content-rules | visibility | - | Hi/- | Sm/- | Planned |
 
 ### Maintenance
 

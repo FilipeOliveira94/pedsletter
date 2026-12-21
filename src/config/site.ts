@@ -2,12 +2,26 @@ import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
+import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
+import reportJson from "./report.json";
 
-// Site configuration. The single indexing switch lives here (AGENTS.md §5).
-// It stays false until phase 9, and only Filipe's decision turns it on.
-export const indexavel: boolean = false;
+// Site configuration. The single indexing switch is exported here (AGENTS.md §5);
+// its value lives in indexing.json so that scripts/site_check.py and
+// scripts/domain_check.py check the same state. On since PDL-86 (ADR-0007), by
+// Filipe's decision. A page is indexed only when the switch is on and the page
+// opts in (Base.astro, indexar); turning it off also needs public/_headers back
+// to noindex on /*, which site_check enforces.
+export const indexavel: boolean = indexingJson.indexavel;
+export const indexacao = {
+  sitemap: indexingJson.sitemap,
+  paginas: indexingJson.pages,
+  robots: indexingJson.robots,
+} as const;
+
+// Error-report link on each published edition (PDL-86): the GitHub issue form.
+export const reporte = reportJson;
 
 export const site = {
   title: "PedsLetter",

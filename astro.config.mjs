@@ -1,7 +1,7 @@
 // @ts-check
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
-import { fixtureMode } from "./src/config/site.ts";
+import { fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
 import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
@@ -30,7 +30,19 @@ const calculatorFixtures = {
   },
 };
 
-// Static output only. No sitemap integration until phase 9 (AGENTS.md §4).
+// The sitemap (PDL-86), only while the indexing switch is on: with it off the
+// build has no sitemap file. Our own endpoint, no sitemap package.
+/** @type {import("astro").AstroIntegration} */
+const sitemap = {
+  name: "pedsletter-sitemap",
+  hooks: {
+    "astro:config:setup": ({ injectRoute }) => {
+      injectRoute({ pattern: `/${indexacao.sitemap}`, entrypoint: "./src/indexacao/sitemap.xml.ts" });
+    },
+  },
+};
+
+// Static output only.
 // Edition bodies are the only Markdown: raw HTML is shown as text, and each
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
 // an item with its category badge (F3-10); it runs before markDoses, which
@@ -43,7 +55,7 @@ const calculatorFixtures = {
 // keeps Vite's default for them.
 export default defineConfig({
   output: "static",
-  integrations: cliMode() === fixtureMode ? [calculatorFixtures] : [],
+  integrations: [...(cliMode() === fixtureMode ? [calculatorFixtures] : []), ...(indexavel ? [sitemap] : [])],
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],

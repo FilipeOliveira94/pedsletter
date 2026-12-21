@@ -7,12 +7,14 @@ Run: make test
 """
 
 import contextlib
+import dataclasses
 import io
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,8 +22,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import site_check as sc  # noqa: E402
 
 RULES = sc.load_rules()
+# The switch in src/config/indexing.json is on (PDL-86); each mode is tested on its own.
+ON = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=True))
+OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False))
 PUBLICO = RULES.avisos["publico"]
 CURADORIA = RULES.avisos["curadoriaIA"]
+JULGAMENTO = RULES.avisos["julgamentoClinico"]
+# The error-report link on a published edition (PDL-86).
+REPORT = f'<p><a href="{RULES.report_prefix}edicao=x">Reportar um erro</a></p>'
 
 HEADERS = """# comment
 /*
@@ -71,7 +79,7 @@ def og_head(over=None, drop=()):
 
 
 def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=False, og=None):
-    notice = f"<p>{CURADORIA}</p>" if ai else ""
+    notice = f"<p>{CURADORIA}</p><p>{JULGAMENTO}</p>" if ai else ""
     og = og_head() if og is None else og
     return (
         f"<!doctype html><html><head>{head}{og}<title>t</title></head>"
@@ -80,9 +88,14 @@ def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=Fa
 
 
 class SiteCheckTest(unittest.TestCase):
+    """The rules with the indexing switch off: full noindex, no sitemap."""
+
     def setUp(self):
         self.dist = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dist)
+        patcher = mock.patch.object(sc, "load_rules", return_value=OFF)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.write("index.html", page(ai=True))
         self.write("sobre/index.html", page("<p>Sobre</p>"))
         self.write("_headers", HEADERS)
@@ -100,7 +113,7 @@ class SiteCheckTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def findings(self, rules=RULES):
+    def findings(self, rules=OFF):
         return sc.check(self.dist, rules)
 
     def assertFails(self, path, fragment):
@@ -448,7 +461,7 @@ class SiteCheckTest(unittest.TestCase):
 
     def test_body_image_from_its_host_passes(self):
         # Edition images load from their host (Filipe's decision of 2026-11-28, F1-04).
-        self.write("edicoes/e1/index.html", page('<div class="corpo"><p><img src="https://x.example/fig.png" alt=""></p></div>', ai=True))
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p><img src="https://x.example/fig.png" alt=""></p></div>' + REPORT, ai=True))
         self.assertEqual(self.findings(), [])
 
     # AI notice place (F3-10): on an edition it comes before the body.
@@ -457,8 +470,29 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails("edicoes/e1/index.html", "AI notice after the body")
 
     def test_ai_notice_before_body_passes(self):
-        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>', ai=True))
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>' + REPORT, ai=True))
         self.assertEqual(self.findings(), [])
+
+    # Clinical-judgement line and error-report link (PDL-86), in both modes.
+    def test_clinical_judgement_line_missing(self):
+        self.write("edicoes/e1/index.html", page(ai=True).replace(f"<p>{JULGAMENTO}</p>", ""))
+        self.assertFails("edicoes/e1/index.html", "clinical-judgement line missing")
+
+    def test_clinical_judgement_line_not_required_elsewhere(self):
+        self.assertNotIn("sobre/index.html", [f.path for f in self.findings()])
+
+    def test_published_edition_without_report_link(self):
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>', ai=True))
+        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+
+    def test_report_link_to_another_url_does_not_count(self):
+        other = REPORT.replace(RULES.report_prefix, "https://github.com/x/y/issues/new?")
+        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>' + other, ai=True))
+        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+
+    def test_withdrawn_edition_with_report_link(self):
+        self.write("edicoes/e1/index.html", page("<p>Edição retirada</p>" + REPORT, ai=True))
+        self.assertFails("edicoes/e1/index.html", "error-report link outside a published edition")
 
     # Link previews (PDL-121).
     def test_og_missing_image(self):
@@ -599,7 +633,196 @@ class SiteCheckTest(unittest.TestCase):
 
 
 
+ROBOTS_ON = f'<meta name="robots" content="{RULES.indexing.robots}">'
+ROBOTS_TXT_ON = f"{ROBOTS}\nSitemap: {SITE}/{RULES.indexing.sitemap}\n"
+HEADERS_ON = """/*
+  Content-Security-Policy: script-src 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+/rss.xml
+  X-Robots-Tag: noindex, nofollow
+"""
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+
+def sitemap(*paths):
+    urls = "".join(f"<url><loc>{SITE}{p}</loc></url>" for p in paths)
+    return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_NS}">{urls}</urlset>\n'
+
+
+def indexed(path, body="", ai=False):
+    """A page that opts in to indexing: noarchive, its canonical at SITE + path."""
+    return page(body, head=ROBOTS_ON, ai=ai, og=og_head({"og:url": SITE + path, "canonical": SITE + path}))
+
+
+def closed(path, body="", ai=False):
+    return page(body, ai=ai, og=og_head({"og:url": SITE + path, "canonical": SITE + path}))
+
+
+class IndexingOnTest(unittest.TestCase):
+    """The rules with the switch on (PDL-86): the sitemap lists exactly the indexed pages."""
+
+    def setUp(self):
+        self.dist = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dist)
+        self.write("index.html", indexed("/", ai=True))
+        self.write("sobre/index.html", indexed("/sobre/", "<p>Sobre</p>"))
+        self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"><p>Corpo</p></div>' + REPORT, ai=True))
+        # A withdrawn edition, the 404 page and a calculator page stay closed.
+        self.write("edicoes/e2/index.html", closed("/edicoes/e2/", "<p>Edição retirada</p>", ai=True))
+        self.write("404.html", closed("/404/", "<p>Página não encontrada</p>"))
+        self.write("calculadoras/imc/index.html", closed("/calculadoras/imc/"))
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/"))
+        self.write("_headers", HEADERS_ON)
+        self.write("robots.txt", ROBOTS_TXT_ON)
+        self.write(OG.image, "png")
+        self.write(FEED, rss(item(1)))
+
+    def write(self, rel, text):
+        path = self.dist / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def findings(self):
+        return sc.check(self.dist, ON)
+
+    def assertFails(self, path, fragment):
+        found = self.findings()
+        self.assertTrue(
+            any(f.path == path and fragment in f.message for f in found),
+            f"expected a finding on {path} with {fragment!r}, got {found}",
+        )
+
+    def test_valid_indexed_site_passes(self):
+        self.assertEqual(self.findings(), [])
+
+    def test_cli_reads_the_switch(self):
+        out = io.StringIO()
+        with mock.patch.object(sc, "load_rules", return_value=ON), contextlib.redirect_stdout(out):
+            self.assertEqual(sc.main([str(self.dist)]), 0)
+
+    def test_off_rules_fail_the_indexed_site(self):
+        # Positive control: the same build fails the switch-off rules everywhere it opened.
+        found = sc.check(self.dist, OFF)
+        paths = {f.path for f in found}
+        self.assertTrue({"index.html", "sobre/index.html", "edicoes/e1/index.html", RULES.indexing.sitemap,
+                         "robots.txt", "_headers"} <= paths, found)
+
+    # Pages in the sitemap.
+    def test_sitemap_page_with_noindex_fails(self):
+        self.write("sobre/index.html", closed("/sobre/", "<p>Sobre</p>"))
+        self.assertFails("sobre/index.html", "in the sitemap but has noindex")
+
+    def test_sitemap_page_with_robots_none_fails(self):
+        self.write("sobre/index.html", page(head='<meta name="robots" content="None">',
+                                            og=og_head({"og:url": f"{SITE}/sobre/", "canonical": f"{SITE}/sobre/"})))
+        self.assertFails("sobre/index.html", "in the sitemap but has noindex")
+
+    def test_sitemap_page_without_noarchive_fails(self):
+        self.write("sobre/index.html", indexed("/sobre/").replace(ROBOTS_ON, ""))
+        self.assertFails("sobre/index.html", f"robots meta without {RULES.indexing.robots}")
+
+    def test_sitemap_url_differs_from_canonical(self):
+        self.write("sobre/index.html", indexed("/sobre/").replace(f"{SITE}/sobre/", f"{SITE}/sobre"))
+        self.assertFails("sobre/index.html", "canonical differs from the sitemap URL")
+
+    # Pages outside the sitemap.
+    def test_page_outside_sitemap_without_noindex_fails(self):
+        for rel, path in (("edicoes/e2/index.html", "/edicoes/e2/"), ("404.html", "/404/"),
+                          ("calculadoras/imc/index.html", "/calculadoras/imc/")):
+            with self.subTest(rel):
+                self.setUp()
+                self.write(rel, indexed(path, ai=rel.startswith("edicoes")))
+                self.assertFails(rel, 'no <meta name="robots"> with noindex')
+
+    # The sitemap file.
+    def test_missing_sitemap_fails(self):
+        (self.dist / RULES.indexing.sitemap).unlink()
+        self.assertFails(RULES.indexing.sitemap, "missing")
+
+    def test_other_sitemap_file_fails(self):
+        self.write("sitemap-0.xml", sitemap("/"))
+        self.assertFails("sitemap-0.xml", "sitemap file in the build")
+
+    def test_sitemap_url_off_site_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/").replace(
+            f"{SITE}/sobre/", "https://pedsletter.pages.dev/sobre/"))
+        self.assertFails(RULES.indexing.sitemap, "outside")
+
+    def test_sitemap_url_without_page_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/", "/edicoes/e9/"))
+        self.assertFails(RULES.indexing.sitemap, "no page in the build")
+
+    def test_sitemap_listing_withdrawn_edition_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/", "/edicoes/e2/"))
+        self.assertFails("edicoes/e2/index.html", "in the sitemap but has noindex")
+
+    def test_sitemap_duplicate_url_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/", "/sobre/"))
+        self.assertFails(RULES.indexing.sitemap, "listed twice")
+
+    def test_sitemap_not_xml_fails(self):
+        self.write(RULES.indexing.sitemap, "<urlset>")
+        self.assertFails(RULES.indexing.sitemap, "not well-formed")
+
+    def test_sitemap_wrong_root_fails(self):
+        self.write(RULES.indexing.sitemap, "<urlset><url><loc>x</loc></url></urlset>")
+        self.assertFails(RULES.indexing.sitemap, "urlset")
+
+    def test_sitemap_with_doctype_fails(self):
+        self.write(RULES.indexing.sitemap, '<!DOCTYPE x [<!ENTITY a "b">]>' + sitemap("/"))
+        self.assertFails(RULES.indexing.sitemap, "DOCTYPE")
+
+    def test_empty_sitemap_fails(self):
+        self.write(RULES.indexing.sitemap, sitemap())
+        self.assertFails(RULES.indexing.sitemap, "no URL")
+
+    # robots.txt.
+    def test_robots_without_sitemap_line_fails(self):
+        self.write("robots.txt", ROBOTS)
+        self.assertFails("robots.txt", "Sitemap")
+
+    def test_robots_with_other_sitemap_line_fails(self):
+        self.write("robots.txt", ROBOTS + "Sitemap: https://pedsletter.pages.dev/sitemap.xml\n")
+        self.assertFails("robots.txt", "Sitemap")
+
+    def test_robots_disallow_still_fails(self):
+        self.write("robots.txt", ROBOTS_TXT_ON + "Disallow: /calculadoras/\n")
+        self.assertFails("robots.txt", "Disallow")
+
+    # _headers.
+    def test_headers_noindex_on_root_fails(self):
+        self.write("_headers", HEADERS_ON.replace("/*\n", "/*\n  X-Robots-Tag: noindex\n"))
+        self.assertFails("_headers", "X-Robots-Tag with noindex on /*")
+
+    def test_headers_without_feed_noindex_fails(self):
+        self.write("_headers", HEADERS_ON.split("/rss.xml")[0])
+        self.assertFails("_headers", "no X-Robots-Tag with noindex on /rss.xml")
+
+    def test_headers_still_need_csp_and_hsts(self):
+        self.write("_headers", "/rss.xml\n  X-Robots-Tag: noindex\n")
+        self.assertFails("_headers", "Content-Security-Policy")
+        self.assertFails("_headers", "Strict-Transport-Security")
+
+    # Mitigations on indexed pages.
+    def test_indexed_edition_without_report_link_fails(self):
+        self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"><p>Corpo</p></div>', ai=True))
+        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+
+    def test_indexed_edition_without_clinical_judgement_line_fails(self):
+        self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"></div>' + REPORT, ai=True)
+                   .replace(f"<p>{JULGAMENTO}</p>", ""))
+        self.assertFails("edicoes/e1/index.html", "clinical-judgement line missing")
+
+
 class RealConfigTest(unittest.TestCase):
+    def test_indexing_config(self):
+        self.assertTrue(RULES.indexing.on)
+        self.assertEqual(RULES.indexing.sitemap, "sitemap.xml")
+        self.assertEqual(RULES.indexing.robots, "noarchive")
+        self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml",))
+        self.assertEqual(JULGAMENTO, "Não substitui o julgamento clínico.")
+        self.assertTrue(RULES.report_prefix.startswith("https://github.com/FilipeOliveira94/pedsletter/issues/new?template="))
+
     def test_notices_load_from_shared_json(self):
         self.assertTrue(PUBLICO.startswith("Conteúdo destinado"))
         self.assertTrue(CURADORIA.startswith("Curadoria e resumos"))

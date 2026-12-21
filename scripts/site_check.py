@@ -1,15 +1,29 @@
 """Walk the built site and fail when a page breaks a §4 or §5 rule (F1-03).
 
-Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
+Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002, ADR-0007). Indexing
+depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
 
-- every `.html` page has `<meta name="robots">` whose content includes
-  `noindex`;
+- switch on: the sitemap (`sitemap` in `indexing.json`) exists, parses as XML
+  with no DOCTYPE and a sitemaps.org `urlset` root, and lists at least one URL,
+  each once, under `siteUrl` and naming a page in the build; each listed page
+  has no `noindex` (nor `none`) in its robots meta, carries the `robots`
+  directive of `indexing.json` (`noarchive`) and has its canonical equal to the
+  listed URL; every other page has `noindex`; no other sitemap file exists;
+  `robots.txt` has exactly one `Sitemap` line, `siteUrl/<sitemap>`; `/*` in
+  `_headers` has no `X-Robots-Tag` with `noindex` (Cloudflare would add it to
+  every page) and each `noindexHeaderPaths` rule has one;
+- switch off: every `.html` page has `<meta name="robots">` whose content
+  includes `noindex`; no sitemap file and no `Sitemap` line in `robots.txt`;
+  `/*` in `_headers` has `X-Robots-Tag` with `noindex`;
 - every page carries the audience notice, and every page matched by
-  `aiNoticePaths` also carries the AI notice (text after HTML parsing, with
+  `aiNoticePaths` also carries the AI notice and the clinical-judgement line of
+  `avisos.json` (text after HTML parsing, with
   entities decoded and whitespace collapsed; text inside `<script>`,
   `<style>`, `<template>`, `<noscript>`, `<title>`, `<textarea>` or an element
   with `hidden` does not count); on a page that has an element with the class
   `aiNoticeBodyClass` (the edition body), the AI notice comes before it (F3-10);
+- a page with that edition body (a published edition) has a link to the error
+  report form of `src/config/report.json`, and no other page has one (PDL-86);
 - no third-party request from the site's own templates and styles (F3-10):
   no resource attribute (`<link href>`, `<script src>`, `<iframe src>`,
   `<object data>`, `<embed src>`, `<video src|poster>`, `<audio src>`,
@@ -21,10 +35,10 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   Edition images (`<img>`) load from their host, as Filipe decided on
   2026-11-28, and links (`<a href>`) are navigation, not requests;
 - no page outside `scriptAllowedPaths` has a `<script>` element;
-- no sitemap: no `sitemap*.xml`, `sitemap*.xml.gz` or `sitemap*.txt` file, no
-  `<link rel="sitemap">`;
-- `robots.txt` exists and has no `Disallow` and no `Sitemap` line;
-- `_headers` has a `/*` rule with `X-Robots-Tag` including `noindex` and a
+- no `<link rel="sitemap">`, and no sitemap file (`sitemap*.xml`,
+  `sitemap*.xml.gz` or `sitemap*.txt`) other than the one above;
+- `robots.txt` exists and has no `Disallow` line;
+- `_headers` has a `/*` rule with a
   `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
   `script-src-elem` and `script-src-attr`, when present, are too), and a
   `Strict-Transport-Security` with `max-age` of at least a year and
@@ -46,15 +60,14 @@ Rules checked on `dist/` (AGENTS.md §4 and §5, ADR-002):
   whose description holds both notices, and at most `limite` items, each with
   a title, a link under `siteUrl` to a page in the build, a matching guid and a description holding
   the AI notice, where every dose from `dose-patterns.json` in the title or the
-  description is followed by its mark. The `/*` header rule above covers its `X-Robots-Tag`.
+  description is followed by its mark. Its `X-Robots-Tag` comes from the `/*`
+  rule (switch off) or its own rule (switch on).
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
-from `src/config/feed.json` and `src/config/dose-patterns.json`, and the
-link-preview rules from `src/config/og.json`.
-
-`noindex` is required whatever `indexavel` says: this check is the guard until
-phase 9, and F9-04 changes it together with the switch in `site.ts`.
+from `src/config/feed.json` and `src/config/dose-patterns.json`, the
+link-preview rules from `src/config/og.json`, the switch and its rules from
+`src/config/indexing.json` and the report link from `src/config/report.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
@@ -83,7 +96,10 @@ INERT = {"template", "noscript"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 CSP_SCRIPT_DIRECTIVES = {"script-src", "script-src-elem", "script-src-attr"}
 HSTS_MIN_AGE = 31536000  # one year (PDL-81)
-ROBOTS_FORBIDDEN = re.compile(r"^\s*(disallow|sitemap)\s*:", re.IGNORECASE)
+ROBOTS_LINE = re.compile(r"^\s*(disallow|sitemap)\s*:(.*)$", re.IGNORECASE)
+SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+# Robots directives that keep a page out of the index ("none" is noindex, nofollow).
+NOINDEX_TOKENS = {"noindex", "none"}
 # Attributes that make the browser fetch a resource; <img> is left out (see above).
 RESOURCE_ATTRS = {
     "link": ("href",), "script": ("src",), "iframe": ("src",), "object": ("data",), "embed": ("src",),
@@ -132,6 +148,15 @@ class OgRules:
 
 
 @dataclass(frozen=True)
+class IndexingRules:
+    """The switch and its rules (PDL-86, `src/config/indexing.json`)."""
+    on: bool
+    sitemap: str
+    robots: str
+    noindex_header_paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
@@ -141,6 +166,14 @@ class Rules:
     dose: re.Pattern[str] | None = None
     dose_mark: str = ""
     og: OgRules | None = None
+    # None checks the site as with the switch off.
+    indexing: IndexingRules | None = None
+    # Start of the error-report link (PDL-86); empty skips that check.
+    report_prefix: str = ""
+
+    @property
+    def indexing_on(self) -> bool:
+        return self.indexing is not None and self.indexing.on
 
 
 # Link-preview tags every page carries (PDL-121): og:* as property, twitter:* as name.
@@ -157,10 +190,15 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         feed = json.loads((config_dir / "feed.json").read_text(encoding="utf-8"))
         doses = json.loads((config_dir / "dose-patterns.json").read_text(encoding="utf-8"))
         og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
+        indexing = json.loads((config_dir / "indexing.json").read_text(encoding="utf-8"))
+        report = json.loads((config_dir / "report.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
+        if not isinstance(indexing["indexavel"], bool):
+            raise ValueError("indexing.json: indexavel must be true or false")
         rules = Rules(
-            avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"]},
+            avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"],
+                    "julgamentoClinico": avisos["julgamentoClinico"]},
             ai_notice_paths=list(paths["aiNoticePaths"]),
             script_allowed_paths=list(paths["scriptAllowedPaths"]),
             ai_notice_body_class=str(paths["aiNoticeBodyClass"]),
@@ -169,6 +207,9 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             dose_mark=str(doses["mark"]),
             og=OgRules(str(og["image"]).lstrip("/"), int(og["width"]), int(og["height"]),
                        str(og["description"]), str(og["aiPrefix"])),
+            indexing=IndexingRules(indexing["indexavel"], str(indexing["sitemap"]), str(indexing["robots"]),
+                                   tuple(str(p) for p in indexing["noindexHeaderPaths"])),
+            report_prefix=f'{report["issueUrl"]}?template={report["template"]}&',
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SetupError(f"cannot read the site-check config: {exc}") from exc
@@ -178,6 +219,12 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         raise SetupError("feed.json needs an https siteUrl, a path and a positive limite")
     if rules.og and not (rules.og.image and rules.og.description.strip() and rules.og.ai_prefix.strip()):
         raise SetupError("og.json needs an image, a description and an aiPrefix")
+    ix = rules.indexing
+    if ix and not (SITEMAP_FILE.fullmatch(ix.sitemap) and ix.robots.strip()
+                   and not {t.strip().lower() for t in ix.robots.split(",")} & NOINDEX_TOKENS):
+        raise SetupError("indexing.json needs a sitemap*.xml name and a robots directive without noindex")
+    if not rules.report_prefix.startswith("https://"):
+        raise SetupError("report.json needs an https issueUrl")
     return rules
 
 
@@ -211,6 +258,8 @@ class PageParser(HTMLParser):
         self.og: dict[str, str] = {}
         # Every <link rel="canonical"> href outside <template> and <noscript> (PDL-81).
         self.canonical: list[str] = []
+        # Every <a href> outside <template> and <noscript> (the error-report link, PDL-86).
+        self.links: list[str] = []
         # Text of the first <title> outside <template> and <noscript>, the one a
         # browser shows in the tab (PDL-107); None when there is none.
         self.title: str | None = None
@@ -247,6 +296,8 @@ class PageParser(HTMLParser):
         canonical_only = tag == "link" and rel == {"canonical"}
         if canonical_only and not self._inert():
             self.canonical.append(a.get("href", "").strip())
+        if tag == "a" and not self._inert():
+            self.links.append(a.get("href", "").strip())
         for attr in () if canonical_only else RESOURCE_ATTRS.get(tag, ()):
             urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
             self.external.extend(u for u in urls if is_external(u))
@@ -335,7 +386,23 @@ def check_canonical(rel: str, hrefs: list[str], og_url: str, rules: Rules) -> li
     return []
 
 
-def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) -> list[Finding]:
+def check_robots_meta(rel: str, tokens: set[str], loc: str | None, canonical: list[str], rules: Rules) -> list[Finding]:
+    """A page the sitemap lists is open and carries the indexing directive; any other page has noindex (PDL-86)."""
+    if loc is None or rules.indexing is None or not rules.indexing.on:
+        return [] if "noindex" in tokens else [Finding(rel, 'no <meta name="robots"> with noindex')]
+    out = []
+    if tokens & NOINDEX_TOKENS:
+        out.append(Finding(rel, "in the sitemap but has noindex"))
+    want = {t.strip().lower() for t in rules.indexing.robots.split(",")}
+    if not want <= tokens:
+        out.append(Finding(rel, f"robots meta without {rules.indexing.robots}"))
+    if len(canonical) == 1 and canonical[0] != loc:
+        out.append(Finding(rel, "canonical differs from the sitemap URL"))
+    return out
+
+
+def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, loc: str | None = None) -> list[Finding]:
+    """One page; `loc` is its sitemap URL when the switch is on and the sitemap lists it."""
     parser = PageParser(rules.ai_notice_body_class)
     parser.feed(source)
     parser.close()
@@ -344,8 +411,7 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) ->
     if n := unmarked_doses(normalize(parser.title or ""), rules):
         out.append(Finding(rel, f"<title>: {n} dose(s) without the mark"))
     tokens = {t.strip().lower() for c in parser.robots for t in c.split(",")}
-    if "noindex" not in tokens:
-        out.append(Finding(rel, 'no <meta name="robots"> with noindex'))
+    out.extend(check_robots_meta(rel, tokens, loc, parser.canonical, rules))
     text = normalize(" ".join(parser.text))
     if normalize(rules.avisos["publico"]) not in text:
         out.append(Finding(rel, "audience notice missing"))
@@ -354,6 +420,16 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) ->
         out.append(Finding(rel, "AI notice missing"))
     elif parser.text_before_body is not None and ai in text and ai not in normalize(parser.text_before_body):
         out.append(Finding(rel, "AI notice after the body"))
+    judgement = normalize(rules.avisos.get("julgamentoClinico", ""))
+    if judgement and matches(rel, rules.ai_notice_paths) and judgement not in text:
+        out.append(Finding(rel, "clinical-judgement line missing"))
+    if rules.report_prefix:
+        reported = any(h.startswith(rules.report_prefix) for h in parser.links)
+        published = parser.text_before_body is not None
+        if published and not reported:
+            out.append(Finding(rel, "error-report link missing on a published edition"))
+        elif reported and not published:
+            out.append(Finding(rel, "error-report link outside a published edition"))
     for url in parser.external:
         out.append(Finding(rel, f"third-party request: {url}"))
     if parser.scripts and not matches(rel, rules.script_allowed_paths):
@@ -363,17 +439,66 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None) ->
     return out
 
 
-def check_robots(dist: Path) -> list[Finding]:
+def check_robots(dist: Path, rules: Rules | None = None) -> list[Finding]:
+    """No Disallow ever (a blocked crawler never reads noindex); the Sitemap line follows the switch."""
     path = dist / "robots.txt"
     if not path.is_file():
         return [Finding("robots.txt", "missing")]
-    out = []
+    on = rules is not None and rules.indexing_on
+    out, sitemaps = [], []
     for n, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-        m = ROBOTS_FORBIDDEN.match(line.split("#", 1)[0])
-        if m:
-            word = "Disallow" if m.group(1).lower() == "disallow" else "Sitemap"
-            out.append(Finding("robots.txt", f"line {n}: {word} line (ADR-002: no Disallow, no sitemap)"))
+        m = ROBOTS_LINE.match(line.split("#", 1)[0])
+        if not m:
+            continue
+        if m.group(1).lower() == "disallow":
+            out.append(Finding("robots.txt", f"line {n}: Disallow line (a blocked crawler never reads noindex)"))
+        elif on:
+            sitemaps.append(m.group(2).strip())
+        else:
+            out.append(Finding("robots.txt", f"line {n}: Sitemap line while indexing is off"))
+    if on and rules is not None and rules.feed is not None and rules.indexing is not None:
+        want = f"{rules.feed.site_url}/{rules.indexing.sitemap}"
+        if sitemaps != [want]:
+            out.append(Finding("robots.txt", f"Sitemap lines {sitemaps}, expected one: {want}"))
     return out
+
+
+def check_sitemap(dist: Path, rules: Rules) -> tuple[list[Finding], dict[str, str]]:
+    """The sitemap while indexing is on (PDL-86). Returns the findings and {page rel: listed URL}."""
+    if rules.indexing is None or rules.feed is None:
+        return [], {}
+    rel = rules.indexing.sitemap
+    path = dist / rel
+    if not path.is_file():
+        return [Finding(rel, "sitemap missing while indexing is on")], {}
+    source = path.read_text(encoding="utf-8")
+    if "<!DOCTYPE" in source.upper():
+        return [Finding(rel, "sitemap has a DOCTYPE")], {}
+    try:
+        root = ET.fromstring(source)
+    except ET.ParseError as exc:
+        return [Finding(rel, f"sitemap is not well-formed XML: {exc}")], {}
+    if root.tag != f"{SITEMAP_NS}urlset":
+        return [Finding(rel, "sitemap root is not a sitemaps.org <urlset>")], {}
+    prefix = rules.feed.site_url + "/"
+    out: list[Finding] = []
+    pages: dict[str, str] = {}
+    locs = [normalize(el.text or "") for el in root.iter(f"{SITEMAP_NS}loc")]
+    if not locs:
+        out.append(Finding(rel, "sitemap lists no URL"))
+    for loc in locs:
+        if not loc.startswith(prefix):
+            out.append(Finding(rel, f"{loc}: outside {prefix}"))
+            continue
+        page = loc[len(prefix):]
+        page = page + "index.html" if page == "" or page.endswith("/") else page
+        if ".." in page.split("/") or not page.endswith(".html") or not (dist / page).is_file():
+            out.append(Finding(rel, f"{loc}: no page in the build"))
+        elif page in pages:
+            out.append(Finding(rel, f"{loc}: listed twice"))
+        else:
+            pages[page] = loc
+    return out, pages
 
 
 def parse_headers(text: str) -> tuple[dict[str, dict[str, list[str]]], list[tuple[str, str]]]:
@@ -419,7 +544,11 @@ def hsts_ok(value: str) -> bool:
     return age.isdigit() and int(age) >= HSTS_MIN_AGE and "includesubdomains" in directives
 
 
-def check_headers(dist: Path) -> list[Finding]:
+def robots_tokens(rule: dict[str, list[str]]) -> set[str]:
+    return {t.strip().lower() for v in rule.get("x-robots-tag", []) for t in v.split(",")}
+
+
+def check_headers(dist: Path, site_rules: Rules | None = None) -> list[Finding]:
     path = dist / "_headers"
     rules, detached = parse_headers(path.read_text(encoding="utf-8-sig")) if path.is_file() else ({}, [])
     root = rules.get("/*", {})
@@ -428,8 +557,15 @@ def check_headers(dist: Path) -> list[Finding]:
         for pattern, name in detached
         if name in ("x-robots-tag", "content-security-policy", "strict-transport-security")
     ]
-    robots = {t.strip().lower() for v in root.get("x-robots-tag", []) for t in v.split(",")}
-    if "noindex" not in robots:
+    ix = site_rules.indexing if site_rules is not None else None
+    if ix is not None and ix.on:
+        # Cloudflare joins a header set on /* and on a path, so a noindex here closes every page.
+        if robots_tokens(root) & NOINDEX_TOKENS:
+            out.append(Finding("_headers", "X-Robots-Tag with noindex on /* while indexing is on"))
+        for p in ix.noindex_header_paths:
+            if not robots_tokens(rules.get(p, {})) & NOINDEX_TOKENS:
+                out.append(Finding("_headers", f"no X-Robots-Tag with noindex on {p}"))
+    elif "noindex" not in robots_tokens(root):
         out.append(Finding("_headers", "no X-Robots-Tag with noindex on /*"))
     if not any(csp_blocks_scripts(v) for v in root.get("content-security-policy", [])):
         out.append(Finding("_headers", "no Content-Security-Policy with script-src 'none' on /*"))
@@ -497,20 +633,26 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
 
 def check(dist: Path, rules: Rules) -> list[Finding]:
     findings: list[Finding] = []
+    listed: dict[str, str] = {}
+    own_sitemap = None
+    if rules.indexing is not None and rules.indexing.on:
+        own_sitemap = rules.indexing.sitemap
+        found, listed = check_sitemap(dist, rules)
+        findings.extend(found)
     pages = 0
     for path in sorted(p for p in dist.rglob("*") if p.is_file()):
         rel = path.relative_to(dist).as_posix()
-        if SITEMAP_FILE.fullmatch(path.name):
+        if SITEMAP_FILE.fullmatch(path.name) and rel != own_sitemap:
             findings.append(Finding(rel, "sitemap file in the build"))
         if path.suffix.lower() == ".html":
             pages += 1
-            findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules, dist))
+            findings.extend(check_page(rel, path.read_text(encoding="utf-8"), rules, dist, listed.get(rel)))
         elif path.suffix.lower() == ".css":
             findings.extend(Finding(rel, f"third-party request: {u}") for u in css_external(path.read_text(encoding="utf-8")))
     if not pages:
         findings.append(Finding(".", "no HTML page in the build"))
-    findings.extend(check_robots(dist))
-    findings.extend(check_headers(dist))
+    findings.extend(check_robots(dist, rules))
+    findings.extend(check_headers(dist, rules))
     findings.extend(check_feed(dist, rules))
     return findings
 

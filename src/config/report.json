@@ -1,0 +1,6 @@
+{
+  "_comment": "Error report link on each published edition (PDL-86, ADR-0007): a plain link to the GitHub issue form, with the edition's address prefilled in the field named by campo. The site sends nothing; the reader's GitHub account shows on the issue. scripts/site_check.py reads this file too.",
+  "issueUrl": "https://github.com/FilipeOliveira94/pedsletter/issues/new",
+  "template": "erro-em-edicao.yml",
+  "campo": "edicao"
+}
