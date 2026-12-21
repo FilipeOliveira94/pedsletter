@@ -4,7 +4,7 @@ import { avisos, DOSE, doseAviso, feed, site } from "../config/site";
 import { montarFeed } from "../lib/feed";
 
 // RSS feed (F1-08): the last published editions, each with the AI notice.
-// public/_headers sends X-Robots-Tag: noindex on /*, which covers this file.
+// public/_headers sends X-Robots-Tag: noindex on /rss.xml (PDL-86).
 export const GET: APIRoute = async () => {
   const edicoes = (await getCollection("posts")).map((e) => ({ id: e.id, ...e.data }));
   const xml = montarFeed(edicoes, {

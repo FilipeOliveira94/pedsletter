@@ -44,10 +44,10 @@ calc-browser: ## Drive the <Calculator> fixture pages in Chromium, keyboard only
 lint: ## Type-check the project (astro check; a type error fails)
 	npm run check
 
-site-check: ## Walk dist/ for noindex, notices, scripts, sitemap, robots.txt and _headers (F1-03; needs make build)
+site-check: ## Walk dist/ for indexing by the switch (sitemap, noindex, robots.txt, _headers), notices and scripts (F1-03, PDL-86; needs make build)
 	python3 scripts/site_check.py dist
 
-domain-check: ## Probe the live domain: 301s, certificate, HSTS, noindex, canonical, feed, no sitemap (PDL-81; network, free)
+domain-check: ## Probe the live domain: 301s, certificate, HSTS, canonical, feed, and indexing by the switch (PDL-81, PDL-86; network, free)
 	python3 scripts/domain_check.py
 
 fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cache) and check it (F1-04)

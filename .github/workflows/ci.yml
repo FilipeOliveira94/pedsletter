@@ -54,7 +54,7 @@ jobs:
       # PDL-53: each calculator island (runtime + definition) within 30 kB gzip.
       - run: make island-size
       - run: make build
-      # F1-03: noindex, notices, no <script>, no sitemap, robots.txt, _headers.
+      # F1-03, PDL-86: indexing by the switch (sitemap, noindex, robots.txt, _headers), notices, no <script>.
       - run: make site-check
       # F1-04: the fixture editions, built apart into dist-fixtures/ (never
       # deployed), pass the same site check plus the edition-page checks.

@@ -65,12 +65,17 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-47](https://github.com/FilipeOliveira94/pedsletter/issues/47) | Write prompt: numbers as the article writes them | generation | fix | - | Hi/- | Sm/- | Planned |
+| [PDL-152](https://github.com/FilipeOliveira94/pedsletter/issues/152) | SBP links without www | generation | fix | - | Hi/- | Sm/- | Planned |
+| [PDL-153](https://github.com/FilipeOliveira94/pedsletter/issues/153) | Tier 2 titles: numbers from the source title | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
+| [PDL-154](https://github.com/FilipeOliveira94/pedsletter/issues/154) | Brazilian relevance: up to 2 items and a Brasil tag | generation | user-requested | - | Hi/- | Md/- | Planned |
+| [PDL-155](https://github.com/FilipeOliveira94/pedsletter/issues/155) | Fuller results in article summaries | generation | user-requested | - | Hi/- | Md/- | Planned |
+| [PDL-156](https://github.com/FilipeOliveira94/pedsletter/issues/156) | Edition page: item sections, one source per item, mobile sources | site | user-requested | - | Med/- | Sm/- | Planned |
 
 ### Planned Features
 
@@ -107,6 +112,7 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86) | Indexing | content-rules | visibility | - | Hi/- | Sm/- | Planned |
+| [PDL-150](https://github.com/FilipeOliveira94/pedsletter/issues/150) | Search Console | content-rules | visibility | - | Hi/- | Sm/- | Planned |
 
 ### Maintenance
 

@@ -1,9 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
-import { site } from "../config/site";
+import { doseAviso, site } from "../config/site";
+
+// Sobre / Como funciona (PDL-86, ADR-0007): what the site is and is not, its
+// sources, the correction and withdrawal policy and copyright. It names no
+// person and claims no review (AGENTS.md §4).
 ---
 
-<Base title="Sobre">
+<Base title="Sobre" indexar>
   <h1>Sobre</h1>
   <p>
     O PedsLetter é um projeto de curadoria automatizada. Três vezes por semana, um script seleciona publicações
@@ -11,8 +15,45 @@ import { site } from "../config/site";
     um modelo de IA escreve um resumo de cada uma, com link para a fonte original.
   </p>
   <p>Nenhum profissional de saúde revisa as edições antes da publicação.</p>
+
+  <h2>Como funciona</h2>
   <p>
-    O código e o histórico de cada edição estão no repositório público:
+    O script lê apenas uma lista fechada de fontes: periódicos de pediatria e de medicina geral, consultados pelo
+    PubMed, e sites de sociedades, agências de saúde e veículos de notícias selecionados. Antes de publicar, ele
+    confere cada resumo de forma automática: todo número precisa aparecer no texto da fonte, todo link precisa vir das
+    publicações coletadas, e um item com nome de pessoa ou com dose não atribuída ao artigo é descartado. Essas
+    checagens não garantem que o resumo esteja correto.
+  </p>
+
+  <h2>O que o site não é</h2>
+  <ul>
+    <li>Não é consulta, diagnóstico, prescrição nem recomendação de conduta.</li>
+    <li>
+      Não recomenda doses. Uma dose só aparece como o artigo citado a descreve, marcada com "{doseAviso}".
+    </li>
+    <li>Não substitui o julgamento clínico nem a leitura da fonte original.</li>
+  </ul>
+
+  <h2>Correções e retirada</h2>
+  <p>
+    Para reportar um erro, use o link "Reportar um erro nesta edição", no fim de cada edição. Ele abre um formulário
+    público no GitHub; o site não coleta nenhum dado.
+  </p>
+  <p>
+    Um erro de digitação ou de nome de fonte é corrigido no próprio texto. Um erro em número, dose ou afirmação que a
+    fonte não faz leva à retirada da edição: a página passa a mostrar só "Edição retirada", a data e o motivo, sai da
+    lista, do feed e do mapa do site, e deixa de ser indexada pelos buscadores.
+  </p>
+
+  <h2>Direitos autorais</h2>
+  <p>
+    Os resumos são escritos com palavras próprias e sempre trazem o link para a fonte. O site não reproduz figuras,
+    tabelas nem o texto integral das publicações, cujos direitos pertencem aos seus autores e editores.
+  </p>
+
+  <h2>Código</h2>
+  <p>
+    O código e o histórico de cada edição estão no repositório público:{" "}
     <a href={site.repositorio}>{site.repositorio.replace("https://", "")}</a>.
   </p>
 </Base>

@@ -1,13 +1,17 @@
-# Cloudflare Pages headers. No indexing until phase 9 (AGENTS.md §4).
-# Cloudflare adds X-Robots-Tag: noindex to previews by default; this line
-# also covers production, which gets no default. /* covers the RSS feed
-# (/rss.xml, F1-08) too.
+# Cloudflare Pages headers. Indexing is on since PDL-86 (ADR-0007): pages say
+# index or noindex in their own robots meta (Base.astro), so /* sends no
+# X-Robots-Tag. Cloudflare joins a header set on /* and on a path, so a noindex
+# here would close every page; with indexavel off it goes back on /*, and
+# scripts/site_check.py fails the build until it does. Branch previews keep
+# Cloudflare's default X-Robots-Tag: noindex. The RSS feed (/rss.xml, F1-08)
+# stays out of the index.
 # No JavaScript outside the calculators (AGENTS.md §5); phase 5 gives the
 # calculator pages their own policy (F5-05). scripts/site_check.py checks both.
 # HSTS on pedsletter.com.br (PDL-81): one year, subdomains included, no
 # preload, so lowering max-age undoes it. Set here, not in the Cloudflare
 # dashboard, so it is versioned and site_check.py checks it.
 /*
-  X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: script-src 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+/rss.xml
+  X-Robots-Tag: noindex, nofollow

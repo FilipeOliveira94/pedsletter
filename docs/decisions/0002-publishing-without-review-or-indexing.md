@@ -9,7 +9,7 @@
 | Index ID | ADR-002 |
 | Related issues | F0-04, F1-03, F1-05, F1-06, F2-07, F2-13, F9-01 to F9-04 |
 | Replaces | — |
-| Replaced by | — |
+| Replaced by | Indexing only: [ADR-0007](0007-indexing-without-review.md) (2026-12-21). Publishing without review and the rest of this ADR stand. |
 
 ## Context and problem
 

@@ -1,0 +1,8 @@
+{
+  "_comment": "Indexing (PDL-86, ADR-0007). indexavel is the single site-wide switch that site.ts re-exports; scripts/site_check.py and scripts/domain_check.py read this file so they check the same state. A page is indexed only when indexavel is true and the page opts in (Base.astro, indexar). pages lists the opted-in pages other than editions, for the sitemap. robots is the robots meta of an indexed page; every other page gets noindex, nofollow. noindexHeaderPaths keep X-Robots-Tag: noindex in public/_headers whatever the switch says.",
+  "indexavel": true,
+  "sitemap": "sitemap.xml",
+  "pages": ["/", "/sobre/", "/aviso/", "/privacidade/"],
+  "robots": "noarchive",
+  "noindexHeaderPaths": ["/rss.xml"]
+}

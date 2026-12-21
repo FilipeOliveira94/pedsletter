@@ -137,12 +137,12 @@ Withdrawn or deleted text stays in the Git history. The steps, the incident orde
 
 ## Indexing
 
-- `src/config/site.ts` has an `indexavel` switch, off.
-- With it off, every page carries `noindex` in the meta tag and in the `X-Robots-Tag` HTTP header, and the site builds no sitemap.
-- `robots.txt` has no `Disallow`: a crawler blocked by `robots.txt` never gets to read the `noindex`.
-- `make site-check` (`scripts/site_check.py`, in the CI `build` job) walks every page of the build and fails if any lacks `noindex` or a §4 notice it must carry, or has a `<script>` outside the calculators; it also fails on a sitemap, a `Disallow` or `Sitemap` line in `robots.txt`, and a `_headers` without the `X-Robots-Tag` or the `script-src 'none'` policy (F1-03). Its path rules are in `src/config/site-check.json`, and the notice text in `src/config/avisos.json`, which `site.ts` imports.
-- The walker requires `noindex` whatever the switch says; F9-04 changes it together with `indexavel`.
-- The switch is turned on only in F9-04.
+- `src/config/site.ts` exports the `indexavel` switch from `src/config/indexing.json`; it is on since PDL-86 ([ADR-0007](../decisions/0007-indexing-without-review.md)).
+- A page is indexed only when the switch is on and the page opts in with `indexar` on `Base.astro`: the home, published editions, `/sobre/`, `/aviso/` and `/privacidade/`. Indexed pages send `<meta name="robots" content="noarchive">`; every other page sends `noindex, nofollow`.
+- With the switch on, `astro.config.mjs` injects `/sitemap.xml` (`src/indexacao/sitemap.xml.ts`, built by `src/lib/indexacao.ts`), which lists the opted-in pages and the published editions; `robots.txt` (`src/pages/robots.txt.ts`) adds its `Sitemap` line. `public/_headers` sends `X-Robots-Tag: noindex` on `/rss.xml` only.
+- With it off, every page carries `noindex`, there is no sitemap and no `Sitemap` line, and `public/_headers` must send `X-Robots-Tag: noindex` on `/*` again.
+- `robots.txt` never has a `Disallow`: a crawler blocked by `robots.txt` never gets to read the `noindex`.
+- `make site-check` (`scripts/site_check.py`, in the CI `build` job) walks every page of the build and fails if a §4 notice is missing or a `<script>` sits outside the calculators, and, by the switch's mode, if the sitemap and the `noindex` pages disagree, `robots.txt` has the wrong `Sitemap` line or a `Disallow`, or `_headers` disagrees with the switch (F1-03, PDL-86). Its path rules are in `src/config/site-check.json`, the notice text in `src/config/avisos.json`, the switch in `src/config/indexing.json`.
 
 ## No authorship
 
