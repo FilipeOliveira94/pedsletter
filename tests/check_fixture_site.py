@@ -31,7 +31,12 @@ output that:
   one (F1-08); every page links the feed for autodiscovery;
 - the link-preview tags (PDL-121): the published edition has its title, the
   AI prefix before its summary with the dose marked and the markup escaped;
-  the withdrawn page and the home keep the default text.
+  the withdrawn page and the home keep the default text;
+- the calculator page template (PDL-56) on the demo fixture page: the five
+  sections in order as static HTML, the example from its cases.json case, the
+  reference links with the date consulted, the badge under the title and,
+  with the decision-support notice, in the result region; the audience notice,
+  `noindex, nofollow` and no sitemap entry.
 
 Not named `test_*.py`, so `make test` (which runs before any fixture build)
 does not pick it up.
@@ -106,10 +111,117 @@ def dose_marks(fragment: str, mark: str) -> tuple[list[str], bool]:
     return [t for _, t in parser.doses], ok
 
 
+class CalcPageParser(HTMLParser):
+    """Visible text of a calculator page, split into the result region and the rest.
+
+    Text inside `<script>`, `<style>`, `<template>`, `<noscript>` or `<title>`
+    is dropped: a reader without JavaScript never sees it. Also collects the
+    `<h2>` texts outside the result region, in order, and the reference links.
+    """
+
+    SKIP = {"script", "style", "template", "noscript", "title"}
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, str | None]] = []
+        self.outside: list[str] = []
+        self.result: list[str] = []
+        self.h2: list[str] = []
+        self.links: list[str] = []
+        self._h2: list[str] | None = None
+
+    def _in(self, role: str) -> bool:
+        return any(r == role for _, r in self.stack)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = dict(attrs)
+        if tag == "a" and self._in("referencias") and a.get("href"):
+            self.links.append(a["href"] or "")
+        if tag in self.VOID:
+            return
+        role = a.get("data-role") or ("referencias" if a.get("id") == "referencias" else None)
+        self.stack.append((tag, role))
+        if tag == "h2" and not self._in("result"):
+            self._h2 = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "h2" and self._h2 is not None:
+            self.h2.append(" ".join("".join(self._h2).split()))
+            self._h2 = None
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def handle_data(self, data: str) -> None:
+        if any(t in self.SKIP for t, _ in self.stack):
+            return
+        (self.result if self._in("result") else self.outside).append(data)
+        if self._h2 is not None:
+            self._h2.append(data)
+
+
+def check_calculator_page(dist: Path, avisos: dict[str, str]) -> list[str]:
+    """The calculator page template (PDL-56) on the demo fixture page."""
+    out: list[str] = []
+
+    def need(cond: bool, message: str) -> None:
+        if not cond:
+            out.append(message)
+
+    path = dist / "teste" / "calculadoras" / "demo" / "index.html"
+    if not path.is_file():
+        return ["calculator page: teste/calculadoras/demo/index.html missing"]
+    html = path.read_text(encoding="utf-8")
+    p = CalcPageParser()
+    p.feed(html)
+    outside = " ".join(" ".join(p.outside).split())
+    result = " ".join(" ".join(p.result).split())
+    badge = "Não validada clinicamente"
+    decision = f"Apoio à decisão: confira os valores usados e as contas. {avisos['julgamentoClinico']}"
+
+    # Sections in order, as static HTML (readable without JavaScript).
+    need(p.h2 == ["Como usar", "Fórmula", "Exemplo", "Limitações", "Referências"],
+         f"calculator page: sections are {p.h2}")
+    for marker in ("MARCADOR-USO", "MARCADOR-FORMULA", "MARCADOR-LIMITACOES"):
+        need(marker in outside, f"calculator page: slot text {marker} not rendered")
+    order = [outside.find(m) for m in ("MARCADOR-USO", "MARCADOR-FORMULA", "Comprimentos com decimal",
+                                       "MARCADOR-LIMITACOES", "(consultado em 19/12/2026)")]
+    need(-1 not in order and order == sorted(order), "calculator page: section content out of order")
+
+    # Example: the "Comprimentos com decimal" case of demo/cases.json, formatted as the result.
+    for text in ("Comprimento A 12,5 cm", "Comprimento B 33,3 cm", "Soma 45,8 cm", "Média 22,90 cm",
+                 "Fonte: Referência fictícia para os testes do motor. (Exemplo 2 (fictício))."):
+        need(text in outside, f"calculator page: example lacks {text!r}")
+
+    # References: one https link each, with the date consulted.
+    need(p.links == ["https://example.org/"], f"calculator page: reference links are {p.links}")
+    need("(consultado em 19/12/2026)" in outside, "calculator page: date consulted missing")
+
+    # Badge under the title, outside the result region, so it shows without JavaScript.
+    h1 = outside.find("Demonstração (fictícia)")
+    need(h1 != -1 and outside.find(badge, h1) != -1, "calculator page: badge missing under the title")
+    need("Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada." in outside,
+         "calculator page: page notice missing")
+    # Badge and decision-support notice inside the result region, after the outputs.
+    need(f"{badge} {decision}" in result, "calculator page: badge and decision notice missing next to the result")
+    need(html.find('data-role="outputs"') < html.find('data-role="decision-notice"') < html.find('data-role="inputs"'),
+         "calculator page: decision notice not right after the outputs")
+
+    # Notices and indexing (§4, PDL-86): audience notice; noindex; not in the sitemap.
+    need(avisos["publico"] in outside, "calculator page: audience notice missing")
+    need('<meta name="robots" content="noindex, nofollow">' in html, "calculator page: not noindex, nofollow")
+    sitemap = dist / "sitemap.xml"
+    need(not sitemap.is_file() or "calculadoras" not in sitemap.read_text(encoding="utf-8"),
+         "calculator page: listed in the sitemap")
+    return out
+
+
 def check(dist: Path) -> list[str]:
     avisos = json.loads((ROOT / "src" / "config" / "avisos.json").read_text(encoding="utf-8"))
     mark = "confira no artigo"
-    out: list[str] = []
+    out: list[str] = check_calculator_page(dist, avisos)
 
     def need(cond: bool, message: str) -> None:
         if not cond:

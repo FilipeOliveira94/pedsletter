@@ -1,0 +1,23 @@
+---
+// The "Não validada clinicamente" badge (PDL-56). Every calculator and
+// reference page shows it until the clinical review (PDL-83): under the title
+// (CalculatorPage.astro) and next to the result (Calculator.astro).
+import { pageText } from "../calc/page";
+---
+
+<strong class="selo-nao-validada" data-role="badge">{pageText.badge}</strong>
+
+<style>
+  .selo-nao-validada {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border: 2px solid var(--alerta);
+    border-radius: 999px;
+    color: var(--texto);
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+</style>

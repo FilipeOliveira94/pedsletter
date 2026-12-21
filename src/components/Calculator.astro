@@ -13,8 +13,13 @@
 // Until it mounts (or without JavaScript, or when the calculator is suspended)
 // the fields stay disabled. Inputs have no name, so even a forced submit sends
 // no typed value anywhere (AGENTS.md §5).
+// The result region carries a static badge and decision-support notice
+// (PDL-56); mount.ts only toggles the region's `hidden`, so they show exactly
+// when a result does. A full page uses src/layouts/CalculatorPage.astro.
 import type { Calculator } from "../calc/contract";
 import { messages } from "../calc/messages";
+import { pageText } from "../calc/page";
+import SeloNaoValidada from "./SeloNaoValidada.astro";
 import { UNITS } from "../calc/units";
 
 interface Props {
@@ -67,6 +72,7 @@ const suspended = def.status !== "ativa";
   <div class="calc-resultado" data-role="result" hidden>
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
+    <p class="calc-apoio" data-role="decision-notice"><SeloNaoValidada /> {pageText.decisionNotice}</p>
     <h3>{messages.inputsHeading}</h3>
     <ul data-role="inputs"></ul>
     <h3>{messages.stepsHeading}</h3>
@@ -164,6 +170,11 @@ const suspended = def.status !== "ativa";
   }
   .calc-resultado dd {
     margin: 0;
+  }
+  .calc-apoio {
+    margin: 0.75rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--linha);
   }
   .sr-only {
     position: absolute;
