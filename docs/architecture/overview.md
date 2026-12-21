@@ -15,7 +15,7 @@ Decisions: [ADR-0001](../decisions/0001-curation-sources.md) (sources), [ADR-000
 | Generation | Claude API (Haiku 5.5 searches, Sonnet 5.5 writes; ADR-004), called by the same script | Triages the candidates and writes the summaries as structured output, Monday, Wednesday and Friday mornings; up to US$30 a month | F2-12, F2-09 |
 | Pre-push gate | Python, in the generation job | Checks each item before any push and drops the ones that fail | F2-13 |
 | Bot | GitHub App installed only on this repository | Opens the edition PR with a token created on each run and turns on auto-merge | F2-05 |
-| Domain | `pedsletter.com.br` at registro.br (ADR-006) | Final address, registered 2026-12-19; the site lives on `*.pages.dev` until PDL-81 configures the domain | PDL-80, PDL-81 |
+| Domain | `pedsletter.com.br`, registered at registro.br (ADR-006), DNS on a Cloudflare Free zone | The site's address since 2026-12-20: apex and `www` are custom domains of the Pages project; `http://`, `www.` and `pedsletter.pages.dev` redirect to `https://pedsletter.com.br` with a 301; HSTS from `public/_headers`; `siteUrl` in `src/config/feed.json` feeds the canonical link, link previews and RSS; `make domain-check` probes it | PDL-80, PDL-81 |
 
 Astro was chosen over Hugo or Eleventy because TypeScript calculators with tests are simpler there, and over a hosted blog because that would have neither calculators nor file validation. The pipeline is Python because the F0-08 trial code is Python and tested, and the site toolchain validates the file anyway (ADR-004).
 

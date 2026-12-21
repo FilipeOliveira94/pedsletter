@@ -4,6 +4,10 @@
 # (/rss.xml, F1-08) too.
 # No JavaScript outside the calculators (AGENTS.md §5); phase 5 gives the
 # calculator pages their own policy (F5-05). scripts/site_check.py checks both.
+# HSTS on pedsletter.com.br (PDL-81): one year, subdomains included, no
+# preload, so lowering max-age undoes it. Set here, not in the Cloudflare
+# dashboard, so it is versioned and site_check.py checks it.
 /*
   X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: script-src 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

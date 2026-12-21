@@ -4,8 +4,8 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## Now
 
-- **Open milestones:** [v0.4.0 MVP proven in use](https://github.com/FilipeOliveira94/pedsletter/milestone/4) (current), [v0.5.0 Browse and search editions](https://github.com/FilipeOliveira94/pedsletter/milestone/5). [v0.3.0 Editions publish on schedule](https://github.com/FilipeOliveira94/pedsletter/milestone/3) is delivered and waits for Filipe to close it.
-- **Live:** the site on `pedsletter.pages.dev`, deployed by Cloudflare Pages on each merge to `main`, not indexable. Eight editions so far (2026-11-30 to 12-18), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
+- **Open milestones:** [v0.4.0 First calculator on its own domain](https://github.com/FilipeOliveira94/pedsletter/milestone/4) (current), [v0.5.0 Browse, search and proven use](https://github.com/FilipeOliveira94/pedsletter/milestone/5), [v0.6.0 More bedside calculators](https://github.com/FilipeOliveira94/pedsletter/milestone/6).
+- **Live:** the site on `pedsletter.com.br` (`http://`, `www.` and `pedsletter.pages.dev` redirect there), deployed by Cloudflare Pages on each merge to `main`, not indexable. Eight editions so far (2026-11-30 to 12-18), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
 - **Schedule live:** a Cloudflare Worker cron on the Workers Free plan dispatches the scheduled runs (ADR-005, `approved`). Its five slots from 2026-12-09 to 12-18 each published the edition at 06:17 Brasília, and each 08:47 backup stopped in the guard ([publishing](docs/epics/publishing.md), "Reports").
 
 ## Health
@@ -16,7 +16,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 | Deploy | automatic | Cloudflare Pages on merge to `main`; rollback in `docs/operations.md` |
 | Generation | scheduled, verified on five slots | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47, started by the Cloudflare Worker, the only schedule (GitHub's crons removed 2026-12-12); manual dispatch works |
 | Spend | within cap | About US$0.19–0.28 a run measured; per-run cap US$1.00; US$30 a month for every API run (ADR-004); the domain, about R$40 a year (ADR-006) |
-| Domain | registered, not in use | `pedsletter.com.br` at registro.br, expires 2027-12-19; nameservers moving to Cloudflare since 2026-12-20; PDL-81 points it at the site |
+| Domain | in use | `pedsletter.com.br` at registro.br, expires 2027-12-19; DNS on Cloudflare's Free plan; HTTPS with HSTS; `make domain-check` probes the redirects (PDL-81) |
 
 ## Waiting on Filipe
 

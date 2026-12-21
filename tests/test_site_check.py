@@ -27,7 +27,9 @@ HEADERS = """# comment
 /*
   X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: script-src 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 """
+HSTS = "  Strict-Transport-Security: max-age=31536000; includeSubDomains\n"
 ROBOTS = "User-agent: *\nAllow: /\n"
 SITE = RULES.feed.site_url
 FEED = RULES.feed.path
@@ -52,14 +54,17 @@ OG_IMAGE = f"{SITE}/{OG.image}"
 
 
 def og_head(over=None, drop=()):
-    """Link-preview tags (PDL-121); `over` replaces values, `drop` leaves tags out."""
+    """Link-preview tags (PDL-121) and the canonical link (PDL-81); `over` replaces
+    values, `drop` leaves tags out."""
     tags = {
         "og:title": "t", "og:description": OG.description, "og:type": "website", "og:url": f"{SITE}/",
         "og:image": OG_IMAGE, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": "a",
         "og:locale": "pt_BR", "og:site_name": "PedsLetter", "twitter:card": "summary_large_image",
+        "canonical": f"{SITE}/",
     }
     tags.update(over or {})
     return "".join(
+        f'<link rel="canonical" href="{v}">' if k == "canonical" else
         f'<meta {"name" if k.startswith("twitter:") else "property"}="{k}" content="{v}">'
         for k, v in tags.items() if k not in drop
     )
@@ -200,33 +205,60 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_without_robots_tag(self):
-        self.write("_headers", "/*\n  Content-Security-Policy: script-src 'none'\n")
+        self.write("_headers", "/*\n  Content-Security-Policy: script-src 'none'\n" + HSTS)
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_robots_tag_on_other_path_only(self):
-        self.write("_headers", "/sobre/*\n  X-Robots-Tag: noindex\n/*\n  Content-Security-Policy: script-src 'none'\n")
+        self.write("_headers", "/sobre/*\n  X-Robots-Tag: noindex\n/*\n  Content-Security-Policy: script-src 'none'\n" + HSTS)
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_without_csp(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n")
+        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n" + HSTS)
         self.assertFails("_headers", "Content-Security-Policy")
 
     def test_headers_csp_with_weaker_script_src(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: default-src 'self'; script-src 'self'\n")
+        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: default-src 'self'; script-src 'self'\n" + HSTS)
         self.assertFails("_headers", "Content-Security-Policy")
 
     def test_headers_csp_with_more_directives_passes(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  content-security-policy: object-src 'none'; script-src 'none'\n")
+        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  content-security-policy: object-src 'none'; script-src 'none'\n" + HSTS)
         self.assertEqual(self.findings(), [])
 
     def test_headers_detach_on_subpath_fails(self):
-        self.write("_headers", HEADERS + "/calculadoras/*\n  ! Content-Security-Policy\n  ! X-Robots-Tag\n")
+        self.write("_headers", HEADERS + "/calculadoras/*\n  ! Content-Security-Policy\n  ! X-Robots-Tag\n  ! Strict-Transport-Security\n")
         found = [f.message for f in self.findings() if f.path == "_headers"]
-        self.assertEqual(len(found), 2, found)
+        self.assertEqual(len(found), 3, found)
 
     def test_headers_csp_script_src_elem_loosened_fails(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: script-src 'none'; script-src-elem 'self'\n")
+        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: script-src 'none'; script-src-elem 'self'\n" + HSTS)
         self.assertFails("_headers", "Content-Security-Policy")
+
+    # HSTS (PDL-81): one year at least, subdomains included, on /*.
+    def test_headers_without_hsts(self):
+        self.write("_headers", HEADERS.replace(HSTS, ""))
+        self.assertFails("_headers", "Strict-Transport-Security")
+
+    def test_headers_hsts_short_max_age(self):
+        self.write("_headers", HEADERS.replace("max-age=31536000", "max-age=300"))
+        self.assertFails("_headers", "Strict-Transport-Security")
+
+    def test_headers_hsts_without_subdomains(self):
+        self.write("_headers", HEADERS.replace("; includeSubDomains", ""))
+        self.assertFails("_headers", "Strict-Transport-Security")
+
+    def test_headers_hsts_on_other_path_only(self):
+        self.write("_headers", HEADERS.replace(HSTS, "") + "/sobre/*\n" + HSTS)
+        self.assertFails("_headers", "Strict-Transport-Security")
+
+    def test_headers_hsts_malformed_max_age(self):
+        for value in ("max-age=abc; includeSubDomains", "max-age=; includeSubDomains", "includeSubDomains"):
+            with self.subTest(value=value):
+                self.write("_headers", HEADERS.replace("max-age=31536000; includeSubDomains", value))
+                self.assertFails("_headers", "Strict-Transport-Security")
+
+    def test_headers_hsts_quoted_and_cased_passes(self):
+        self.write("_headers", HEADERS.replace("max-age=31536000; includeSubDomains", 'Max-Age="63072000"; includesubdomains'))
+        self.assertEqual(self.findings(), [])
 
     def test_notice_in_hidden_containers_does_not_count(self):
         for wrap in ("<template>{}</template>", "<noscript>{}</noscript>", "<div hidden>{}</div>", "<textarea>{}</textarea>"):
@@ -487,6 +519,43 @@ class SiteCheckTest(unittest.TestCase):
         self.write("edicoes/e1/index.html", page(ai=True, og=og_head({"og:description": desc})))
         self.assertEqual(self.findings(), [])
 
+    # Canonical link (PDL-81): one per page, equal to og:url, so on the final domain.
+    def test_canonical_missing(self):
+        self.write("sobre/index.html", page(og=og_head(drop=("canonical",))))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_twice(self):
+        self.write("sobre/index.html", page(og=og_head() + f'<link rel="canonical" href="{SITE}/">'))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_relative(self):
+        self.write("sobre/index.html", page(og=og_head({"canonical": "/"})))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_old_host(self):
+        self.write("sobre/index.html", page(og=og_head({"canonical": "https://pedsletter.pages.dev/"})))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_site_prefix_lookalike(self):
+        self.write("sobre/index.html", page(og=og_head({"canonical": f"{SITE}.evil.example/"})))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_differs_from_og_url(self):
+        self.write("sobre/index.html", page(og=og_head({"canonical": f"{SITE}/outra/"})))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_inside_noscript_does_not_count(self):
+        self.write("sobre/index.html", page(og=og_head(drop=("canonical",)) + f'<noscript><link rel="canonical" href="{SITE}/"></noscript>'))
+        self.assertFails("sobre/index.html", "canonical")
+
+    def test_canonical_is_not_a_third_party_request(self):
+        found = [f for f in self.findings() if "third-party" in f.message]
+        self.assertEqual(found, [])
+
+    def test_canonical_with_other_rel_still_checked_as_resource(self):
+        self.write("sobre/index.html", page(og=og_head(drop=("canonical",)) + '<link rel="canonical stylesheet" href="https://evil.example/x.css">'))
+        self.assertFails("sobre/index.html", "third-party request")
+
     # Titles (PDL-107): the tab title, og:title and a feed item title are plain
     # text, so a dose there carries the plain mark, as og:description does.
     def test_page_title_dose_without_mark(self):
@@ -539,7 +608,8 @@ class RealConfigTest(unittest.TestCase):
         self.assertIn("index.html", RULES.ai_notice_paths)
 
     def test_feed_config(self):
-        self.assertTrue(SITE.startswith("https://"))
+        # The final domain (PDL-81): RSS, og:url, og:image and canonical all read it.
+        self.assertEqual(SITE, "https://pedsletter.com.br")
         self.assertEqual((FEED, RULES.feed.limit), ("rss.xml", 20))
         self.assertEqual(RULES.dose_mark, "confira no artigo")
 

@@ -131,7 +131,26 @@ Check the new date on the public record, reading only the dates (the record also
 curl -s https://rdap.registro.br/domain/pedsletter.com.br | python3 -c 'import json,sys; print([(e["eventAction"], e["eventDate"]) for e in json.load(sys.stdin)["events"]])'
 ```
 
-If the domain lapses, `pedsletter.com.br` stops answering; the site still answers on `pedsletter.pages.dev`.
+If the domain lapses, `pedsletter.com.br` stops answering, and `pedsletter.pages.dev` still redirects to it. To bring the site back on `pedsletter.pages.dev`, disable the Bulk Redirect rule (below) in the Cloudflare dashboard.
+
+## Check the domain
+
+`pedsletter.com.br` (PDL-81) runs on a Cloudflare zone on the Free plan, delegated from registro.br to Cloudflare's nameservers. The Pages project `pedsletter` has two custom domains, the apex and `www`, each with a Cloudflare Universal SSL certificate. The address the site writes into canonical links, link previews and the feed is `siteUrl` in `src/config/feed.json`; HSTS comes from `public/_headers`, so the zone's own HSTS setting stays off.
+
+Two dashboard redirects send every other address to `https://pedsletter.com.br` with a 301, keeping the path and the query:
+
+| Redirect | Where | Rule |
+| --- | --- | --- |
+| `http://` and `www.` | Zone `pedsletter.com.br` → Rules → Redirect Rules (Single Redirect) | When `http.request.scheme eq "http" or http.host eq "www.pedsletter.com.br"`: dynamic target `concat("https://pedsletter.com.br", http.request.uri.path)`, 301, preserve query string |
+| `pedsletter.pages.dev` | Account → Bulk Redirects: one list and one rule | Source `pedsletter.pages.dev`, target `https://pedsletter.com.br`, 301; preserve query string, subpath matching, preserve path suffix; subdomains not included, so branch previews (`<branch>.pedsletter.pages.dev`) stay readable |
+
+Probe the live domain from outside (network, free, not in CI):
+
+```sh
+make domain-check
+```
+
+It checks each redirect in one hop with the path and query kept, the certificate, HSTS (at least a year, `includeSubDomains`), `noindex` in the header and the page, the canonical link, the feed's links and that no sitemap is served. The probes live in `src/config/domain.json`. Exit 0 means every probe passed. CI cannot see the dashboard redirects, so run it after any change to the zone, the redirects or the Pages custom domains, after renewing the domain, and before PDL-86 turns indexing on.
 
 ## Manual generation run
 
@@ -168,7 +187,7 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 2. Push and open a PR. `make validate-posts` fails a `retirado` file without a reason. Merge once the checks pass.
 3. Once Cloudflare deploys `main`, check the site:
    - the home page and `/rss.xml` no longer list the edition, so nothing links to it any more;
-   - type its URL in the browser, `https://pedsletter.pages.dev/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources.
+   - type its URL in the browser, `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources.
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
 

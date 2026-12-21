@@ -26,7 +26,7 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
   - the domain, about R$40 (about US$7) a year, paid by the owner to registro.br. It does not count against the API limit, which the Console enforces and which cannot include it.
   - Any other cost needs the owner's decision and an ADR.
 - **Registrant data** (name, CPF, contact e-mail, address, phone, the account login) lives only in the registro.br account and the owner's own records. No file, issue, PR, commit, CI log or agent transcript holds it. A check of the public record reports facts (status, dates, nameservers, identifier type) and pass or fail, never the values.
-- **DNS:** registro.br's own DNS until PDL-81 moves the zone to Cloudflare.
+- **DNS:** registro.br's own DNS until PDL-81 moved the zone to Cloudflare's Free plan (2026-12-20), at no cost.
 - **Renewal:** yearly, by hand, by the owner in the registro.br panel (`docs/operations.md`, "Renew the domain").
 
 ## Alternatives considered
@@ -45,7 +45,7 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
 - AGENTS.md §1 and §8, the README and the architecture overview state the new cost rule and where registrant data lives.
 - **Accepted:** registro.br publishes the registrant's name and identifier, reportedly with the CPF partly masked, and the contact's name and e-mail. `noindex` on the site does not hide the domain record. No privacy option exists for an individual. The contact e-mail is the owner's everyday address (his choice, 2026-12-19), so it can be scraped and draw spam.
 - **Accepted:** "not a health professional" rests on the owner's statement. The check below proves only that no name on the authorship block list is published.
-- A yearly renewal to remember; a lapse takes the address down (the site stays on `pedsletter.pages.dev`).
+- A yearly renewal to remember; a lapse takes the address down, and the site comes back on `pedsletter.pages.dev` only once its redirect to the domain is disabled (`docs/operations.md`).
 - PDL-81 configures DNS, HTTPS and redirects; PDL-86 covers Search Console.
 
 ## Evidence
@@ -55,6 +55,7 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
 - `scripts/authorship_check.py --text-env` over the full public record: pass; a positive control with a block-listed name in the same variable: fail, as it should.
 - 2026-12-20: the owner confirmed in the registro.br panel that the domain is active and that he can edit its DNS zone, with two-factor login on.
 - The PDL-80 PR records the checks.
+- 2026-12-20, about 17:30 UTC (PDL-81): the public record read status `active`, with nameservers `b.sec.dns.br` and `c.sec.dns.br` (registro.br's editable DNS, an empty zone). After the owner added the Cloudflare zone and changed the nameservers, it read `active` with two `*.ns.cloudflare.com` nameservers, and the apex and `www` resolved to Cloudflare.
 
 ## Review when
 
@@ -66,4 +67,4 @@ Two project rules meet here. The cost rule (AGENTS.md §1, ADR-004) allowed no c
 ## Notes
 
 - The price is from public price reports (registro.br's own price page did not render for a script); the owner approved a spend of about R$40 a year before the purchase.
-- The public record still read `nicbr waiting activation` on 2026-12-20, after the owner saw the domain active in the panel and started the nameserver change for PDL-81 (the record then listed `b.sec.dns.br` and `c.sec.dns.br`). PDL-81 checks the status and the delegation once the change settles.
+- The public record still read `nicbr waiting activation` on 2026-12-20, after the owner saw the domain active in the panel and started the nameserver change for PDL-81 (the record then listed `b.sec.dns.br` and `c.sec.dns.br`). PDL-81 checked the status and the delegation once the change settled (Evidence above).
