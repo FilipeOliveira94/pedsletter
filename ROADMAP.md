@@ -16,25 +16,45 @@ Attributes only. Scope and acceptance live in each GitHub issue; order lives in 
 | growth-charts | [PDL-105](https://github.com/FilipeOliveira94/pedsletter/issues/105) | [docs/epics/growth-charts.md](docs/epics/growth-charts.md) |
 | drug-dosing | [PDL-106](https://github.com/FilipeOliveira94/pedsletter/issues/106) | [docs/epics/drug-dosing.md](docs/epics/drug-dosing.md) |
 
-## v0.4.0 MVP proven in use
+## v0.4.0 First calculator on its own domain
 
-Value: Two weeks of real editions with spend measured, the main user's verdict, and gates G2 and G3 decided. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/4))
+Value: The first bedside calculator runs in the browser, on pedsletter.com.br. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/4))
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-48](https://github.com/FilipeOliveira94/pedsletter/issues/48) | Two weeks of operation | validation | research | v0.4.0 MVP proven in use | Med/- | Sm/- | Planned |
-| [PDL-49](https://github.com/FilipeOliveira94/pedsletter/issues/49) | Usage validation and source review | validation | research | v0.4.0 MVP proven in use | Lo/- | Sm/- | Planned |
-| [PDL-59](https://github.com/FilipeOliveira94/pedsletter/issues/59) | Calculator demand check | validation | research | v0.4.0 MVP proven in use | Lo/- | Sm/- | Planned |
-| [PDL-107](https://github.com/FilipeOliveira94/pedsletter/issues/107) | Mark doses in edition titles and the home summary | content-rules | planned | v0.4.0 MVP proven in use | Hi/- | Sm/- | Planned |
+| [PDL-53](https://github.com/FilipeOliveira94/pedsletter/issues/53) | Calculator definition contract | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Md/- | Planned |
+| [PDL-54](https://github.com/FilipeOliveira94/pedsletter/issues/54) | `<Calculator>` component | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Md/- | Planned |
+| [PDL-55](https://github.com/FilipeOliveira94/pedsletter/issues/55) | Reference case runner | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
+| [PDL-56](https://github.com/FilipeOliveira94/pedsletter/issues/56) | Calculator page template | reference-section | planned | v0.4.0 First calculator on its own domain | Med/- | Md/- | Planned |
+| [PDL-57](https://github.com/FilipeOliveira94/pedsletter/issues/57) | Privacy test | reference-section | security | v0.4.0 First calculator on its own domain | Med/- | Sm/- | Planned |
+| [PDL-59](https://github.com/FilipeOliveira94/pedsletter/issues/59) | Calculator demand check | validation | research | v0.4.0 First calculator on its own domain | Lo/- | Sm/- | Planned |
+| [PDL-61](https://github.com/FilipeOliveira94/pedsletter/issues/61) | Body surface area and BMI | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
+| [PDL-80](https://github.com/FilipeOliveira94/pedsletter/issues/80) | Buy `pedsletter.com.br` | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
+| [PDL-81](https://github.com/FilipeOliveira94/pedsletter/issues/81) | Configure the domain | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
+| [PDL-107](https://github.com/FilipeOliveira94/pedsletter/issues/107) | Mark doses in edition titles and the home summary | content-rules | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
 
-## v0.5.0 Browse and search editions
+## v0.5.0 Browse, search and proven use
 
 Value: Readers find editions by category, tag and search, and choose the theme. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/5))
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-92](https://github.com/FilipeOliveira94/pedsletter/issues/92) | Category and tag pages, Related section | site | user-requested | v0.5.0 Browse and search editions | Med/- | Md/- | Planned |
-| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search and theme toggle | site | user-requested | v0.5.0 Browse and search editions | Hi/- | Md/- | Planned |
+| [PDL-48](https://github.com/FilipeOliveira94/pedsletter/issues/48) | Two weeks of operation | validation | research | v0.5.0 Browse, search and proven use | Med/- | Sm/- | Planned |
+| [PDL-49](https://github.com/FilipeOliveira94/pedsletter/issues/49) | Usage validation and source review | validation | research | v0.5.0 Browse, search and proven use | Lo/- | Sm/- | Planned |
+| [PDL-92](https://github.com/FilipeOliveira94/pedsletter/issues/92) | Category and tag pages, Related section | site | user-requested | v0.5.0 Browse, search and proven use | Med/- | Md/- | Planned |
+| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search and theme toggle | site | user-requested | v0.5.0 Browse, search and proven use | Hi/- | Md/- | Planned |
+
+## v0.6.0 More bedside calculators
+
+Value: More bedside calculators in the browser. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/6))
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58) | Maintenance fluids | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-67](https://github.com/FilipeOliveira94/pedsletter/issues/67) | Preterm corrected age | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 
 ## Later
 
@@ -57,20 +77,10 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-51](https://github.com/FilipeOliveira94/pedsletter/issues/51) | Tier 2 numbers grounded in fetched text (conditional) | gate | planned | - | Hi/- | Md/- | Planned |
-| [PDL-53](https://github.com/FilipeOliveira94/pedsletter/issues/53) | Calculator definition contract | reference-section | planned | - | Hi/- | Md/- | Planned |
-| [PDL-54](https://github.com/FilipeOliveira94/pedsletter/issues/54) | `<Calculator>` component | reference-section | planned | - | Hi/- | Md/- | Planned |
-| [PDL-55](https://github.com/FilipeOliveira94/pedsletter/issues/55) | Reference case runner | reference-section | planned | - | Hi/- | Sm/- | Planned |
-| [PDL-56](https://github.com/FilipeOliveira94/pedsletter/issues/56) | Calculator page template | reference-section | planned | - | Med/- | Md/- | Planned |
-| [PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58) | Maintenance fluids | reference-section | planned | - | Hi/- | Sm/- | Planned |
-| [PDL-61](https://github.com/FilipeOliveira94/pedsletter/issues/61) | Body surface area and BMI | reference-section | planned | - | Hi/- | Sm/- | Planned |
 | [PDL-62](https://github.com/FilipeOliveira94/pedsletter/issues/62) | WHO LMS tables 0–5 years | growth-charts | planned | - | Hi/- | Md/- | Planned |
 | [PDL-63](https://github.com/FilipeOliveira94/pedsletter/issues/63) | Z-score and percentile 0–5 years | growth-charts | planned | - | Hi/- | Md/- | Planned |
 | [PDL-64](https://github.com/FilipeOliveira94/pedsletter/issues/64) | Growth chart | growth-charts | planned | - | Hi/- | Md/- | Planned |
 | [PDL-66](https://github.com/FilipeOliveira94/pedsletter/issues/66) | WHO chart 5–19 years | growth-charts | planned | - | Hi/- | Md/- | Planned |
-| [PDL-67](https://github.com/FilipeOliveira94/pedsletter/issues/67) | Preterm corrected age | reference-section | planned | - | Hi/- | Sm/- | Planned |
-| [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | - | Hi/- | Sm/- | Planned |
-| [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | - | Hi/- | Sm/- | Planned |
-| [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | - | Hi/- | Sm/- | Planned |
 | [PDL-72](https://github.com/FilipeOliveira94/pedsletter/issues/72) | Reference material section | reference-section | planned | - | Hi/- | Md/- | Planned |
 | [PDL-74](https://github.com/FilipeOliveira94/pedsletter/issues/74) | Oral rehydration | reference-section | planned | - | Hi/- | Md/- | Planned |
 | [PDL-75](https://github.com/FilipeOliveira94/pedsletter/issues/75) | Blood pressure | reference-section | planned | - | Hi/- | Lg/- | Planned |
@@ -91,14 +101,6 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-50](https://github.com/FilipeOliveira94/pedsletter/issues/50) | Evaluation set | generation | infrastructure | - | Med/- | Sm/- | Planned |
 | [PDL-60](https://github.com/FilipeOliveira94/pedsletter/issues/60) | Lighthouse CI | site | infrastructure | - | Med/- | Sm/- | Planned |
-| [PDL-80](https://github.com/FilipeOliveira94/pedsletter/issues/80) | Buy `pedsletter.com.br` | site | infrastructure | - | Hi/- | Sm/- | Planned |
-| [PDL-81](https://github.com/FilipeOliveira94/pedsletter/issues/81) | Configure the domain | site | infrastructure | - | Hi/- | Sm/- | Planned |
-
-### Security
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-57](https://github.com/FilipeOliveira94/pedsletter/issues/57) | Privacy test | reference-section | security | - | Med/- | Sm/- | Planned |
 
 ### Visibility
 
