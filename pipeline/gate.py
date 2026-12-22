@@ -73,16 +73,19 @@ DATE = re.compile(
 )
 # The dates of a source title, wider than DATE because what this misses can ground a wrong number: any
 # separator, two or more days ("29 e 30 de novembro"), a short month name, and a day and month alone (30/11).
-_DS = r"\s*[./\-‐‑–—−]\s*"
-_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])[º°o]?"
-_DAYS = rf"(?<![0-9]){_DAY}(?:\s*(?:,|e|a|ao|até|ate|[\-‐‑–—−])\s*{_DAY}){{0,9}}"  # bounded: a title is outside text
+_DASH = r"\-‐‑‒–—−"
+_DS = rf"\s*[./⁄∕{_DASH}]\s*"
+_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])(?:\.?[º°o])?"
+# Starts at a whole number, never inside "40,5". Bounded, so a long title stays cheap to read.
+_DAYS = rf"(?<![0-9])(?<![0-9][.,·]){_DAY}(?:\s*(?:[,;&/{_DASH}]|e|ou|a|à|ao|até|ate)\s*{_DAY}){{0,9}}"
 _MONTH = r"(?:1[0-2]|0?[1-9])"
+_MONTH_NAME = rf"(?:{MONTHS}|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?![^\W\d_])"
 SOURCE_DATE = re.compile(
-    rf"(?<![0-9])[0-9]{{4}}{_DS}{_MONTH}{_DS}{_DAY}(?![0-9])"
+    rf"(?<![0-9])[0-9]{{4}}{_DS}(?:{_MONTH}|{_MONTH_NAME}\.?){_DS}{_DAY}(?![0-9])"
     rf"|{_DAYS}{_DS}{_MONTH}{_DS}(?:[0-9]{{4}}|[0-9]{{2}})(?![0-9])"
-    rf"|{_DAYS}\s+(?:de\s+)?(?:{MONTHS}|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b\.?"
-    r"(?:\s+(?:de\s+)?[0-9]{4})?(?![0-9])"
-    rf"|{_DAYS}\s*/\s*{_MONTH}(?![0-9])"
+    rf"|{_DAYS}(?:{_DS}|\s*(?:de\s+)?){_MONTH_NAME}"
+    rf"(?:\.?{_DS}(?:[0-9]{{4}}|[0-9]{{2}})(?![0-9])|\.?\s*(?:de\s+)?[0-9]{{4}}(?![0-9]))?"
+    rf"|{_DAYS}\s*[/⁄∕]\s*{_MONTH}(?![.,·]?[0-9])"
     rf"|{DATE.pattern}",
     re.IGNORECASE,
 )
