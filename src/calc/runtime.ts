@@ -72,6 +72,12 @@ export function formatValue(value: number, decimals: number, unit: Unit): string
   return `${formatNumber(value, decimals)} ${unit}`;
 }
 
+/** An input echoed as typed, up to 6 decimals, with its unit: "12,5 cm". */
+export function formatEcho(value: number, unit: Unit): string {
+  if (!isUnit(unit)) throw new Error("unit outside the catalog");
+  return `${format(value, 0, ECHO_DECIMALS)} ${unit}`;
+}
+
 export function evaluate<F extends string, O extends string>(
   def: Calculator<F, O>,
   values: Readonly<Partial<Record<F, unknown>>>,
@@ -115,7 +121,7 @@ export function evaluate<F extends string, O extends string>(
     }));
     const inputs = def.fields.map((f) => {
       const value = checked[f.id];
-      return { field: f.id, label: f.label, value, unit: f.unit, text: `${format(value, 0, ECHO_DECIMALS)} ${f.unit}` };
+      return { field: f.id, label: f.label, value, unit: f.unit, text: formatEcho(value, f.unit) };
     });
     return { kind: "result", inputs, outputs, steps: shownSteps };
   } catch {

@@ -1,16 +1,19 @@
 ---
-// Fixture pages for the <Calculator> browser test (PDL-54), under
-// /teste/calculadoras/<id>/. astro.config.mjs injects this route only in
-// `astro build --mode fixtures` (make fixture-check), so the production build
-// has no such page and no script. The script imports each definition module
-// directly, as a real calculator page does (Calculator.astro).
+// Fixture pages for the <Calculator> browser test (PDL-54) and the calculator
+// page template (PDL-56), under /teste/calculadoras/<id>/. astro.config.mjs
+// injects this route only in `astro build --mode fixtures` (make
+// fixture-check), so the production build has no such page and no script.
+// Each page uses CalculatorPage.astro, as a real calculator page does; the
+// script imports each definition module directly (Calculator.astro).
 //   demo          the fictional calculator of tests/fixtures/calc/demo
 //   suspensa      a suspended one: disabled, with its notice
 //   nao-definida  a copy of demo that skipped defineCalculator (a spread drops
 //                 the PDL-53 mark): evaluate() refuses it, so it stays disabled
-import Calculator from "../../../../src/components/Calculator.astro";
+// tests/check_fixture_site.py checks the demo page's sections, example,
+// references, badge and notices in the built HTML.
 import type { Calculator as Definition } from "../../../../src/calc/contract.ts";
-import Base from "../../../../src/layouts/Base.astro";
+import CalculatorPage from "../../../../src/layouts/CalculatorPage.astro";
+import demoCases from "../demo/cases.json";
 import demo from "../demo/definition.ts";
 import suspensa from "./suspensa.ts";
 
@@ -18,18 +21,46 @@ export function getStaticPaths() {
   return [{ params: { id: "demo" } }, { params: { id: "suspensa" } }, { params: { id: "nao-definida" } }];
 }
 
-const pages: Record<string, Definition> = {
-  demo,
-  suspensa,
-  "nao-definida": { ...demo, id: "nao-definida", title: "Não definida (fictícia)" } as Definition,
+// The suspended fixture is no calculator (no cases.json, PDL-55), so its page
+// gets a case file here.
+const suspensaCases = {
+  calculator: "suspensa",
+  references: suspensa.references,
+  cases: [
+    {
+      description: "Dobro de um comprimento",
+      reference: "ficticia",
+      location: "Exemplo 1 (fictício)",
+      inputs: { x: 10 },
+      expected: { dobro: 20 },
+      tolerance: { dobro: 0.5 },
+    },
+  ],
 };
-const definition = pages[Astro.params.id ?? ""] ?? demo;
+
+const pages: Record<string, { definition: Definition; cases: unknown; exemplo: string }> = {
+  demo: { definition: demo, cases: demoCases, exemplo: "Comprimentos com decimal" },
+  suspensa: { definition: suspensa, cases: suspensaCases, exemplo: "Dobro de um comprimento" },
+  "nao-definida": {
+    definition: { ...demo, id: "nao-definida", title: "Não definida (fictícia)" } as Definition,
+    cases: { ...demoCases, calculator: "nao-definida" },
+    exemplo: "Comprimentos com decimal",
+  },
+};
+const page = pages[Astro.params.id ?? ""] ?? pages.demo!;
 ---
 
-<Base title={definition.title}>
-  <h1>{definition.title}</h1>
-  <Calculator definition={definition} />
-</Base>
+<CalculatorPage definition={page.definition} cases={page.cases} exemplo={page.exemplo}>
+  <Fragment slot="uso">
+    <p>MARCADOR-USO. Digite os dois comprimentos, em centímetros, e toque em Calcular.</p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>MARCADOR-FORMULA. Soma = A + B; Média = Soma ÷ 2.</p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <p>MARCADOR-LIMITACOES. Calculadora fictícia, só para os testes do motor.</p>
+  </Fragment>
+</CalculatorPage>
 
 <script>
   import type { Calculator as Definition } from "../../../../src/calc/contract.ts";
