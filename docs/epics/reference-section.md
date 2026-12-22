@@ -59,6 +59,19 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
   - Text (Filipe, PDL-56 Q1 and Q2): the badge "Não validada clinicamente" (`src/components/SeloNaoValidada.astro`) and "Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada." under the title; inside the result region, right after the outputs, the badge and "Apoio à decisão: confira os valores usados e as contas. Não substitui o julgamento clínico." (the last sentence is `avisos.json`'s `julgamentoClinico`). Without JavaScript no result shows, and the badge under the title still does.
   - The template never passes `indexar` to `Base.astro`, so a calculator page stays `noindex, nofollow` and out of the sitemap (PDL-86, ADR-0007) until the calculators have their own review. The audience notice is Base's footer. The AI curation notice stays on editions and the home only (§4).
   - The fixture pages (`/teste/calculadoras/<id>/`) use the template, so `make calc-browser` (axe, keyboard, dark mode, CSP) runs over it, and `tests/check_fixture_site.py` checks the demo page's built HTML.
+- 2026-12-22, PDL-61, body surface area and BMI (plan and sources approved by Filipe):
+  - Two calculators, not one. A case carries every output of its calculator (PDL-55), and no source found prints both numbers for the same person.
+  - Body surface area uses Mosteller, √(height cm × weight kg ÷ 3600), which INCA (2024, p. 200) prints with a worked case. Its limitations tell the reader to use the formula the protocol names.
+  - The BMI page shows one number and no classification at any age. It says that adult cut-offs do not apply to children and adolescents. SBP's Nota de Alerta nº 80 (November 2026) reads overweight by weight-for-height under 5 years and by BMI-for-age from 5 to 19, which matters for PDL-63 and PDL-66.
+  - Limits, a project decision with no published source: weight accepted 0.2 to 350 kg, usual 0.4 to 200; height accepted 20 to 250 cm, usual 30 to 210.
+  - Cases: five per calculator. The Brazilian sources give the formulas, but only INCA prints a worked case that matches (an adult), so the other body surface area cases come from Cancer Care Ontario and a Germanna Community College handout, and the BMI cases from the CDC and WHO Europe.
+  - Two case studies in the same INCA book (p. 207 and 208, 1.49 m²) do not match its own formula, so they are not cases.
+  - No page links to the calculators until the reference section (PDL-72).
+  - `make calc-browser` now also serves `dist/` and drives both production pages: a published case, out-of-range values, axe in light and dark, and the PDL-57 privacy run. Scripts may appear only on those two pages. The islands measured 4 487 B and 4 689 B gzip.
+  - Limits accepted:
+    - The Germanna handout prints questions and answers without naming the formula. Its 114 kg, 168 cm case (2.31 m²) fits Mosteller and not DuBois or Haycock.
+    - The Cancer Care Ontario statement and the four BMI case pages are cited from the Internet Archive, because the live pages are gone or refused the download.
+    - Mosteller's 1987 paper is paywalled. The formula was read in INCA and Cancer Care Ontario, not in the paper.
 - AGENTS.md §6: every calculator has a `cases.json` from a published source, and a calculator without cases fails CI. A numeric field always has a unit; a decimal comma is accepted.
 - AGENTS.md §5: the calculators run in the browser, no typed value leaves it, and each island stays within 30 kB gzip.
 - Every calculator page and reference page shows the "Não validada clinicamente" (not clinically validated) badge until the clinical review (PDL-83).

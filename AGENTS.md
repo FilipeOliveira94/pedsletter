@@ -75,7 +75,7 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
   - `site-security`: CSP, any JavaScript on the site, third-party requests, data leaving the browser.
 - **Hi areas:** content-rules, deploy, secrets, spend, personal-data, legal, agent-ci, generation, gate, clinical-math, site-security
 - **Release notes:** CHANGELOG.md, English
-- **Extra labels:** dependencies, javascript
+- **Extra labels:** dependencies, github_actions, javascript
 - **Report labels:** gate-drop
 - **Extra reviewers:** none
 - **Skip review:** content PRs in `src/content/posts/` that the generation job opens and GitHub's auto-merge merges (F2-05, ADR-003). A PR that mixes content and code goes through the gates.
