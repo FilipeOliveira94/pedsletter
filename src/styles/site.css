@@ -589,6 +589,17 @@ main > ul {
   display: block;
   margin-top: 0.4rem;
 }
+/* Each item's link to the feedback form (PDL-158). */
+.item-feedback {
+  margin: 0.5rem 0 0;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.item-feedback a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 /* A paragraph of several lines that is not a field list keeps its breaks. */
 .corpo p {
   white-space: pre-line;
@@ -646,7 +657,7 @@ main > ul {
     }
   }
 }
-.reportar {
+.edicao-feedback {
   margin: 1.5rem 0 0;
   padding-top: 0.75rem;
   border-top: 1px solid var(--linha);
@@ -785,7 +796,9 @@ a.fontes-titulo {
 /* Print shows every item with its source's address, and no list. */
 @media print {
   .indice,
-  .voltar-lista {
+  .voltar-lista,
+  .item-feedback,
+  .edicao-feedback {
     display: none !important;
   }
   .corpo > *,

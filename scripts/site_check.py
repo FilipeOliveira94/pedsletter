@@ -22,8 +22,11 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   `<style>`, `<template>`, `<noscript>`, `<title>`, `<textarea>` or an element
   with `hidden` does not count); on a page that has an element with the class
   `aiNoticeBodyClass` (the edition body), the AI notice comes before it (F3-10);
-- a page with that edition body (a published edition) has a link to the error
-  report form of `src/config/report.json`, and no other page has one (PDL-86);
+- a page with that edition body (a published edition) has a link to the
+  feedback form of `src/config/feedback.json` with the edition's address filled
+  in, and each of its items has one that also names the item; a withdrawn
+  edition has none; on any page, a link to a Google Form goes to that form and
+  fills in only the page, the reference and one of the form's topics (PDL-158);
 - no third-party request from the site's own templates and styles (F3-10):
   no resource attribute (`<link href>`, `<script src>`, `<iframe src>`,
   `<object data>`, `<embed src>`, `<video src|poster>`, `<audio src>`,
@@ -80,7 +83,8 @@ The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
 from `src/config/feed.json` and `src/config/dose-patterns.json`, the
 link-preview rules from `src/config/og.json`, the switch and its rules from
-`src/config/indexing.json` and the report link from `src/config/report.json`.
+`src/config/indexing.json` and the feedback form from
+`src/config/feedback.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
@@ -101,6 +105,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "src" / "config"
 SPACES = re.compile(r"\s+")
@@ -131,6 +136,10 @@ CSS_URL = re.compile(
     re.IGNORECASE,
 )
 # Browsers drop tabs and newlines anywhere in a URL and C0 controls or spaces at its ends.
+FORM_URL = re.compile(r"https://docs\.google\.com/forms/d/e/[\w-]+/viewform")
+FORM_ENTRY = re.compile(r"entry\.\d+")
+GOOGLE_FORM = re.compile(r"(?:https?:)?//(?:docs\.google\.com/forms|forms\.gle)/", re.IGNORECASE)
+EDITION_PAGE = re.compile(r"edicoes/[^/]+/index\.html")
 URL_NOISE = re.compile(r"[\t\n\r]")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 
@@ -174,6 +183,15 @@ class IndexingRules:
 
 
 @dataclass(frozen=True)
+class FeedbackRules:
+    form_url: str
+    topic: str
+    page: str
+    reference: str
+    topics: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
@@ -185,8 +203,8 @@ class Rules:
     og: OgRules | None = None
     # None checks the site as with the switch off.
     indexing: IndexingRules | None = None
-    # Start of the error-report link (PDL-86); empty skips that check.
-    report_prefix: str = ""
+    # The feedback form (PDL-158); None skips that check.
+    feedback: FeedbackRules | None = None
     # `_headers` patterns that may detach the /* CSP for the calculator policy (PDL-57).
     calc_header_paths: list[str] = field(default_factory=list)
     # dist-relative prefix of a fixture page -> the production prefix whose headers it gets.
@@ -212,7 +230,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         doses = json.loads((config_dir / "dose-patterns.json").read_text(encoding="utf-8"))
         og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
         indexing = json.loads((config_dir / "indexing.json").read_text(encoding="utf-8"))
-        report = json.loads((config_dir / "report.json").read_text(encoding="utf-8"))
+        feedback = json.loads((config_dir / "feedback.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         if not isinstance(indexing["indexavel"], bool):
@@ -230,7 +248,9 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
                        str(og["description"]), str(og["aiPrefix"])),
             indexing=IndexingRules(indexing["indexavel"], str(indexing["sitemap"]), str(indexing["robots"]),
                                    tuple(str(p) for p in indexing["noindexHeaderPaths"])),
-            report_prefix=f'{report["issueUrl"]}?template={report["template"]}&',
+            feedback=FeedbackRules(str(feedback["formUrl"]), str(feedback["campos"]["assunto"]),
+                                   str(feedback["campos"]["pagina"]), str(feedback["campos"]["referencia"]),
+                                   tuple(str(t) for t in feedback["assuntos"].values())),
             calc_header_paths=[str(p) for p in paths["calcHeaderPaths"]],
             fixture_header_alias={str(k): str(v) for k, v in paths["fixtureHeaderAlias"].items()},
         )
@@ -246,8 +266,11 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
     if ix and not (SITEMAP_FILE.fullmatch(ix.sitemap) and ix.robots.strip()
                    and not {t.strip().lower() for t in ix.robots.split(",")} & NOINDEX_TOKENS):
         raise SetupError("indexing.json needs a sitemap*.xml name and a robots directive without noindex")
-    if not rules.report_prefix.startswith("https://"):
-        raise SetupError("report.json needs an https issueUrl")
+    fb = rules.feedback
+    if fb and not (FORM_URL.fullmatch(fb.form_url) and fb.topics
+                   and all(FORM_ENTRY.fullmatch(e) for e in (fb.topic, fb.page, fb.reference))
+                   and len({fb.topic, fb.page, fb.reference}) == 3):
+        raise SetupError("feedback.json needs a public /viewform formUrl, three distinct entry IDs and the topics")
     check_calc_paths(rules)
     return rules
 
@@ -304,8 +327,12 @@ class PageParser(HTMLParser):
         self.og: dict[str, str] = {}
         # Every <link rel="canonical"> href outside <template> and <noscript> (PDL-81).
         self.canonical: list[str] = []
-        # Every <a href> outside <template> and <noscript> (the error-report link, PDL-86).
-        self.links: list[str] = []
+        # Every <a href> outside <template> and <noscript>, with the id of the
+        # edition item (<section class="item">) it sits in, or "" (PDL-158).
+        self.links: list[tuple[str, str]] = []
+        self.items: list[str] = []
+        self._item = ""
+        self._item_depth = 0
         # Text of the first <title> outside <template> and <noscript>, the one a
         # browser shows in the tab (PDL-107); None when there is none.
         self.title: str | None = None
@@ -343,7 +370,10 @@ class PageParser(HTMLParser):
         if canonical_only and not self._inert():
             self.canonical.append(a.get("href", "").strip())
         if tag == "a" and not self._inert():
-            self.links.append(a.get("href", "").strip())
+            self.links.append((a.get("href", "").strip(), self._item))
+        if tag == "section" and "item" in a.get("class", "").split() and not self._inert():
+            self._item, self._item_depth = a.get("id", ""), len(self._stack)
+            self.items.append(self._item)
         for attr in () if canonical_only else RESOURCE_ATTRS.get(tag, ()):
             urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
             self.external.extend(u for u in urls if is_external(u))
@@ -372,6 +402,8 @@ class PageParser(HTMLParser):
         for i in range(len(self._stack) - 1, -1, -1):
             if self._stack[i][0] == tag:
                 del self._stack[i:]
+                if self._item and i <= self._item_depth:
+                    self._item = ""
                 break
 
     def handle_data(self, data: str) -> None:
@@ -447,6 +479,43 @@ def check_robots_meta(rel: str, tokens: set[str], loc: str | None, canonical: li
     return out
 
 
+def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
+    """Links to the feedback form (PDL-158): where each one goes and what it fills in."""
+    fb, feed = rules.feedback, rules.feed
+    if fb is None or feed is None:
+        return []
+    out: list[Finding] = []
+    found: list[tuple[str, str, str]] = []  # (item id, page, reference) of each well-formed link
+    for href, item in parser.links:
+        if not GOOGLE_FORM.match(href):
+            continue
+        base, _, query = href.partition("?")
+        pairs = parse_qsl(query, keep_blank_values=True)
+        values = dict(pairs)
+        if base != fb.form_url:
+            out.append(Finding(rel, "a link goes to another Google Form"))
+        elif len(values) != len(pairs) or set(values) - {"usp", fb.topic, fb.page, fb.reference}:
+            out.append(Finding(rel, "feedback link fills in a field it must not"))
+        elif values.get(fb.topic, fb.topics[0]) not in fb.topics:
+            out.append(Finding(rel, "feedback link names a topic the form does not have"))
+        elif not values.get(fb.page, "").startswith(f"{feed.site_url}/"):
+            out.append(Finding(rel, "feedback link without the page's address"))
+        else:
+            found.append((item, values[fb.page], values.get(fb.reference, "")))
+    edition = EDITION_PAGE.fullmatch(rel)
+    if parser.text_before_body is None:
+        if edition and found:
+            out.append(Finding(rel, "feedback link on a withdrawn edition"))
+        return out
+    here = f"{feed.site_url}/{rel.removesuffix('index.html')}"
+    if ("", here, "") not in found:
+        out.append(Finding(rel, "feedback link missing on a published edition"))
+    for n, item in enumerate(parser.items, 1):
+        if not any(i == item and p == here and r.startswith(f"Item {n}: ") for i, p, r in found):
+            out.append(Finding(rel, f"feedback link missing on item {n}, or it names another item or edition"))
+    return out
+
+
 def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, loc: str | None = None) -> list[Finding]:
     """One page; `loc` is its sitemap URL when the switch is on and the sitemap lists it."""
     parser = PageParser(rules.ai_notice_body_class)
@@ -469,13 +538,7 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, lo
     judgement = normalize(rules.avisos.get("julgamentoClinico", ""))
     if judgement and matches(rel, rules.ai_notice_paths) and judgement not in text:
         out.append(Finding(rel, "clinical-judgement line missing"))
-    if rules.report_prefix:
-        reported = any(h.startswith(rules.report_prefix) for h in parser.links)
-        published = parser.text_before_body is not None
-        if published and not reported:
-            out.append(Finding(rel, "error-report link missing on a published edition"))
-        elif reported and not published:
-            out.append(Finding(rel, "error-report link outside a published edition"))
+    out.extend(check_feedback(rel, parser, rules))
     for url in parser.external:
         out.append(Finding(rel, f"third-party request: {url}"))
     if parser.scripts and not matches(rel, rules.script_allowed_paths):

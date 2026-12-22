@@ -1,6 +1,6 @@
-// Sitemap, robots.txt and error-report link (PDL-86, ADR-0007). Pure: no
+// Sitemap and robots.txt (PDL-86, ADR-0007). Pure: no
 // Astro or JSON imports, so tests/indexacao.test.mjs runs it under plain Node.
-// The endpoints and the edition page pass the collection and the config in.
+// The endpoints pass the collection and the config in.
 import { escaparXml } from "./feed.ts";
 
 export interface EdicaoIndice {
@@ -45,18 +45,4 @@ export interface OpcoesRobots {
 export function montarRobots(opcoes: OpcoesRobots): string {
   const linhas = "User-agent: *\nAllow: /\n";
   return opcoes.indexavel ? `${linhas}\nSitemap: ${base(opcoes.siteUrl)}/${opcoes.sitemap}\n` : linhas;
-}
-
-export interface OpcoesReporte {
-  issueUrl: string;
-  template: string;
-  campo: string;
-}
-
-// A plain link to the GitHub issue form with the edition's address filled in.
-// The site sends nothing; the reader's GitHub account shows on the issue.
-export function linkReporte(opcoes: OpcoesReporte, enderecoEdicao: string): string {
-  const id = enderecoEdicao.split("/").filter(Boolean).pop() ?? "";
-  const busca = new URLSearchParams({ template: opcoes.template, [opcoes.campo]: enderecoEdicao, title: `Erro na edição ${id}` });
-  return `${opcoes.issueUrl}?${busca.toString()}`;
 }

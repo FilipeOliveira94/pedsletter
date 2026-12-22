@@ -8,6 +8,7 @@ Run: make test
 
 import contextlib
 import dataclasses
+import html
 import io
 import re
 import shutil
@@ -16,6 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -29,8 +31,23 @@ OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on
 PUBLICO = RULES.avisos["publico"]
 CURADORIA = RULES.avisos["curadoriaIA"]
 JULGAMENTO = RULES.avisos["julgamentoClinico"]
-# The error-report link on a published edition (PDL-86).
-REPORT = f'<p><a href="{RULES.report_prefix}edicao=x">Reportar um erro</a></p>'
+FORM = RULES.feedback
+
+
+def feedback(edition: str = "e1", item: str = "", *, base: str = FORM.form_url, **extra: str) -> str:
+    """A feedback form link as the edition page renders it (PDL-158)."""
+    query = {"usp": "pp_url", FORM.page: f"{RULES.feed.site_url}/edicoes/{edition}/", **extra}
+    if item:
+        query[FORM.reference] = item
+    return f'<p><a href="{html.escape(f"{base}?{urlencode(query)}")}">Comente</a></p>'
+
+
+def section(n: int, link: str) -> str:
+    return f'<section class="item cat-artigo" id="Item-{n}"><header><h2>T</h2></header><p>x</p>{link}</section>'
+
+
+# The feedback link of the edition e1.
+REPORT = feedback()
 
 HEADERS = """# comment
 /*
@@ -629,7 +646,7 @@ class SiteCheckTest(unittest.TestCase):
         self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>' + REPORT, ai=True))
         self.assertEqual(self.findings(), [])
 
-    # Clinical-judgement line and error-report link (PDL-86), in both modes.
+    # Clinical-judgement line (PDL-86), in both modes.
     def test_clinical_judgement_line_missing(self):
         self.write("edicoes/e1/index.html", page(ai=True).replace(f"<p>{JULGAMENTO}</p>", ""))
         self.assertFails("edicoes/e1/index.html", "clinical-judgement line missing")
@@ -637,18 +654,70 @@ class SiteCheckTest(unittest.TestCase):
     def test_clinical_judgement_line_not_required_elsewhere(self):
         self.assertNotIn("sobre/index.html", [f.path for f in self.findings()])
 
-    def test_published_edition_without_report_link(self):
-        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>', ai=True))
-        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+    # Links to the feedback form (PDL-158).
+    def edition(self, *sections: str, after: str = REPORT) -> None:
+        self.write("edicoes/e1/index.html", page(f'<div class="corpo">{"".join(sections)}</div>{after}', ai=True))
 
-    def test_report_link_to_another_url_does_not_count(self):
-        other = REPORT.replace(RULES.report_prefix, "https://github.com/x/y/issues/new?")
-        self.write("edicoes/e1/index.html", page('<div class="corpo"><p>Corpo</p></div>' + other, ai=True))
-        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+    def test_edition_with_all_feedback_links(self):
+        self.edition(section(1, feedback(item="Item 1: A & b")), section(2, feedback(item="Item 2: C")))
+        self.assertEqual(self.findings(), [])
 
-    def test_withdrawn_edition_with_report_link(self):
+    def test_published_edition_without_feedback_link(self):
+        self.edition(after="")
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+
+    def test_item_link_does_not_count_as_the_edition_link(self):
+        self.edition(section(1, feedback(item="Item 1: A")), after="")
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+
+    def test_edition_link_inside_an_item_does_not_count(self):
+        self.edition(section(1, feedback(item="Item 1: A") + REPORT), after="")
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+
+    def test_edition_link_naming_another_edition(self):
+        self.edition(after=feedback("e2"))
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+
+    def test_item_without_its_feedback_link(self):
+        self.edition(section(1, feedback(item="Item 1: A")), section(2, ""))
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 2")
+
+    def test_item_link_naming_another_item(self):
+        self.edition(section(1, feedback(item="Item 2: A")), section(2, feedback(item="Item 2: B")))
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+
+    def test_item_link_naming_another_edition(self):
+        self.edition(section(1, feedback("e2", "Item 1: A")))
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+
+    def test_item_link_outside_its_item(self):
+        self.edition(section(1, ""), after=REPORT + feedback(item="Item 1: A"))
+        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+
+    def test_withdrawn_edition_with_feedback_link(self):
         self.write("edicoes/e1/index.html", page("<p>Edição retirada</p>" + REPORT, ai=True))
-        self.assertFails("edicoes/e1/index.html", "error-report link outside a published edition")
+        self.assertFails("edicoes/e1/index.html", "feedback link on a withdrawn edition")
+
+    def test_link_to_another_google_form(self):
+        for base in (FORM.form_url.replace("/viewform", "/edit"), "https://docs.google.com/forms/d/e/outro/viewform",
+                     "https://forms.gle/abc"):
+            with self.subTest(base):
+                self.write("sobre/index.html", page(feedback(base=base)))
+                self.assertFails("sobre/index.html", "another Google Form")
+
+    def test_feedback_link_filling_in_another_field(self):
+        self.write("sobre/index.html", page(feedback(**{"entry.999": "SP"})))
+        self.assertFails("sobre/index.html", "fills in a field it must not")
+
+    def test_feedback_link_with_unknown_topic_or_no_page(self):
+        self.write("sobre/index.html", page(feedback(**{FORM.topic: "Outra coisa"})))
+        self.assertFails("sobre/index.html", "a topic the form does not have")
+        self.write("sobre/index.html", page(f'<a href="{FORM.form_url}">Comente</a>'))
+        self.assertFails("sobre/index.html", "without the page's address")
+
+    def test_feedback_link_with_a_topic_on_another_page(self):
+        self.write("sobre/index.html", page(feedback(**{FORM.topic: "Sugerir artigo"})))
+        self.assertEqual(self.findings(), [])
 
     # Link previews (PDL-121).
     def test_og_missing_image(self):
@@ -976,9 +1045,9 @@ class IndexingOnTest(unittest.TestCase):
         self.assertFails("_headers", "Strict-Transport-Security")
 
     # Mitigations on indexed pages.
-    def test_indexed_edition_without_report_link_fails(self):
+    def test_indexed_edition_without_feedback_link_fails(self):
         self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"><p>Corpo</p></div>', ai=True))
-        self.assertFails("edicoes/e1/index.html", "error-report link missing")
+        self.assertFails("edicoes/e1/index.html", "feedback link missing")
 
     def test_indexed_edition_without_clinical_judgement_line_fails(self):
         self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"></div>' + REPORT, ai=True)
@@ -993,7 +1062,7 @@ class RealConfigTest(unittest.TestCase):
         self.assertEqual(RULES.indexing.robots, "noarchive")
         self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml",))
         self.assertEqual(JULGAMENTO, "Não substitui o julgamento clínico.")
-        self.assertTrue(RULES.report_prefix.startswith("https://github.com/FilipeOliveira94/pedsletter/issues/new?template="))
+        self.assertTrue(FORM.form_url.startswith("https://docs.google.com/forms/d/e/"))
 
     def test_notices_load_from_shared_json(self):
         self.assertTrue(PUBLICO.startswith("Conteúdo destinado"))

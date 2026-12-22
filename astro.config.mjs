@@ -1,9 +1,11 @@
 // @ts-check
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
-import { fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
+import { DOSE, doseAviso, feed, feedback, fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
+import { marcarDoses } from "./src/lib/feed.ts";
 import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
+import { feedbackLinks } from "./src/markdown/feedback-links.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
 
 // `astro build --mode fixtures` (make fixture-check). The config has no other
@@ -46,20 +48,27 @@ const sitemap = {
 // Edition bodies are the only Markdown: raw HTML is shown as text, and each
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
 // an item with its category badge (F3-10); it runs before markDoses, which
-// would otherwise change the heading text it matches against the frontmatter. Sätteri is Astro 7's default
+// would otherwise change the heading text it matches against the frontmatter. Each
+// item then ends with a link to the feedback form (PDL-158). Sätteri is Astro 7's default
 // processor; raw HTML stays off (rawHtml: false is its default). Footnotes are
 // off: editions have none, and their labels would render in English.
 // Scripts are never inlined (PDL-54): Astro inlines a script under Vite's
 // assetsInlineLimit (4 096 B) into the HTML, which a calculator page's
 // `script-src 'self'` policy would block. Returning undefined for other files
 // keeps Vite's default for them.
+const linksDeFeedback = feedbackLinks({
+  feedback,
+  siteUrl: feed.siteUrl,
+  marcar: (texto) => marcarDoses(texto, DOSE, doseAviso),
+});
+
 export default defineConfig({
   output: "static",
   integrations: [...(cliMode() === fixtureMode ? [calculatorFixtures] : []), ...(indexavel ? [sitemap] : [])],
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],
-      hastPlugins: [categorizeItems, markDoses],
+      hastPlugins: [categorizeItems, linksDeFeedback, markDoses],
       features: { gfm: { footnotes: false } },
     }),
   },

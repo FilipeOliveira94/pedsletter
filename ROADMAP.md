@@ -15,11 +15,11 @@ Attributes only. Scope and acceptance live in each GitHub issue; order lives in 
 | reference-section | [PDL-104](https://github.com/FilipeOliveira94/pedsletter/issues/104) | [docs/epics/reference-section.md](docs/epics/reference-section.md) |
 | growth-charts | [PDL-105](https://github.com/FilipeOliveira94/pedsletter/issues/105) | [docs/epics/growth-charts.md](docs/epics/growth-charts.md) |
 | drug-dosing | [PDL-106](https://github.com/FilipeOliveira94/pedsletter/issues/106) | [docs/epics/drug-dosing.md](docs/epics/drug-dosing.md) |
-| community | [PDL-157](https://github.com/FilipeOliveira94/pedsletter/issues/157) | `docs/epics/community.md` (written in PDL-158) |
+| community | [PDL-157](https://github.com/FilipeOliveira94/pedsletter/issues/157) | [docs/epics/community.md](docs/epics/community.md) |
 
 ## v0.5.0 Better editions that readers help shape
 
-Value: Readers find editions by category, tag and search, and choose the theme. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/5))
+Value: Editions read better and say more; readers find them by category, tag and search, choose the theme, report errors, comment, and suggest articles and sources. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/5))
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
