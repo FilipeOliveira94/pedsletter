@@ -67,6 +67,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
 | [PDL-166](https://github.com/FilipeOliveira94/pedsletter/issues/166) | Item usefulness rating with a backend | community | user-requested | - | Hi/- | Md/- | Planned |
 | [PDL-167](https://github.com/FilipeOliveira94/pedsletter/issues/167) | Real-time comments with a backend | community | user-requested | - | Hi/- | Lg/- | Planned |
+| [PDL-174](https://github.com/FilipeOliveira94/pedsletter/issues/174) | Edition summary still describes dropped items | generation | fix | - | Hi/- | Sm/- | Planned |
 
 ### Planned Features
 

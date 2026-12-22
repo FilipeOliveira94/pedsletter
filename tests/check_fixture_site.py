@@ -282,10 +282,18 @@ def check(dist: Path) -> list[str]:
     need('<section class="item" id="Item-2"><a class="voltar-lista" href="#Lista">Voltar para a lista</a>'
          '<header class="item-cab"><h2' in page, "edition: unmatched section has a badge or no item")
     need('<nav class="indice" id="Lista"' in page, "edition: the list has no id Lista")
-    need('<li data-item="Item-1">' in page, "edition: the first source is not tied to its item")
-    need(page.count("<li data-item=") == 1, "edition: a source with no body section is tied to an item")
-    need('.edicao:has(#Item-1:target) .fontes li[data-item]:not([data-item="Item-1"]) { display: none; }' in page,
-         "edition: no rule hides the other sources when Item-1 is open")
+    # Sources (PDL-156): the matched item carries its own; only the source with
+    # no body section is listed under "Fontes"; the report line closes the page.
+    item1 = page[page.find('id="Item-1"'):page.find('id="Item-2"')]
+    need(item1.count('<div class="item-fonte">') == 1 == page.count('<div class="item-fonte">'),
+         "edition: Item-1 is not the one item with a source block")
+    need('<div class="item-fonte"><span class="item-fonte-rotulo">Fonte</span>'
+         '<a href="https://doi.org/10.0000/ficticio-a">' in item1, "edition: Item-1's source is not linked")
+    fontes = region(page, '<ul class="fontes">', "</ul>")
+    need(fontes.count("<li") == 1 and "ficticio-a" not in fontes, "edition: Fontes lists a source its item carries")
+    need("exemplo.invalid" not in fontes, "edition: Fontes links an address that is not https")
+    need(-1 < page.find('id="Item-2"') < page.find('<ul class="fontes">') < page.find('<p class="reportar">'),
+         "edition: the report line does not follow the items and Fontes")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):
@@ -301,7 +309,7 @@ def check(dist: Path) -> list[str]:
         need(plain in corpo, f"edition: plain text {plain!r} missing or altered")
     # Every dose span on the page sits in a region checked here (PDL-107).
     all_doses, _ = dose_marks(page, mark)
-    need(len(all_doses) == 7, f"edition: {len(all_doses)} dose marks on the page, expected 7 {all_doses}")
+    need(len(all_doses) == 6, f"edition: {len(all_doses)} dose marks on the page, expected 6 {all_doses}")
 
     # Edition title and item titles (PDL-107): the dose marked as in the body;
     # the date and the plain count beside it left alone.
@@ -313,7 +321,7 @@ def check(dist: Path) -> list[str]:
     # The second source's title holds "3\x01 mg": the control character is
     # dropped, as in the plain-text marks, and the dose is marked, not hidden.
     for name, start, end, expected in (("contents list", '<nav class="indice"', "</nav>", ["5 mg/kg"]),
-                                       ("sources list", '<ul class="fontes">', "</ul>", ["5 mg/kg", "3 mg"])):
+                                       ("sources list", '<ul class="fontes">', "</ul>", ["3 mg"])):
         texts, ok = dose_marks(region(page, start, end), mark)
         need(texts == expected and ok, f"edition: {name} item title dose marks {texts}")
     need("\x01" not in page, "edition: a control character from a title reached the page")

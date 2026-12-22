@@ -36,8 +36,8 @@ const renderizada = retirada ? undefined : await render(edicao);
 const Content = renderizada?.Content;
 
 // The body's item sections, as src/markdown/categorize-items.ts found them
-// (F3-10): the list shows exactly these, with their anchors, and each source
-// is tied to the item that matched it.
+// (F3-10): the list shows exactly these, with their anchors. An item that
+// matched a frontmatter entry carries its source (PDL-156).
 const brutos: unknown = renderizada?.remarkPluginFrontmatter["itensCorpo"];
 const itens: ItemCorpo[] = Array.isArray(brutos)
   ? brutos.flatMap((i: Partial<ItemCorpo>) =>
@@ -53,21 +53,17 @@ const itens: ItemCorpo[] = Array.isArray(brutos)
         : [],
     )
   : [];
-const itemDaFonte = new Map(itens.flatMap((i) => (i.artigo === null ? [] : [[i.artigo, i.id] as const])));
+// Sources no item carries: listed after the items, so none is ever lost.
+const comItem = new Set(itens.map((i) => i.artigo));
+const soltas = artigos.filter((a, n) => !comItem.has(n) || !a.fonte.trim());
 // Page rules, built only from the validated "Item-n" ids: the open item (its
-// :target, else the first on a desktop) is highlighted in the list, and the
-// sources show only its own (a source tied to no item always shows).
-const outras = (id: string) => `.fontes li[data-item]:not([data-item="${id}"])`;
+// :target, else the first on a desktop) is highlighted in the list.
 const regras = itens
   .map((i, n) => {
     const link = `.indice a[href="#${i.id}"]`;
     const alvo = `.edicao:has(#${i.id}:target)`;
     const destaque = `${alvo} ${link}` + (n === 0 ? `, .edicao:not(:has(.item:target)) ${link}` : "");
-    const padrao = n === 0 ? `.edicao:not(:has(.item:target)) ${outras(i.id)} { display: none; }` : "";
-    return (
-      `${alvo} ${outras(i.id)} { display: none; } ` +
-      `@media (min-width: 60rem) { ${padrao} ${destaque} { background: var(--fundo); box-shadow: inset 3px 0 0 var(--c, var(--destaque)); font-weight: 600; } }`
-    );
+    return `@media (min-width: 60rem) { ${destaque} { background: var(--fundo); box-shadow: inset 3px 0 0 var(--c, var(--destaque)); font-weight: 600; } }`;
   })
   .join(" ");
 const total = artigos.length;
@@ -125,30 +121,32 @@ const reportar = linkReporte(reporte, `${feed.siteUrl.replace(/\/+$/, "")}/edico
           )}
           <div class="leitura">
             <div class="corpo">{Content && <Content />}</div>
-            <section class="fontes-secao" aria-labelledby="fontes-da-edicao">
-              <h2 id="fontes-da-edicao">Fontes</h2>
-              <ul class="fontes">
-                {artigos.map((a, n) => {
-                  const href = linkSeguro(a.url);
-                  return (
-                    <li data-item={itemDaFonte.get(n)}>
-                      <Categoria categoria={a.categoria} />
-                      {href ? (
-                        <a class="fontes-titulo" href={href}>
-                          <ComDoses texto={a.titulo} />
-                        </a>
-                      ) : (
-                        <span class="fontes-titulo"><ComDoses texto={a.titulo} /></span>
-                      )}
-                      <span class="meta">
-                        {a.fonte} · {a.tipo} · {a.acesso}
-                        {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            {soltas.length > 0 && (
+              <section class="fontes-secao" aria-labelledby="fontes-da-edicao">
+                <h2 id="fontes-da-edicao">Fontes</h2>
+                <ul class="fontes">
+                  {soltas.map((a) => {
+                    const href = linkSeguro(a.url);
+                    return (
+                      <li>
+                        <Categoria categoria={a.categoria} />
+                        {href ? (
+                          <a class="fontes-titulo" href={href}>
+                            <ComDoses texto={a.titulo} />
+                          </a>
+                        ) : (
+                          <span class="fontes-titulo"><ComDoses texto={a.titulo} /></span>
+                        )}
+                        <span class="meta">
+                          {a.fonte} · {a.tipo} · {a.acesso}
+                          {a.publicadoEm && <> · publicado em {formatarData(a.publicadoEm)}</>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             <p class="reportar">
               Viu um erro? <a href={reportar}>Reportar um erro nesta edição</a> (formulário público no GitHub; não
               inclua dados de pacientes).

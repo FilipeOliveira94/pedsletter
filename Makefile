@@ -51,7 +51,7 @@ domain-check: ## Probe the live domain: 301s, certificate, HSTS, canonical, feed
 	python3 scripts/domain_check.py
 
 fixture-check: ## Build tests/fixtures/posts into dist-fixtures/ (no content cache) and check it (F1-04)
-	npm run build -- --mode fixtures --outDir dist-fixtures --force
+	npm run build -- --mode fixtures --outDir dist-fixtures
 	python3 scripts/site_check.py dist-fixtures
 	python3 tests/check_fixture_site.py dist-fixtures
 
