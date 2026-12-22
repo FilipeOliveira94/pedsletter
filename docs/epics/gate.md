@@ -18,7 +18,7 @@ Drops any generated item that is not grounded in its source, with deterministic 
 ## Checks
 
 - Tier 1: every number in a summary appears in the abstract or the fetched text, whatever its separators (comma, dot, space, middle dot).
-- Tier 2: no numbers except dates and, in `titulo` only, the numbers of the source's own title (the raw title of the search result that grounding matched). A date in that title gives only its year.
+- Tier 2: no numbers except dates and, in `titulo` only, the numbers of the source's own title (the raw title of the search result that grounding matched). A date in that title, whatever its separator, gives only its year; a day and month alone give nothing.
 - Dose screen on every field, from the pattern list in `src/config/dose-patterns.json`. A dose passes only with an attribution phrase in the same sentence.
 - The F1-06 names check on every field.
 - Links: the DOI is registered at doi.org, the PMID resolves, and a tier 2 page on the allow list responds (one retry).
@@ -32,7 +32,7 @@ Drops any generated item that is not grounded in its source, with deterministic 
 - The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
 - `publications.aap.org` and `cdc.gov` answer 403 to a script (2026-11-29). The gate passes a 401 or 403 on those hosts and names it in the run summary, so a page there that has gone is not caught. In the job its URL must still be one of the run's search results.
 - Rounded counts ("3,6 milhões") and derived bounds ("6 a 11 anos") are correct blocks; F2-20 (PDL-47) asks the prompt to copy numbers as written.
-- A tier 2 `titulo` is compared by number, not meaning: "5 casos" passes when the source's title says "5 anos". The day in "November 30, 2026" and the month in "11/2026" still count as numbers of the source's title. A dose the pattern list does not know ("2 jatos", "1 comprimido") passes there when the source's title has it (ADR-004).
+- A tier 2 `titulo` is compared by number, not meaning: "5 casos" passes when the source's title says "5 anos". The day in "November 30, 2026" and the month in "11/2026" still count as numbers of the source's title, and so does the 19 of "Covid-19" (only the all-capitals "COVID-19" reads as a name). A ratio that could be a day and month ("1/3") does not count, so a `titulo` with it drops. A dose the pattern list does not know ("2 jatos", "1 comprimido") passes there when the source's title has it (ADR-004).
 - A tier 2 title's number repeated in the edition's own `titulo` or `resumo` still stops the edition: those fields read only dates and the placed articles.
 
 ## Risks

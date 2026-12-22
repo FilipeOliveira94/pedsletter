@@ -157,7 +157,11 @@ class NumbersTest(unittest.TestCase):
 
     def test_a_date_in_the_source_title_gives_only_its_year(self):
         for date, year in (("2026-11-30", 0), ("30/11/2026", 0), ("2026/11/30", 0), ("30 de novembro de 2026", 0),
-                           ("30/11/26", 1), ("30 de novembro", 1)):
+                           ("30.11.2026", 0), ("30-11-2026", 0), ("2026.11.30", 0), ("2026–11–30", 0),
+                           ("30‑11‑2026", 0), ("30 / 11 / 2026", 0), ("30 de nov. de 2026", 0), ("30 nov 2026", 0),
+                           ("26, 29 e 30 de novembro de 2026", 0), ("26 a 30/11/2026", 0), ("26-30/11/2026", 0),
+                           ("1º a 30 de novembro de 2026", 0),
+                           ("30/11/26", 1), ("30.11.26", 1), ("30 de novembro", 1), ("30/11", 1), ("26 a 30/11", 1)):
             source = f"Boletim {date}: sarampo"
             with self.subTest(source=source):
                 for n in ("30 casos", "11 casos", "26 casos"):
@@ -165,6 +169,17 @@ class NumbersTest(unittest.TestCase):
                 self.assertEqual(gt.title_ungrounded("Boletim 2026", {source}, MAX_YEAR), year)
         # Numbers around a date stay apart from its year.
         self.assertEqual(gt.title_ungrounded("5 casos em 300 escolas", {"5 30/11/2026 300"}, MAX_YEAR), 0)
+
+    def test_numbers_that_only_look_like_a_date_still_ground_the_title(self):
+        for titulo, source in (("Crianças de 5 a 10 anos", "Crianças de 5 a 10 anos"),
+                               ("Vacina para 12.500 crianças", "Vacina para 12.500 crianças"),
+                               ("Os 10 de maior risco", "Os 10 de maior risco"),
+                               ("Voto 82/2026", "VOTO Nº 82/2026/SEI/DIRE2/ANVISA"),
+                               ("42º Congresso, 2026", "42º Congresso Brasileiro de Pediatria 2026"),
+                               ("Febre de 38,5 °C", "Febre acima de 38,5 °C"), ("Calendário 2025-26", "Calendário 2025-26"),
+                               ("Menos de 34 semanas: diretrizes 2026", "<34 semanas em sala de parto: Diretrizes 2026 da")):
+            with self.subTest(source=source):
+                self.assertEqual(gt.title_ungrounded(titulo, {source}, MAX_YEAR), 0)
 
     def test_a_date_in_a_tier2_title_reads_as_before(self):
         for titulo, left in (("Boletim 2026-11-30", 0), ("Boletim 30/11/2026", 0), ("Boletim 2026/11/30", 3)):

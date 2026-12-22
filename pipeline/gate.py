@@ -71,8 +71,21 @@ DATE = re.compile(
     rf"|\b(?:{MONTHS})\s+de\s+[0-9]{{4}}(?![0-9])",
     re.IGNORECASE,
 )
-# The dates of a source title: DATE's forms and 2026/11/30, which DATE leaves out.
-SOURCE_DATE = re.compile(rf"{DATE.pattern}|(?<![0-9])[0-9]{{4}}/[0-9]{{1,2}}/[0-9]{{1,2}}(?![0-9])", re.IGNORECASE)
+# The dates of a source title, wider than DATE because what this misses can ground a wrong number: any
+# separator, two or more days ("29 e 30 de novembro"), a short month name, and a day and month alone (30/11).
+_DS = r"\s*[./\-‐‑–—−]\s*"
+_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])[º°o]?"
+_DAYS = rf"(?<![0-9]){_DAY}(?:\s*(?:,|e|a|ao|até|ate|[\-‐‑–—−])\s*{_DAY}){{0,9}}"  # bounded: a title is outside text
+_MONTH = r"(?:1[0-2]|0?[1-9])"
+SOURCE_DATE = re.compile(
+    rf"(?<![0-9])[0-9]{{4}}{_DS}{_MONTH}{_DS}{_DAY}(?![0-9])"
+    rf"|{_DAYS}{_DS}{_MONTH}{_DS}(?:[0-9]{{4}}|[0-9]{{2}})(?![0-9])"
+    rf"|{_DAYS}\s+(?:de\s+)?(?:{MONTHS}|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b\.?"
+    r"(?:\s+(?:de\s+)?[0-9]{4})?(?![0-9])"
+    rf"|{_DAYS}\s*/\s*{_MONTH}(?![0-9])"
+    rf"|{DATE.pattern}",
+    re.IGNORECASE,
+)
 YEAR_AFTER = re.compile(r"\b(?:em|de|desde|até|ate)\s+([0-9]{4})(?![0-9])", re.IGNORECASE)
 FIRST_YEAR = 2000
 # A four-digit year, a hyphen, en dash or slash, and two digits; not part of a longer number, a name
