@@ -3,6 +3,7 @@ import { getCollection } from "astro:content";
 import AvisoIA from "../components/AvisoIA.astro";
 import ComDoses from "../components/ComDoses.astro";
 import Contagem from "../components/Contagem.astro";
+import FiltroCategorias from "../components/FiltroCategorias.astro";
 import Base from "../layouts/Base.astro";
 import { site } from "../config/site";
 import { formatarData, formatarDiaSemana } from "../lib/format";
@@ -21,6 +22,7 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
     </p>
   </div>
   <AvisoIA />
+  <FiltroCategorias />
   {
     edicoes.length === 0 ? (
       <p>Nenhuma edição publicada ainda.</p>

@@ -705,6 +705,88 @@ a.fontes-titulo {
   color: var(--capa-suave);
 }
 
+/* ---- Category filter, category pages and related editions (PDL-92) --- */
+.filtro {
+  margin: 1.25rem 0;
+}
+.filtro ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filtro a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.95rem 0 0.8rem;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: var(--t);
+  color: var(--c);
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.filtro a:hover {
+  text-decoration: underline;
+}
+.filtro a[aria-current] {
+  border-color: currentColor;
+}
+.filtro svg {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  fill: currentColor;
+}
+main > .itens-categoria {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.itens-categoria li {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--linha);
+}
+.itens-categoria h2 {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.itens-categoria h2 a {
+  display: block;
+  min-height: 44px;
+  color: var(--texto);
+  text-decoration: none;
+}
+.itens-categoria h2 a:hover {
+  text-decoration: underline;
+}
+.itens-categoria .meta {
+  margin: 0;
+}
+.itens-categoria .meta a {
+  display: inline-block;
+  min-height: 44px;
+}
+.relacionadas {
+  margin: 2.5rem 0 0;
+}
+.relacionadas ul {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* ---- Desktop --------------------------------------------------------- */
 @media (min-width: 40rem) {
   .abertura h1 {
@@ -715,6 +797,11 @@ a.fontes-titulo {
   }
   .edicoes > li:first-child {
     grid-column: 1 / -1;
+  }
+}
+@media (min-width: 60rem) {
+  .relacionadas ul {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

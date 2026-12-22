@@ -18,6 +18,9 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-07: every page carries link-preview tags (Open Graph and a Twitter card) with one static image, `public/og.png`, rendered by hand from `scripts/og_image.html`. URLs are absolute under the feed's `siteUrl`, so the domain change moves them too. An edition's description is "Gerado por IA, sem revisão." and then its `resumo` with each dose marked, as Filipe chose; a withdrawn edition keeps the default text. `scripts/site_check.py` checks the tags (PDL-121). Checked on a phone after the merge: on WhatsApp for Android, the production home and the 2026-12-07 edition both show the card, and the edition's description opens with the AI warning ([#121 comment](https://github.com/FilipeOliveira94/pedsletter/issues/121#issuecomment-7500578870)).
 - 2026-12-22, Filipe: each of an item's four parts is a card of equal weight, and each source is linked once, by its name, at the end of its item. The edition-level "Fontes" list shows only a source that no item carries; no published edition has one. The page builds the block from the frontmatter, so the generated file format did not change (PDL-156).
 - 2026-12-22: `npm run build` passes `--force`. Astro keeps rendered Markdown in `node_modules/.astro` and does not notice a change in `src/markdown/`, so a cached build kept the old item bodies (PDL-156).
+- 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
+- 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links them. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
+- 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
 
 ## User feedback
 
@@ -31,6 +34,8 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The 404 page's canonical and `og:url` name `/404/`, a path that itself answers 404. Harmless while every page is `noindex`; PDL-86 should drop the canonical there before indexing.
 - registro.br publishes the registrant's name and the contact's e-mail on the domain record; `noindex` does not hide it (ADR-006).
 - An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
+- A category page has no pagination. "Artigos" had 39 items on 2026-12-22 and grows about 12 a week; revisit at a few hundred (PDL-92).
+- Most editions share the `artigo` category, so an edition with no tag in common still shows three related ones, picked mostly by date (PDL-92).
 
 ## Risks
 

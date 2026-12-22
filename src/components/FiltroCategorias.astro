@@ -1,0 +1,35 @@
+---
+// Filter by category (PDL-92): plain links to the category pages, for the
+// categories that have an item in a published edition. No script.
+import { getCollection } from "astro:content";
+import { CATEGORIAS, contagem, type Categoria } from "../lib/categorias";
+
+interface Props {
+  // The category of the page the filter is on.
+  atual?: Categoria;
+}
+
+const { atual } = Astro.props;
+const publicadas = await getCollection("posts", ({ data }) => data.status === "publicado");
+const linhas = contagem(publicadas.flatMap((e) => e.data.artigos));
+---
+
+{
+  linhas.length > 0 && (
+    <nav class="filtro" aria-labelledby="filtro-titulo">
+      <h2 class="secao-titulo" id="filtro-titulo">Filtrar por categoria</h2>
+      <ul>
+        {linhas.map((l) => (
+          <li class={`cat-${l.categoria}`}>
+            <a href={`/categorias/${l.categoria}/`} aria-current={l.categoria === atual ? "page" : undefined}>
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d={CATEGORIAS[l.categoria].glifo} />
+              </svg>
+              {l.rotulo}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
