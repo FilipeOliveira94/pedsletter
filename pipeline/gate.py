@@ -14,10 +14,13 @@ on the PR (`scripts/check_content.py`).
   dot, or a space before a group of three digits), read every way the separators
   allow ("1·4" = "1,4", "3 643 376" = "3.643.376"). A journal article's numbers
   must each share a reading with a number of its abstract or title. A guideline,
-  alert or news item carries no number except dates (D3). Digits glued to a
-  letter or to "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a
-  number (Filipe's decision of 2026-11-29). A shortened year range in the
-  source ("2000-21", "2000–21", "2000/21") also gives its end year, 2021, when
+  alert or news item carries no number except dates (D3); its `titulo` may also
+  carry a number of the source's own title, the raw title of the search result
+  that grounding matched (PDL-153). In that title a date gives only its year
+  ("30/11/2026" does not ground "30 casos"). Digits glued to a letter or to
+  "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a number (Filipe's
+  decision of 2026-11-29). A shortened year range in an article's source
+  ("2000-21", "2000–21", "2000/21") also gives its end year, 2021, when
   the first year is from 1900 to the run's year and the two digits give a
   later year in the same century (F2-18); "5-12", "2021-19" and a date
   ("2001-11-30") give nothing, while a year and month ("2005-12") read as a range.
@@ -40,7 +43,7 @@ import sys
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping
+from typing import Collection, Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -68,6 +71,8 @@ DATE = re.compile(
     rf"|\b(?:{MONTHS})\s+de\s+[0-9]{{4}}(?![0-9])",
     re.IGNORECASE,
 )
+# The dates of a source title: DATE's forms and 2026/11/30, which DATE leaves out.
+SOURCE_DATE = re.compile(rf"{DATE.pattern}|(?<![0-9])[0-9]{{4}}/[0-9]{{1,2}}/[0-9]{{1,2}}(?![0-9])", re.IGNORECASE)
 YEAR_AFTER = re.compile(r"\b(?:em|de|desde|até|ate)\s+([0-9]{4})(?![0-9])", re.IGNORECASE)
 FIRST_YEAR = 2000
 # A four-digit year, a hyphen, en dash or slash, and two digits; not part of a longer number, a name
@@ -158,6 +163,20 @@ def non_date_numbers(text: str, max_year: int) -> int:
     return len(numbers(without_dates(text, max_year)))
 
 
+def title_numbers(title: str) -> set[str]:
+    """The readings of a source title's numbers; a date gives only its four-digit year."""
+    # The bars keep a year apart from the numbers around it: "5 300" would read as 5300.
+    bare = SOURCE_DATE.sub(lambda m: f" | {' '.join(re.findall('[0-9]{4}', m[0]))} | ", clean(title))
+    return set().union(*numbers(bare))
+
+
+def title_ungrounded(titulo: str, source_titles: Collection[str], max_year: int) -> int:
+    """How many numbers of a tier 2 `titulo`, dates aside, are not in the source's title. Source titles
+    that normalize alike ("1,5" and "1 5") must all have the number."""
+    known = set.intersection(*map(title_numbers, source_titles)) if source_titles else set()
+    return sum(1 for r in numbers(without_dates(titulo, max_year)) if not r & known)
+
+
 # ---------------------------------------------------------------- doses
 
 
@@ -211,9 +230,12 @@ class Gate:
         """The names check on a URL alone, before the URL is logged."""
         return self._names("url", url)
 
-    def content_reason(self, item: Mapping[str, str], source: str | None) -> str | None:
+    def content_reason(self, item: Mapping[str, str], source: str | None,
+                       source_titles: Collection[str] | None) -> str | None:
         """Why the item's published text breaks a content rule, or None. `source` is a journal
-        article's abstract and title; None skips the number check of an article (CI offline)."""
+        article's abstract and title; None skips the number check of an article (CI offline).
+        `source_titles` are the raw titles a tier 2 item was grounded on; None skips the number check
+        of its `titulo` alone (CI: the search results are not in the PR). The job always gives them."""
         tier1 = item["categoria"] == "artigo"
         for f in ITEM_TEXT:
             if RAW_HTML.search(item[f]):
@@ -231,7 +253,10 @@ class Gate:
         for f in ITEM_TEXT:
             if tier1 and source is not None and (n := ungrounded(item[f], source, self.max_year)):
                 return f"{n} number(s) in {f} not in the abstract"
-            if not tier1 and (n := non_date_numbers(item[f], self.max_year)):
+            if not tier1 and f == "titulo":
+                if source_titles is not None and (n := title_ungrounded(item[f], source_titles, self.max_year)):
+                    return f"{n} number(s) in {f} neither a date nor in the source title"
+            elif not tier1 and (n := non_date_numbers(item[f], self.max_year)):
                 return f"{n} number(s) other than a date in {f}"
         return None
 
@@ -257,7 +282,7 @@ class Gate:
 
 
 def grounding_reason(item: Mapping[str, str], candidate: Mapping[str, str] | None,
-                     results: Mapping[str, set[str]]) -> str | None:
+                     results: Mapping[str, Collection[str]]) -> str | None:
     """Why the item is not one of this run's candidates or search results, or None."""
     title = norm_title(item["tituloOriginal"])
     if item["categoria"] == "artigo":
@@ -270,12 +295,15 @@ def grounding_reason(item: Mapping[str, str], candidate: Mapping[str, str] | Non
     return None if title in titles else "tituloOriginal differs from the search result's title"
 
 
-def results_by_url(found: Iterable[Mapping[str, object]]) -> dict[str, set[str]]:
-    """Search results as URL -> normalized titles (one URL may come back under several titles)."""
-    out: dict[str, set[str]] = {}
+def results_by_url(found: Iterable[Mapping[str, object]]) -> dict[str, dict[str, set[str]]]:
+    """Search results as URL -> normalized title -> raw titles (one URL may come back under several
+    titles). Grounding matches the normalized one; the number check reads the raw ones, because
+    normalizing turns "1,5" into "1 5" and COVID-19 into "covid 19"."""
+    out: dict[str, dict[str, set[str]]] = {}
     for r in found:
         if isinstance(r.get("url"), str):
-            out.setdefault(r["url"], set()).add(norm_title(str(r.get("title") or "")))
+            title = str(r.get("title") or "")
+            out.setdefault(r["url"], {}).setdefault(norm_title(title), set()).add(title)
     return out
 
 
