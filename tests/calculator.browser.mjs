@@ -6,8 +6,9 @@
 // Content-Security-Policy the built _headers gives it as Cloudflare applies it
 // (scripts/site_check.py --csp-for, PDL-57; a fixture page takes the policy of
 // its /calculadoras/ path), and drives Chromium (Playwright) with the keyboard
-// only. axe-core checks each state. The production build (dist/) is checked
-// too: no fixture page and no script reach it. The privacy tests (PDL-57)
+// only. axe-core checks each state. The production build (dist/) is served and
+// checked too: no fixture page reaches it, only the calculator pages load a
+// script, and each real calculator gives its published example (PDL-61). The privacy tests (PDL-57)
 // prove that no typed value leaves the browser: no request, no storage, nothing
 // in the URL, each check with a positive control.
 import assert from "node:assert/strict";
@@ -52,11 +53,11 @@ const TYPES = {
   ".xml": "application/xml",
 };
 
-function serve() {
+function serve(dir) {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
-    let file = normalize(join(site, path));
-    if (file !== site && !file.startsWith(site + sep)) {
+    let file = normalize(join(dir, path));
+    if (file !== dir && !file.startsWith(dir + sep)) {
       res.writeHead(403).end();
       return;
     }
@@ -71,8 +72,32 @@ function serve() {
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
 }
 
+// The calculators of the production build (PDL-61), each with a published case
+// of its cases.json typed with a decimal comma where it has one.
+const REAL = [
+  {
+    id: "superficie-corporal",
+    title: "Superfície corporal (Mosteller)",
+    peso: "18",
+    altura: "106",
+    outputs: ["0,73 m²"],
+    steps: ["Superfície corporal = √(altura × peso ÷ 3600): 0,73 m²"],
+  },
+  {
+    id: "imc",
+    title: "Índice de massa corporal (IMC)",
+    peso: "16,9",
+    altura: "105,4",
+    outputs: ["15,2 kg/m²"],
+    steps: ["Altura² = (altura ÷ 100)²: 1,1109 m²", "IMC = peso ÷ altura²: 15,2 kg/m²"],
+  },
+];
+const realUrl = (id) => `${prodOrigin}/calculadoras/${id}/`;
+
 let server;
+let prodServer;
 let origin;
+let prodOrigin;
 let browser;
 
 before(async () => {
@@ -80,18 +105,21 @@ before(async () => {
   // The fixture pages run under exactly the shipped calculator policy, and every other path under script-src 'none'.
   assert.equal(cspFor("/teste/calculadoras/demo/"), CALC_CSP);
   assert.equal(cspFor("/"), "script-src 'none'");
-  server = await serve();
+  server = await serve(site);
+  prodServer = await serve(prod);
   origin = `http://127.0.0.1:${server.address().port}`;
+  prodOrigin = `http://127.0.0.1:${prodServer.address().port}`;
   browser = await chromium.launch();
 });
 
 after(async () => {
   await browser?.close();
   server?.close();
+  prodServer?.close();
 });
 
 /** A fresh page with the CSP violation and request recorders. */
-async function open(id, options = {}) {
+async function open(id, options = {}, url = `${origin}/teste/calculadoras/${id}/`) {
   const context = await browser.newContext({ locale: "pt-BR", ...options });
   const page = await context.newPage();
   const requests = [];
@@ -105,7 +133,7 @@ async function open(id, options = {}) {
     window.__violations = [];
     document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective));
   });
-  await page.goto(`${origin}/teste/calculadoras/${id}/`);
+  await page.goto(url);
   if (options.javaScriptEnabled !== false) await page.waitForFunction(() => document.readyState === "complete");
   return { page, context, requests, dialogs };
 }
@@ -176,9 +204,10 @@ async function axe(page) {
 
 async function checkClean(ctx) {
   const { page, requests, dialogs } = ctx;
+  const from = new URL(page.url()).origin;
   assert.deepEqual(await page.evaluate(() => window.__violations), [], "CSP violations");
   for (const r of requests) {
-    assert.ok(r.url.startsWith(`${origin}/`), `request to another origin: ${r.url}`);
+    assert.ok(r.url.startsWith(`${from}/`), `request to another origin: ${r.url}`);
     assert.equal(r.method, "GET", `non-GET request: ${r.url}`);
     assert.ok(!r.url.includes("?"), `request with a query: ${r.url}`);
   }
@@ -189,13 +218,35 @@ async function checkClean(ctx) {
 }
 
 describe("built pages", () => {
-  test("production build: no fixture page and no script", () => {
+  test("production build: no fixture page, and scripts only on the calculator pages", () => {
     assert.ok(existsSync(join(prod, "index.html")), "run make build first");
     assert.ok(!existsSync(join(prod, "teste")));
-    const astro = join(prod, "_astro");
-    const scripts = existsSync(astro) ? readdirSync(astro).filter((f) => /\.m?js$/.test(f)) : [];
-    assert.deepEqual(scripts, []);
+    const pages = readdirSync(prod, { recursive: true }).filter((f) => f.endsWith(".html"));
+    const withScript = pages.filter((f) => /<script\b/i.test(readFileSync(join(prod, f), "utf8")));
+    assert.deepEqual(withScript.sort(), REAL.map((c) => join("calculadoras", c.id, "index.html")).sort());
   });
+
+  for (const { id, title } of REAL) {
+    test(`${id}: noindex, out of the sitemap, badge and notices, no inline script, no named input`, () => {
+      const html = readFileSync(join(prod, "calculadoras", id, "index.html"), "utf8");
+      const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
+      assert.ok(!readFileSync(join(prod, "sitemap.xml"), "utf8").includes("calculadoras"));
+      assert.ok(text.includes(title));
+      // Under the title and again in the result.
+      assert.equal(text.split("Não validada clinicamente").length - 1, 2);
+      assert.ok(text.includes("Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada."));
+      assert.ok(text.includes("Não substitui o julgamento clínico."));
+      assert.ok(text.includes("Conteúdo destinado a médicos e demais profissionais de saúde."));
+      assert.doesNotMatch(text, /mg\/|\/kg|\/dia/, "a dose unit");
+      for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        assert.match(attrs, /\bsrc="\/_astro\/[^"]+\.js"/);
+        assert.equal(body.trim(), "");
+      }
+      assert.doesNotMatch(html, /<input\b[^>]*\bname=/i);
+      assert.doesNotMatch(html, /\son[a-z]+=/i);
+    });
+  }
 
   test("fixture pages: no inline script, no input with a name", () => {
     for (const id of ["demo", "suspensa", "nao-definida"]) {
@@ -395,8 +446,8 @@ const A = "187,3291";
 const B = "54,6017";
 const LOW_A = "5,3291"; // inside the hard limits, below the plausible range: asks for confirmation
 
-/** A demo page with every recorder on: requests (page and workers), sockets, workers, CSP violations. */
-async function openPrivate() {
+/** A page (the demo by default) with every recorder on: requests (page and workers), sockets, workers, CSP violations. */
+async function openPrivate(url = `${origin}/teste/calculadoras/demo/`) {
   const context = await browser.newContext({ locale: "pt-BR" });
   const page = await context.newPage();
   const requests = [];
@@ -410,7 +461,7 @@ async function openPrivate() {
     window.__violations = [];
     document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(e.violatedDirective));
   });
-  await page.goto(`${origin}/teste/calculadoras/demo/`);
+  await page.goto(url);
   await page.waitForLoadState("networkidle");
   const start = {
     requests: requests.length,
@@ -554,4 +605,73 @@ describe("privacy: no typed value leaves the browser (PDL-57)", () => {
     assert.deepEqual(report.markers, [MARKERS[0]]);
     await ctx.context.close();
   });
+});
+
+describe("the real calculators, from the production build (PDL-61)", () => {
+  const typed = async (page, peso, altura) => {
+    await typeIn(page, "peso", peso);
+    await typeIn(page, "altura", altura);
+    await page.keyboard.press("Enter");
+  };
+  const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
+  const hidden = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).isHidden();
+  const message = (page, id, f) => root$(page, id).locator(`[data-for="${f}"]`).textContent();
+
+  for (const c of REAL) {
+    for (const colorScheme of ["light", "dark"]) {
+      test(`${c.id}: the published example gives the printed result and passes axe (${colorScheme})`, async () => {
+        const ctx = await open(c.id, { colorScheme }, realUrl(c.id));
+        const { page } = ctx;
+        await typed(page, c.peso, c.altura);
+        assert.equal(await hidden(page, c.id, "result"), false);
+        assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
+        assert.deepEqual(await texts(page, c.id, "inputs"), [`Peso: ${c.peso} kg`, `Altura: ${c.altura} cm`]);
+        assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
+        assert.deepEqual(await axe(page), []);
+        await checkClean(ctx);
+        await ctx.context.close();
+      });
+    }
+
+    test(`${c.id}: outside the limits, no result; an unusual weight asks first`, async () => {
+      const ctx = await open(c.id, {}, realUrl(c.id));
+      const { page } = ctx;
+      await typed(page, "350,1", "19,9");
+      assert.equal(await hidden(page, c.id, "result"), true);
+      assert.equal(await message(page, c.id, "peso"), "Acima do máximo aceito (350 kg).");
+      assert.equal(await message(page, c.id, "altura"), "Abaixo do mínimo aceito (20 cm).");
+      assert.deepEqual(await axe(page), []);
+
+      await typed(page, "3.450", "105,4");
+      assert.equal(await hidden(page, c.id, "result"), true);
+      assert.match(await message(page, c.id, "peso"), /^Separador ambíguo/);
+
+      await typed(page, "0,3", "31");
+      assert.equal(await hidden(page, c.id, "result"), true);
+      assert.deepEqual(await texts(page, c.id, "warnings"), ["Peso: 0,3 kg está fora da faixa usual (0,4 kg a 200 kg). Confira o valor."]);
+      await page.keyboard.press("Enter");
+      assert.equal(await hidden(page, c.id, "result"), false);
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+
+    test(`${c.id}: no typed value leaves the browser or survives a reload`, async () => {
+      const ctx = await openPrivate(realUrl(c.id));
+      const { page } = ctx;
+      await typed(page, B, A);
+      assert.equal(await hidden(page, c.id, "result"), false);
+      await typed(page, B, "25,3291"); // below the usual height: asks for confirmation
+      assert.equal(await hidden(page, c.id, "confirm"), false);
+      await page.keyboard.press("Enter");
+      assert.equal(await hidden(page, c.id, "result"), false);
+      assert.deepEqual(await privacyReport(ctx), CLEAN);
+
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      assert.deepEqual(await Promise.all(["peso", "altura"].map((f) => field(page, f).inputValue())), ["", ""]);
+      const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+      assert.deepEqual(report, CLEAN);
+      await ctx.context.close();
+    });
+  }
 });

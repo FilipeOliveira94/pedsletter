@@ -1,0 +1,38 @@
+---
+import casos from "../../calc/superficie-corporal/cases.json";
+import sc from "../../calc/superficie-corporal/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={sc}
+  cases={casos}
+  exemplo="Pessoa de 18 kg e 106 cm"
+>
+  <Fragment slot="uso">
+    <p>
+      Digite o peso em quilogramas e a altura em centímetros e toque em Calcular. Para crianças menores de 2 anos, use
+      o comprimento medido com a criança deitada.
+    </p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>Fórmula de Mosteller: superfície corporal (m²) = √(altura (cm) × peso (kg) ÷ 3600).</p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>O resultado é uma estimativa, não uma medida da superfície do corpo.</li>
+      <li>
+        Outras fórmulas, como DuBois e Haycock, dão valores diferentes para o mesmo peso e altura. Use a fórmula que o
+        protocolo indicar.
+      </li>
+      <li>A calculadora não verifica se o peso e a altura combinam entre si. Confira os valores digitados.</li>
+      <li>Esta página não calcula nem recomenda dose de medicamento.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import sc from "../../calc/superficie-corporal/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(sc);
+</script>

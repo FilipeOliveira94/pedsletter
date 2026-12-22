@@ -1,0 +1,71 @@
+{
+  "calculator": "imc",
+  "references": [
+    {
+      "id": "cdc-plotting",
+      "citation": "Centers for Disease Control and Prevention (CDC). Growth Chart Training: Plotting and Interpreting BMI (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20251206002851/https://www.cdc.gov/growth-chart-training/hcp/using-bmi/plotting-interpreting-bmi.html",
+      "consulted": "2026-12-22"
+    },
+    {
+      "id": "cdc-metric",
+      "citation": "Centers for Disease Control and Prevention (CDC). Calculating BMI Using the Metric System (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20210121021027/https://www.cdc.gov/nccdphp/dnpao/growthcharts/training/bmiage/page5_1.html",
+      "consulted": "2026-12-22"
+    },
+    {
+      "id": "cdc-adult",
+      "citation": "Centers for Disease Control and Prevention (CDC). About Adult BMI (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20210101013721/https://www.cdc.gov/healthyweight/assessing/bmi/adult_bmi/index.html",
+      "consulted": "2026-12-22"
+    },
+    {
+      "id": "who-europe",
+      "citation": "WHO Regional Office for Europe. Body mass index: BMI (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20210111131518/https://www.euro.who.int/en/health-topics/disease-prevention/nutrition/a-healthy-lifestyle/body-mass-index-bmi",
+      "consulted": "2026-12-22"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Menino de 9 anos, 16,9 kg e 105,4 cm",
+      "reference": "cdc-plotting",
+      "location": "Case example 1",
+      "inputs": { "peso": 16.9, "altura": 105.4 },
+      "expected": { "imc": 15.2 },
+      "tolerance": { "imc": 0.05 }
+    },
+    {
+      "description": "Menina de 16,6 kg e 99,1 cm",
+      "reference": "cdc-metric",
+      "location": "Calculation 1",
+      "inputs": { "peso": 16.6, "altura": 99.1 },
+      "expected": { "imc": 16.9 },
+      "tolerance": { "imc": 0.05 }
+    },
+    {
+      "description": "Menino de 18,3 kg e 103,5 cm",
+      "reference": "cdc-metric",
+      "location": "Calculation 2",
+      "inputs": { "peso": 18.3, "altura": 103.5 },
+      "expected": { "imc": 17.1 },
+      "tolerance": { "imc": 0.05 }
+    },
+    {
+      "description": "Adulto de 68 kg e 165 cm",
+      "reference": "cdc-adult",
+      "location": "Exemplo em quilogramas e metros",
+      "inputs": { "peso": 68, "altura": 165 },
+      "expected": { "imc": 24.98 },
+      "tolerance": { "imc": 0.05 }
+    },
+    {
+      "description": "Adulto de 70 kg e 1,75 m",
+      "reference": "who-europe",
+      "location": "Exemplo no texto da página",
+      "inputs": { "peso": 70, "altura": 175 },
+      "expected": { "imc": 22.9 },
+      "tolerance": { "imc": 0.05 }
+    }
+  ]
+}
