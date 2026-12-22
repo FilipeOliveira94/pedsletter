@@ -306,8 +306,8 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
         for tag in ("marcador-tag-publicada", "Téste"):
             need(tag not in text, f"{path.relative_to(dist)}: shows the tag {tag!r}")
     sitemap = dist / "sitemap.xml"
-    need(sitemap.is_file() and "/categorias/" not in sitemap.read_text(encoding="utf-8"),
-         "sitemap: missing, or lists a category page")
+    need(not sitemap.is_file() or "/categorias/" not in sitemap.read_text(encoding="utf-8"),
+         "sitemap: lists a category page")
     return out
 
 

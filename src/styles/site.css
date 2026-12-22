@@ -755,14 +755,16 @@ main > .itens-categoria {
   border-top: 1px solid var(--linha);
 }
 .itens-categoria h2 {
-  margin: 0.4rem 0 0.2rem;
+  margin: 0;
   font-size: 1.2rem;
   line-height: 1.3;
   font-weight: 600;
 }
+/* Padding, not a minimum height, gives one-line and longer links the same
+   spacing and at least 44 px. */
 .itens-categoria h2 a {
   display: block;
-  min-height: 44px;
+  padding: 0.6rem 0;
   color: var(--texto);
   text-decoration: none;
 }
@@ -773,13 +775,13 @@ main > .itens-categoria {
   margin: 0;
 }
 .itens-categoria .meta a {
-  display: inline-block;
-  min-height: 44px;
+  display: block;
+  padding: 0.5rem 0;
 }
 .relacionadas {
   margin: 2.5rem 0 0;
 }
-.relacionadas ul {
+.relacionadas > ul {
   display: grid;
   gap: 0.9rem;
   margin: 0;
@@ -800,7 +802,7 @@ main > .itens-categoria {
   }
 }
 @media (min-width: 60rem) {
-  .relacionadas ul {
+  .relacionadas > ul {
     grid-template-columns: repeat(3, 1fr);
   }
 }
