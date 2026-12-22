@@ -27,7 +27,7 @@ Value: Readers find editions by category, tag and search, and choose the theme. 
 | [PDL-48](https://github.com/FilipeOliveira94/pedsletter/issues/48) | Two weeks of operation | validation | research | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
 | [PDL-49](https://github.com/FilipeOliveira94/pedsletter/issues/49) | Usage validation and source review | validation | research | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-92](https://github.com/FilipeOliveira94/pedsletter/issues/92) | Category and tag pages, Related section | site | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Md/- | Planned |
-| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search and theme toggle | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
 | [PDL-152](https://github.com/FilipeOliveira94/pedsletter/issues/152) | SBP links without www | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-153](https://github.com/FilipeOliveira94/pedsletter/issues/153) | Tier 2 titles: numbers from the source title | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-154](https://github.com/FilipeOliveira94/pedsletter/issues/154) | Brazilian relevance: up to 2 items and a Brasil tag | generation | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
@@ -41,6 +41,7 @@ Value: Readers find editions by category, tag and search, and choose the theme. 
 | [PDL-163](https://github.com/FilipeOliveira94/pedsletter/issues/163) | Public corrections log | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-164](https://github.com/FilipeOliveira94/pedsletter/issues/164) | Feature requests and polls form | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-165](https://github.com/FilipeOliveira94/pedsletter/issues/165) | Discussion question per edition | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-173](https://github.com/FilipeOliveira94/pedsletter/issues/173) | Light and dark theme switch | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## v0.6.0 More bedside calculators
 
@@ -53,6 +54,7 @@ Value: More bedside calculators in the browser. ([milestone](https://github.com/
 | [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/- | Md/- | Planned |
 
 ## Later
 
