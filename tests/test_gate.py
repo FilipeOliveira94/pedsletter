@@ -50,6 +50,14 @@ BMJ_ROUNDED = ("Coorte com registros nacionais da Dinamarca, Noruega e Suécia, 
                "nascidas entre 2000 e 2021, comparando exposição pré-natal a medicamentos para TDAH com não exposição, "
                "com ajuste por escore de propensão.")
 
+# PDL-153: the two source titles whose numbers the gate wrongly blocked (gate-drop issues #124 and #132), as the
+# SBP pages carry them, and what the model wrote.
+SBP_2026 = "Novo Documento Náuseas e Vômitos em Pediatria – Atualização 2026 – - Sociedade Brasileira de Pediatria"
+SBP_5_ANOS = ("A consulta da criança menor de 5 anos de idade: Vigilância e triagem do neurodesenvolvimento na "
+              "primeira infância - Sociedade Brasileira de Pediatria")
+TITULO_2026 = "Náuseas e vômitos em pediatria: atualização 2026"
+TITULO_5_ANOS = "A consulta da criança menor de 5 anos"
+
 
 def gate(rules: ac.Rules | None = None) -> gt.Gate:
     return gt.Gate.load(MAX_YEAR, rules=rules, environ=tg.NAMES_ENV)
@@ -135,6 +143,77 @@ class NumbersTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(gt.non_date_numbers(text, 2027), 1)
 
+    def test_tier2_title_takes_its_numbers_from_the_source_title(self):
+        for titulo, source, left in (
+                (TITULO_2026, SBP_2026, 0), (TITULO_5_ANOS, SBP_5_ANOS, 0),
+                ("Crianças menores de 6 anos", SBP_5_ANOS, 1), ("Náuseas: atualização 2025", SBP_2026, 1),
+                ("Vacina chega a 1.500 crianças", "Vaccine reaches 1,500 children", 0),
+                ("COVID 19 em crianças", "Surto de COVID-19", 1), ("19 casos", "Surto de COVID-19", 1),
+                ("5 casos", "Gasto de 1,5 milhão", 1), ("Calendário 2026", "Calendário 2025-26", 1),
+                ("5 anos", "", 1)):
+            with self.subTest(titulo=titulo, source=source):
+                self.assertEqual(gt.title_ungrounded(titulo, {source}, MAX_YEAR), left)
+        self.assertEqual(gt.title_ungrounded("5 anos", set(), MAX_YEAR), 1)
+
+    def test_a_date_in_the_source_title_gives_only_its_year(self):
+        for date, year in (("2026-11-30", 0), ("30/11/2026", 0), ("2026/11/30", 0), ("30 de novembro de 2026", 0),
+                           ("30.11.2026", 0), ("30-11-2026", 0), ("2026.11.30", 0), ("2026–11–30", 0),
+                           ("30‑11‑2026", 0), ("30 / 11 / 2026", 0), ("30 de nov. de 2026", 0), ("30 nov 2026", 0),
+                           ("26, 29 e 30 de novembro de 2026", 0), ("26 a 30/11/2026", 0), ("26-30/11/2026", 0),
+                           ("1º a 30 de novembro de 2026", 0),
+                           ("30/11/26", 1), ("30.11.26", 1), ("30 de novembro", 1), ("30/11", 1), ("26 a 30/11", 1)):
+            source = f"Boletim {date}: sarampo"
+            with self.subTest(source=source):
+                for n in ("30 casos", "11 casos", "26 casos"):
+                    self.assertEqual(gt.title_ungrounded(n, {source}, MAX_YEAR), 1, n)
+                self.assertEqual(gt.title_ungrounded("Boletim 2026", {source}, MAX_YEAR), year)
+        # Numbers around a date stay apart from its year.
+        self.assertEqual(gt.title_ungrounded("5 casos em 300 escolas", {"5 30/11/2026 300"}, MAX_YEAR), 0)
+
+    def test_no_way_to_write_a_full_date_grounds_its_day_or_month(self):
+        """Every separator, month form, day form and year length, combined: not a list of known cases."""
+        seps = ["/", "-", ".", "‐", "‑", "‒", "–", "—", "−", "∕", " / ", " - ", " – "]
+        days = ["30", "26 e 30", "26 a 30", "26 à 30", "26 até 30", "26-30", "26/30", "26, 29 e 30", "26 & 30"]
+        dates = [f"{d}{s}{m}{s}{y}" for d in days for s in seps for m in ("11", "nov", "nov.", "novembro", "NOV")
+                 for y in ("2026", "26")]
+        dates += [f"2026{s}{m}{s}30" for s in seps for m in ("11", "nov", "novembro")]
+        dates += [f"{d}{a}{m}{b}2026" for d in days for a in (" de ", " ", "") for m in ("nov", "nov.", "novembro")
+                  for b in (" de ", " ", "", "/")]
+        dates += [f"{d}{a}{m}" for d in days for a in (" de ", " ", "/", "-") for m in ("nov", "novembro")]
+        self.assertGreater(len(dates), 1500)
+        bad = [d for d in dates if gt.title_numbers(f"Boletim {d}: sarampo") - {"2026"}]
+        self.assertEqual(bad, [])
+        for text in ("1º de maio", "1.º de maio", "1° de maio de 2026"):
+            self.assertEqual(gt.title_numbers(text) - {"2026"}, set(), text)
+
+    def test_numbers_that_only_look_like_a_date_still_ground_the_title(self):
+        for titulo, source in (("Crianças de 5 a 10 anos", "Crianças de 5 a 10 anos"),
+                               ("Vacina para 12.500 crianças", "Vacina para 12.500 crianças"),
+                               ("Os 10 de maior risco", "Os 10 de maior risco"),
+                               ("Voto 82/2026", "VOTO Nº 82/2026/SEI/DIRE2/ANVISA"),
+                               ("42º Congresso, 2026", "42º Congresso Brasileiro de Pediatria 2026"),
+                               ("Febre de 40,5 °C", "40,5 °C em 30/11"), ("Doze de 12.500", "12/12.500"),
+                               ("Febre de 38,5 °C", "Febre acima de 38,5 °C"), ("Calendário 2025-26", "Calendário 2025-26"),
+                               ("Menos de 34 semanas: diretrizes 2026", "<34 semanas em sala de parto: Diretrizes 2026 da")):
+            with self.subTest(source=source):
+                self.assertEqual(gt.title_ungrounded(titulo, {source}, MAX_YEAR), 0)
+        self.assertEqual(gt.title_ungrounded("40 casos", {"40,5 e 30/11"}, MAX_YEAR), 1)  # no part of a number
+        self.assertEqual(gt.title_ungrounded("500 casos", {"12/12.500"}, MAX_YEAR), 1)
+
+    def test_a_date_in_a_tier2_title_reads_as_before(self):
+        for titulo, left in (("Boletim 2026-11-30", 0), ("Boletim 30/11/2026", 0), ("Boletim 2026/11/30", 3)):
+            with self.subTest(titulo=titulo):
+                self.assertEqual(gt.title_ungrounded(titulo, {"Boletim"}, MAX_YEAR), left)
+        # The day and month of the form DATE does not know drop even when the source has the same date.
+        self.assertEqual(gt.title_ungrounded("Boletim 2026/11/30", {"Boletim 2026/11/30"}, MAX_YEAR), 2)
+
+    def test_source_titles_that_normalize_alike_must_all_have_the_number(self):
+        for titles in (("Febre 1,5", "Febre 1 5"), ("Febre 1 5", "Febre 1,5")):
+            found = gt.results_by_url({"url": "u", "title": t} for t in titles)
+            self.assertEqual(found, {"u": {"febre 1 5": set(titles)}})
+            self.assertEqual(gt.title_ungrounded("Febre 1,5", found["u"]["febre 1 5"], MAX_YEAR), 1)
+        self.assertEqual(gt.title_ungrounded("Guia 2026", {"Guia - 2026", "Guia – 2026"}, MAX_YEAR), 0)
+
 
 class DoseTest(unittest.TestCase):
     def setUp(self):
@@ -152,7 +231,7 @@ class DoseTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.g.unattributed_dose(text))
         item = dict(tg.item("artigo", 1), resultado="Usou 10 мg/kg.")  # Cyrillic м
-        self.assertEqual(self.g.content_reason(item, "10"), "Cyrillic letter in resultado")
+        self.assertEqual(self.g.content_reason(item, "10", None), "Cyrillic letter in resultado")
 
     def test_the_attribution_list_lives_in_config(self):
         cfg = json.loads(gt.CONTENT_GATE.read_text(encoding="utf-8"))
@@ -272,6 +351,67 @@ class RunGateTest(tg.RunCase):
     def test_tier2_number_other_than_a_date(self):
         self.assert_blocked(tg.item("alerta", 5, resultado="Foram 12 casos em 2026-11-20."),
                             "content: 1 number(s) other than a date in resultado")
+
+    def titled(self, *titles: str) -> dict:
+        """The search returns news item 5 under each of these titles; its fields that ground it on the first."""
+        url = tg.tier2_url("noticia", 5)
+        found = [r for r in tg.RESULTS if r[0] != url] + [(url, t) for t in titles]
+        self.search_ok = lambda **kw: tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5", results=found)
+        return {"tituloOriginal": titles[0]}
+
+    def test_tier2_title_number_in_the_source_title_is_placed(self):
+        for source, titulo in ((SBP_2026, TITULO_2026), (SBP_5_ANOS, TITULO_5_ANOS)):
+            with self.subTest(titulo=titulo):
+                ok = tg.item("noticia", 5, titulo=titulo, **self.titled(source))
+                code, log, _ = self.run_items(self.base() + [ok])
+                self.assertEqual(code, 0)
+                self.assertNotIn("dropped", log[3])
+                self.assertIn("placed", log[3])
+                self.assertIn(f"## {titulo}\n", (self.out / "2026-11-30-resumo.md").read_text())
+
+    def test_tier2_title_number_not_in_the_source_title(self):
+        why = "content: 1 number(s) in titulo neither a date nor in the source title"
+        for titulo, titles in (("Crianças menores de 6 anos", [SBP_5_ANOS]),
+                               ("Boletim com 30 casos", ["Boletim 2026-11-30"]),
+                               ("Boletim com 30 casos", ["Boletim 30/11/2026"]),
+                               ("Boletim com 30 casos", ["Boletim 2026/11/30"]),
+                               (TITULO_5_ANOS, [SBP_2026, SBP_5_ANOS])):  # only the other result's title has the 5
+            with self.subTest(titulo=titulo, titles=titles):
+                self.assert_blocked(tg.item("noticia", 5, titulo=titulo, **self.titled(*titles)), why)
+
+    def test_tier2_title_is_read_against_the_raw_source_title_not_the_models_copy(self):
+        self.titled("Surto de COVID-19")
+        self.assert_blocked(tg.item("noticia", 5, titulo="Surto com 19 casos", tituloOriginal="Surto de COVID 19"),
+                            "content: 1 number(s) in titulo neither a date nor in the source title")
+
+    def test_source_title_number_outside_the_tier2_title_still_drops(self):
+        for f in ("tipo", "fonte", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes"):
+            with self.subTest(field=f):
+                self.assert_blocked(tg.item("noticia", 5, **self.titled(SBP_5_ANOS), **{f: "Menores de 5 anos."}),
+                                    f"content: 1 number(s) other than a date in {f}")
+
+    def test_dose_in_a_tier2_title_drops_even_when_the_source_title_has_it(self):
+        for dose in ("50 mg/kg/dia", "10 mg/24h", "5 mg/min", "50.000 UI/semana"):
+            with self.subTest(dose=dose):
+                title = f"Tratamento com {dose}"
+                self.assert_blocked(tg.item("noticia", 5, titulo=title, **self.titled(title)),
+                                    "content: dose in a tier 2 item (titulo)")
+
+    def test_the_job_always_gives_the_gate_a_tier2_source_title(self):
+        calls = []
+        real = gt.Gate.content_reason
+
+        def spy(g, item, source, titles):
+            calls.append((item["categoria"], titles))
+            return real(g, item, source, titles)
+
+        empty = tg.item("noticia", 5, titulo="Menores de 5 anos", **self.titled("—"))
+        with mock.patch.object(gt.Gate, "content_reason", spy):
+            _, log, _ = self.run_items(self.base() + [empty])
+        self.assertEqual(log[3]["dropped"], "content: 1 number(s) in titulo neither a date nor in the source title")
+        tier2 = [titles for categoria, titles in calls if categoria != "artigo"]
+        self.assertEqual(len(tier2), 3)
+        self.assertTrue(all(tier2))
 
     def test_attributed_dose_with_numbers_in_the_abstract_passes(self):
         ok = tg.item("artigo", 1, resultado="Segundo o artigo, 120 crianças receberam 50 mg/kg/dia; 95% completaram.")
@@ -476,8 +616,8 @@ class CheckContentTest(unittest.TestCase):
         return [a, b, tg.item("alerta", 4)]
 
     def run_check(self, *argv, links=None) -> tuple[int, str]:
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        err, self.stdout = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(self.stdout):
             code = cc.main([str(self.dir), *argv], links=links)
         return code, err.getvalue()
 
@@ -509,6 +649,23 @@ class CheckContentTest(unittest.TestCase):
         self.assertIn("other than a date", self.run_check()[1])
         self.write(self.items(), resumo="Resumo <b>x</b>.")
         self.assertIn("edition fields: raw HTML in resumo", self.run_check()[1])
+
+    def test_tier2_title_number_passes_and_is_named(self):
+        self.write(self.items()[:2] + [tg.item("alerta", 4, titulo=TITULO_2026)])
+        note = "note: 2026-11-30-resumo.md: artigos[2]: number in a tier 2 titulo, checked only by the generation job"
+        for argv, links in (((), None), (("--online", "2026-11-30-resumo.md"), FakeCILinks(self.records))):
+            with self.subTest(argv=argv):
+                self.assertEqual(self.run_check(*argv, links=links), (0, ""))
+                self.assertIn(note, self.stdout.getvalue())
+        self.write(self.items())
+        self.run_check()
+        self.assertNotIn("note:", self.stdout.getvalue())
+
+    def test_tier2_title_dose_still_fails(self):
+        self.write(self.items()[:2] + [tg.item("alerta", 4, titulo="Tratamento com 50 mg/kg/dia")])
+        code, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[2]: content: dose in a tier 2 item (titulo)", err)
 
     def test_numbers_checked_against_the_refetched_abstract_online_only(self):
         self.write(self.items(resultado="Segundo o artigo, 130 crianças receberam 50 mg/kg/dia."))

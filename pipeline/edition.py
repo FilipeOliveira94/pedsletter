@@ -158,7 +158,7 @@ def _age(when: str, today: dt.date) -> int | None:
 
 def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set[str], categorias: list[str],
                   acessos: list[str], today: dt.date, windows: dict[str, int], gate: gt.Gate,
-                  results: dict[str, set[str]]) -> tuple[list[tuple], list[dict]]:
+                  results: dict[str, dict[str, set[str]]]) -> tuple[list[tuple], list[dict]]:
     """Check each ranked item, the content gate included (not its links). Returns (eligible
     (rank index, item, age), selection log)."""
     by_pmid = {c["pmid"]: c for c in candidates}
@@ -196,6 +196,8 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
         if why := gt.grounding_reason(item, cand, results):
             row["dropped"] = f"grounding: {why}"  # an ungrounded URL is model text: not logged
             continue
+        # Grounding passed, so a tier 2 item's URL and title are both among the results.
+        titles = results[item["url"]][gt.norm_title(item["tituloOriginal"])] if cand is None else None
         if why := gate.url_reason(item["url"]):
             row["dropped"] = f"content: {why}"  # the URL holds the name: not logged
             continue
@@ -214,7 +216,7 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             row["dropped"] = "no publication date"
         elif age < 0 or age > window:
             row["dropped"] = f"{age} days old, outside the {window}-day window"
-        elif why := gate.content_reason(item, gt.article_source(cand) if cand else None):
+        elif why := gate.content_reason(item, gt.article_source(cand) if cand else None, titles):
             row["dropped"] = f"content: {why}"
         else:
             row["age_days"] = age

@@ -223,7 +223,7 @@ Skim each new edition within 24 to 48 hours of its publication: the titles, any 
 
 For a small error (a typo, a wrong source name, a broken sentence):
 
-1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed.
+1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand.
 2. Merge once the checks pass.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
