@@ -47,9 +47,9 @@ For each task:
 
 | Role | Responsibility |
 | --- | --- |
-| Filipe | Picks the issue, approves plans, reviews the PR and merges it (GitHub deletes the merged branch automatically). Confirms any switch to Fable. |
-| Claude in T3 Code (Claude Opus 5.5) | Per issue: rating, plan, implementation on a new branch from an up-to-date `main`, checks, tests and review gates, commit, push of the branch and PR with a summary. Never merges. |
-| Review subagents (Sonnet 5.5) | `po-reviewer` checks the plan and the finished branch of every issue rated above Sm + Lo against the acceptance; `code-reviewer` checks the branch for bugs, security flaws and regressions. They only report: they never edit, merge or push. |
+| Filipe | Picks the issue, approves plans, reviews the PR and merges it (GitHub deletes the merged branch automatically). Decides any switch of a thread's model or effort. |
+| Claude in T3 Code (Claude Opus) | Per issue: rating, plan, implementation on a new branch from an up-to-date `main`, checks, tests and review gates, commit, push of the branch and PR with a summary. Never merges. |
+| Review subagents (Sonnet) | `po-reviewer` checks the plan and the finished branch of every issue rated above Sm + Lo against the acceptance; `code-reviewer` checks the branch for bugs, security flaws and regressions. They only report: they never edit, merge or push. |
 
 No agent merges or pushes to `main`.
 
