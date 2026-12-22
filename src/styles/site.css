@@ -526,15 +526,68 @@ main > ul {
 .item > ul {
   margin: 0 0 1rem;
 }
-/* The generator's four labelled fields, one per bullet. */
-.campos {
-  padding-left: 1.2rem;
+/* The generator's four labelled fields, one card each, all of equal weight:
+   the result never outranks its limitations (PDL-156). */
+.item > .campos {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
 }
 .campos li {
-  margin: 0 0 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--superficie);
 }
-.campos li::marker {
+.campos li > strong:first-child,
+.item-fonte-rotulo {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.campos li > strong:first-child {
+  margin-bottom: 0.2rem;
   color: var(--c, var(--destaque));
+}
+/* Each item's source: a bordered, underlined link with an arrow. */
+.item-fonte {
+  margin: 1.25rem 0 0;
+}
+.item-fonte-rotulo {
+  margin-bottom: 0.4rem;
+  color: var(--suave);
+}
+.item-fonte a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--destaque);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.item-fonte a:hover {
+  background: var(--artigo-t);
+}
+.item-fonte svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+.item-fonte .meta {
+  display: block;
+  margin-top: 0.4rem;
 }
 /* A paragraph of several lines that is not a field list keeps its breaks. */
 .corpo p {
@@ -563,10 +616,10 @@ main > ul {
     order: -1;
   }
 }
-/* The generator ends each item with "Fonte: <link>"; give that link a full
-   tap target on the phone. */
+/* A "Fonte: <link>" line that stays (its address is not the item's own) keeps
+   a full tap target on the phone. */
 @media (max-width: 59.99rem) {
-  .item > p:last-child a {
+  .item > p:last-of-type a {
     display: inline-block;
     padding: 0.55rem 0;
   }
@@ -723,9 +776,13 @@ a.fontes-titulo {
   .item h2 {
     font-size: 1.5rem;
   }
+  /* The list pane beside them already has the surface colour. */
+  .campos li {
+    background: var(--fundo);
+  }
 }
 
-/* Print shows every item and source, and no list. */
+/* Print shows every item with its source's address, and no list. */
 @media print {
   .indice,
   .voltar-lista {
@@ -734,5 +791,21 @@ a.fontes-titulo {
   .corpo > *,
   .fontes li {
     display: block !important;
+  }
+  .campos li {
+    break-inside: avoid;
+  }
+  .item-fonte a {
+    display: inline;
+    padding: 0;
+    border: 0;
+  }
+  .item-fonte svg {
+    display: none;
+  }
+  .item-fonte a::after {
+    content: " (" attr(href) ")";
+    font-weight: 400;
+    overflow-wrap: anywhere;
   }
 }

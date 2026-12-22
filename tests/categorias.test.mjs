@@ -165,6 +165,65 @@ test("the opening paragraph before the first item is never a list", () => {
   assert.match(html, /^<p><strong>Por que importa:/);
 });
 
+// The source block of a matched item (PDL-156).
+const URL_X = "https://doi.org/10.1016/S2352-4642(26)00245-2";
+const comFonte = (titulo, extra = {}) => ({
+  ...art(titulo, "artigo"),
+  fonte: "Revista X",
+  url: URL_X,
+  tipo: "coorte",
+  acesso: "apenas resumo",
+  publicadoEm: new Date("2026-12-14"),
+  ...extra,
+});
+const links = (html) => [...html.matchAll(/href="(https?:[^"]*)"/g)].map((m) => m[1]);
+
+test("the source block replaces the item's own Fonte line, linked once", () => {
+  const { html } = render(`## A\n\n${CAMPOS}\n\nFonte: <${URL_X}>\n`, [comFonte("A")]);
+  assert.deepEqual(links(html), [URL_X]);
+  assert.doesNotMatch(html, /<p>Fonte:/);
+  assert.match(html, /<a href="[^"]+"><span class="item-fonte-nome">Revista X<\/span><svg/);
+  assert.match(html, /<span class="meta">coorte · apenas resumo · publicado em 14\/12\/2026<\/span><\/div><\/section>/);
+});
+
+test("a Fonte line with another address, or more text, stays", () => {
+  for (const linha of ["Fonte: <https://doi.org/outro>", `Fonte: <${URL_X}> e mais`, `Veja: <${URL_X}>`]) {
+    const { html } = render(`## A\n\n${linha}\n`, [comFonte("A")]);
+    assert.equal(links(html).length, 2, linha);
+    assert.match(html, /<p>(Fonte|Veja):/, linha);
+  }
+});
+
+test("a source that is not https is named without a link", () => {
+  for (const url of ["http://x.invalid/a", "javascript:alert(1)", "data:text/html,x", "", 5, undefined]) {
+    const { html } = render("## A\n\nx\n", [comFonte("A", { url })]);
+    assert.match(html, /<\/span><span class="item-fonte-nome">Revista X<\/span>/, String(url));
+    assert.deepEqual(links(html), []);
+    assert.doesNotMatch(html, /javascript:|data:text/);
+  }
+});
+
+test("source fields are inert text and malformed ones are left out", () => {
+  const { html } = render("## A\n\nx\n", [
+    comFonte("A", { fonte: "<b>R</b>", tipo: "<img src=x>", acesso: 3, publicadoEm: new Date("x") }),
+  ]);
+  assert.doesNotMatch(html, /<b>|<img|publicado em|Invalid/);
+  assert.match(html, /<span class="meta">&lt;img src=x(>|&gt;)<\/span>/);
+  for (const fonte of [undefined, "  ", 7]) {
+    assert.doesNotMatch(render("## A\n\nx\n", [comFonte("A", { fonte })]).html, /item-fonte/);
+  }
+});
+
+test("each item gets its own source, and an unmatched section none", () => {
+  const { html } = render("## Igual\n\na\n\n## Outro\n\nb\n\n## Igual\n\nc\n", [
+    comFonte("Igual", { url: "https://a.invalid/1" }),
+    comFonte("Igual", { url: "https://a.invalid/2" }),
+  ]);
+  const secoes = html.split("<section").slice(1);
+  assert.deepEqual(secoes.map(links), [["https://a.invalid/1"], [], ["https://a.invalid/2"]]);
+  assert.doesNotMatch(secoes[1], /item-fonte/);
+});
+
 test("contagem counts known categories in the fixed order and skips unknown ones", () => {
   assert.deepEqual(
     contagem([art("a", "noticia"), art("b", "artigo"), art("c", "artigo"), art("d", "outro"), art("e", "alerta")]),
