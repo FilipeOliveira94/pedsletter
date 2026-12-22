@@ -182,6 +182,7 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             item.update(url=c["url"], fonte=c["journal"], publicadoEm=c["date"], acesso=ARTICLE_ACCESS)
         else:
             item["candidato"] = ""
+            item["url"] = vp.resolving_url(item["url"], sources)
         reason = vp.check_url(item["url"], sources)
         if not reason and not SAFE_URL.fullmatch(item["url"]):
             reason = "has a character that cannot go in the body"
@@ -315,6 +316,9 @@ def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: di
     windows: dict[str, int] = {}
     for s in ed["slots"]:
         windows[s["categoria"]] = max(windows.get(s["categoria"], 0), s["days"])
+    # The search returns some SBP pages on the bare host, which does not resolve (PDL-152). The results
+    # and the items (prepare_items) move to www. alike, so a URL must still equal a search result.
+    found = [{**r, "url": vp.resolving_url(r["url"], sources)} if isinstance(r.get("url"), str) else r for r in found]
     eligible, log = prepare_items(resp["artigos"], candidates, sources, used, posts["categorias"],
                                   ed["acessos"], today, windows, gate, gt.results_by_url(found))
     eligible = check_links(eligible, candidates, links, log)

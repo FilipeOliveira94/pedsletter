@@ -14,6 +14,7 @@ Turns the ADR-001 sources into a candidate edition through the Claude API within
 - 2026-11-27, gate G0 passed: proceed with two calls (search, then write) and the edition slots below (PR #11).
 - 2026-11-28: Haiku 5.5 for the search call, Sonnet 5.5 for the write call (ADR-004 amended after F2-16, PRs #26 and #27). Each call's model, effort and `max_tokens` live in `src/config/generation.json`.
 - 2026-11-29: journals come through PubMed, not feeds, which carry no abstracts or refuse a script. A candidate the model saw but did not place may come back in a later run (F2-11, PR #28).
+- 2026-12-22: the search returns some SBP pages on `sbp.com.br`, which has no DNS record. The script, not the prompt, moves them to `www.sbp.com.br` (`wwwOnly` in `src/config/sources.json`) in the results and in the items, so grounding stays an exact match. The reuse check ignores the `nonce` of SBP's download links, which changes from one search to the next (PDL-152).
 
 ## Generation rules
 

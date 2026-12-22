@@ -288,6 +288,62 @@ class UrlKeys(unittest.TestCase):
         self.assertEqual(a, vp.url_keys("https://www.gov.br/anvisa/alerta-b"))
         self.assertFalse(a & vp.url_keys("https://www.gov.br/anvisa/alerta-b?v=2"))
 
+    def test_sbp_nonce_does_not_tell_two_documents_apart(self):
+        # PDL-152: SBP's download links carry a nonce that changes from one search to the next.
+        a = vp.url_keys("https://www.sbp.com.br/?acervo_download=1&nonce=aaa&post_id=62424")
+        self.assertEqual(a, vp.url_keys("https://www.sbp.com.br/?acervo_download=1&nonce=bbb&post_id=62424"))
+        self.assertEqual(a, vp.url_keys("https://www.sbp.com.br/?acervo_download=1&post_id=62424&nonce=ccc"))
+        self.assertFalse(a & vp.url_keys("https://www.sbp.com.br/?acervo_download=1&nonce=aaa&post_id=64192"))
+        self.assertFalse(a & vp.url_keys("https://www.sbp.com.br/?acervo_download=1&nonce=aaa"))
+        self.assertFalse(a & vp.url_keys("https://www.sbp.com.br/?acervo_download=1&xnonce=aaa&post_id=62424"))
+
+    def test_nonce_counts_on_every_other_host(self):
+        for host in ("www.who.int", "www.fda.gov", "evil-sbp.com.br", "sbp.com.br.evil.example"):
+            with self.subTest(host=host):
+                self.assertFalse(vp.url_keys(f"https://{host}/?nonce=aaa&id=1")
+                                 & vp.url_keys(f"https://{host}/?nonce=bbb&id=1"))
+
+
+class ResolvingUrl(unittest.TestCase):
+    """PDL-152: sbp.com.br has no DNS record, so its URLs move to www.sbp.com.br; no other URL changes."""
+
+    def test_bare_sbp_gains_www_and_keeps_the_rest(self):
+        for bare, want in {
+            "https://sbp.com.br/x/y": "https://www.sbp.com.br/x/y",
+            "https://SBP.com.br/X": "https://www.sbp.com.br/X",
+            "https://sbp.com.br": "https://www.sbp.com.br",
+            "https://sbp.com.br?p=1": "https://www.sbp.com.br?p=1",
+            "https://sbp.com.br/?acervo_download=1&nonce=a5&post_id=6":
+                "https://www.sbp.com.br/?acervo_download=1&nonce=a5&post_id=6",
+            "https://sbp.com.br/x%E2%89%A534/?u=https://sbp.com.br/z#sbp.com.br":
+                "https://www.sbp.com.br/x%E2%89%A534/?u=https://sbp.com.br/z#sbp.com.br",
+        }.items():
+            with self.subTest(url=bare):
+                self.assertEqual(vp.resolving_url(bare, SOURCES), want)
+                self.assertIsNone(vp.check_url(want, SOURCES))
+
+    def test_every_other_allowed_url_is_unchanged(self):
+        urls = [u for u in Url.ALLOWED if u != "https://sbp.com.br/x"]
+        self.assertEqual(len(urls), len(Url.ALLOWED) - 1)
+        urls += [f"https://{e['domain']}/x" for e in SOURCES["tier2"] if e["domain"] != "sbp.com.br"]
+        urls += ["https://www.who.int/x?u=https://sbp.com.br/y", "https://www.who.int/sbp.com.br/x"]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(vp.resolving_url(url, SOURCES), url)
+
+    def test_a_refused_url_is_unchanged_and_still_refused(self):
+        refused = [*Url.REFUSED, "http://sbp.com.br/x", "https://user@sbp.com.br/x", "https://sbp.com.br:443/x",
+                   "https://sbp.com.br\t/x", "https://sbp.com.br\n/x", " https://sbp.com.br/x",
+                   "https://sbp.com.br\\.evil.example/x", "https://sbp.com.br./x", "https://sbp.com.br/a/../b",
+                   "https://sbp.com.br%2f.evil.example/x", "//sbp.com.br/x", "sbp.com.br/x", ""]
+        for url in refused:
+            with self.subTest(url=url):
+                self.assertIsNotNone(vp.check_url(url, SOURCES))
+                self.assertEqual(vp.resolving_url(url, SOURCES), url)
+
+    def test_only_sbp_is_marked_www_only(self):
+        self.assertEqual([e["domain"] for e in SOURCES["tier2"] if e.get("wwwOnly")], ["sbp.com.br"])
+
 
 class Reuse(unittest.TestCase):
     """F2-11: a URL already published warns; a URL from a withdrawn edition fails."""
