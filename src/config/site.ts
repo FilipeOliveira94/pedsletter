@@ -36,6 +36,14 @@ export const nav = [
   { href: "/privacidade/", label: "Privacidade" },
 ] as const;
 
+// Calculators, in the order of the switcher on each calculator page (PDL-61).
+// `id` is the page's folder under /calculadoras/. No other page links to them
+// until the reference section (PDL-72).
+export const calculadoras = [
+  { id: "superficie-corporal", label: "Superfície corporal" },
+  { id: "imc", label: "IMC" },
+] as const;
+
 // Editions (ADR-003). Only `astro build --mode fixtures` (make fixture-check)
 // reads the fixture editions; every other build reads postsDir.
 export const postsDir = `./${postsJson.dir}`;

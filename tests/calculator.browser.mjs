@@ -235,10 +235,9 @@ describe("built pages", () => {
       assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
       assert.ok(!readFileSync(join(prod, "sitemap.xml"), "utf8").includes("calculadoras"));
       assert.ok(text.includes(title));
-      // Under the title and again in the result.
-      assert.equal(text.split("Não validada clinicamente").length - 1, 2);
-      assert.ok(text.includes("Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada."));
-      assert.ok(text.includes("Não substitui o julgamento clínico."));
+      // Once, in one line (Filipe, PDL-61).
+      assert.equal(text.split("Não validada clinicamente").length - 1, 1);
+      assert.ok(text.includes("Não validada clinicamente. Não substitui o julgamento clínico."));
       assert.ok(text.includes("Conteúdo destinado a médicos e demais profissionais de saúde."));
       assert.doesNotMatch(text, /mg\/|\/kg|\/dia/, "a dose unit");
       for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
@@ -253,7 +252,7 @@ describe("built pages", () => {
   test("imc: the limitations say how a child's BMI is read, and nothing else classifies", () => {
     const html = readFileSync(join(prod, "calculadoras/imc/index.html"), "utf8");
     const plain = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    const limits = /<section\b[^>]*\bid="limitacoes"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const limits = /<details\b[^>]*\bid="limitacoes"[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     for (const sentence of [
       "A calculadora mostra só o número, sem classificação, em qualquer idade.",
       "Os pontos de corte de adultos não se aplicam a crianças e adolescentes.",
@@ -263,7 +262,7 @@ describe("built pages", () => {
       assert.ok(plain(limits).includes(sentence), sentence);
     }
     // Outside the limitations and the titles of the sources, no category name.
-    const rest = plain(html.replace(limits, "").replace(/<section\b[^>]*\bid="referencias"[\s\S]*?<\/section>/, ""));
+    const rest = plain(html.replace(limits, "").replace(/<details\b[^>]*\bid="referencias"[\s\S]*?<\/details>/, ""));
     assert.doesNotMatch(rest, CATEGORY);
   });
 
@@ -637,6 +636,61 @@ describe("the real calculators, from the production build (PDL-61)", () => {
   const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
   const hidden = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).isHidden();
   const message = (page, id, f) => root$(page, id).locator(`[data-for="${f}"]`).textContent();
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 740 }]) {
+    test(`the switcher links every calculator and marks the current one (${viewport.width} px)`, async () => {
+      const ctx = await open("imc", { viewport }, realUrl("imc"));
+      const { page } = ctx;
+      const links = page.locator(".calc-nav a");
+      const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+      assert.deepEqual(hrefs.sort(), REAL.map((c) => `/calculadoras/${c.id}/`).sort());
+      assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]').allInnerTexts(), ["IMC"]);
+      // On the left of the calculator on a desktop, above it on a phone.
+      const nav = await page.locator(".calc-nav").boundingBox();
+      const calc = await root$(page, "imc").boundingBox();
+      if (viewport.width > 960) assert.ok(nav.x + nav.width <= calc.x);
+      else assert.ok(nav.y + nav.height <= calc.y);
+      // The form fits the first screen, and the page never scrolls sideways.
+      const button = await page.locator('button[type="submit"]').boundingBox();
+      assert.ok(button.y + button.height <= viewport.height, `submit button ends at ${button.y + button.height}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+      await links.filter({ hasText: "Superfície corporal" }).click();
+      await page.waitForURL(realUrl("superficie-corporal"));
+      assert.equal(await field(page, "peso").isEnabled(), true);
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test("sections and math are closed until opened, and pass axe open", async () => {
+    const ctx = await open("imc", {}, realUrl("imc"));
+    const { page } = ctx;
+    assert.equal(await page.locator("details").count(), 6);
+    assert.equal(await page.locator("details[open]").count(), 0);
+    await typed(page, "16,9", "105,4");
+    assert.equal(await root$(page, "imc").locator('[data-role="outputs"]').isVisible(), true);
+    assert.equal(await root$(page, "imc").locator('[data-role="steps"]').isVisible(), false);
+    // The result is the largest text on the page: the style reaches the dd that mount.ts creates.
+    const size = (s) => page.locator(s).first().evaluate((n) => parseFloat(getComputedStyle(n).fontSize));
+    assert.ok((await size('[data-role="outputs"] dd')) > (await size("h1")));
+    // Print shows the math and the limitations even while they are closed.
+    await page.emulateMedia({ media: "print" });
+    const checkable = (s) => page.locator(s).evaluate((n) => n.checkVisibility({ contentVisibilityAuto: true }) && n.getBoundingClientRect().height > 0);
+    assert.equal(await checkable('[data-role="steps"]'), true);
+    assert.equal(await checkable("#limitacoes ul"), true);
+    await page.emulateMedia({ media: "screen" });
+    assert.equal(await checkable('[data-role="steps"]'), false);
+    for (const s of await page.locator("summary").all()) {
+      await s.focus();
+      await page.keyboard.press("Enter");
+    }
+    assert.equal(await page.locator("details[open]").count(), 6);
+    assert.equal(await root$(page, "imc").locator('[data-role="steps"]').isVisible(), true);
+    assert.deepEqual(await axe(page), []);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
 
   for (const c of REAL) {
     for (const colorScheme of ["light", "dark"]) {

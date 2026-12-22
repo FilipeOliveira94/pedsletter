@@ -7,19 +7,18 @@
 //     throws, which fails the build.
 //   - pageReferences: the definition's references, then the cases' ones not
 //     already listed; one id with two different contents throws.
-//   - pageText: the pt-BR badge and notices of the page and of the result.
+//   - pageText: the pt-BR headings and the one notice of the page.
 import avisos from "../config/avisos.json" with { type: "json" };
 import { checkCaseFile } from "./cases.ts";
 import type { Calculator, Reference } from "./contract.ts";
 import { formatEcho, formatValue } from "./runtime.ts";
 
 export const pageText = {
-  /** Every calculator page shows it until the clinical review (PDL-83). */
-  badge: "Não validada clinicamente",
-  /** Under the title (Filipe, PDL-56 Q1). */
-  pageNotice: "Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada.",
-  /** Next to the result; ends with the mandatory clinical-judgement line (AGENTS.md §4). */
-  decisionNotice: `Apoio à decisão: confira os valores usados e as contas. ${avisos.julgamentoClinico}`,
+  /**
+   * Once on every calculator page, under the calculator, until the clinical
+   * review (PDL-83); ends with the clinical-judgement line (AGENTS.md §4).
+   */
+  notice: `Não validada clinicamente. ${avisos.julgamentoClinico}`,
   sections: {
     uso: "Como usar",
     formula: "Fórmula",

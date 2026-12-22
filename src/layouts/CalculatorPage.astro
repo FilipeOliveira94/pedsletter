@@ -17,15 +17,18 @@
 //   </script>
 // The script stays on the page, not here: the defineCalculator mark does not
 // survive props, so the island must import the definition module itself
-// (Calculator.astro, PDL-54).
+// (Calculator.astro, PDL-54). Add the calculator to `calculadoras` in
+// src/config/site.ts too, so the others link to it (CalculadorasNav.astro).
 //
-// Every section is static HTML, readable without JavaScript. "Como usar",
-// "Fórmula" and "Limitações" are required slots; a missing one fails the
-// build. The example is one case of cases.json (src/calc/page.ts), so the page
-// holds no hand-typed number. The badge sits under the title and again next
-// to the result. The page never passes `indexar` to Base, so it stays
-// `noindex, nofollow` and out of the sitemap until the calculators have their
-// own review (PDL-86, ADR-0007). The audience notice is Base's footer.
+// The calculator comes first and alone. Every section below it is a closed
+// <details> (Filipe, PDL-61): static HTML that opens without JavaScript. "Como
+// usar", "Fórmula" and "Limitações" are required slots; a missing one fails
+// the build. The example is one case of cases.json (src/calc/page.ts), so the
+// page holds no hand-typed number. The "Não validada clinicamente" line shows
+// once, right under the calculator. The page never passes `indexar` to Base,
+// so it stays `noindex, nofollow` and out of the sitemap until the calculators
+// have their own review (PDL-86, ADR-0007). The audience notice is Base's footer.
+import CalculadorasNav from "../components/CalculadorasNav.astro";
 import Calculator from "../components/Calculator.astro";
 import SeloNaoValidada from "../components/SeloNaoValidada.astro";
 import type { Calculator as Definition } from "../calc/contract";
@@ -54,85 +57,118 @@ const t = pageText.sections;
 ---
 
 <Base title={def.title} {...description ? { description } : {}}>
-  <article class="calc-pagina">
-    <header class="calc-cabecalho">
+  <div class="calc-grade">
+    <CalculadorasNav atual={def.id} />
+
+    <article class="calc-pagina">
       <h1>{def.title}</h1>
-      <p class="calc-selo"><SeloNaoValidada /></p>
-      <p class="calc-nota">{pageText.pageNotice}</p>
-    </header>
+      <Calculator definition={def} />
+      <SeloNaoValidada />
 
-    <Calculator definition={def} />
+      <div class="calc-secoes">
+        <details class="calc-secao" id="como-usar">
+          <summary><h2>{t.uso}</h2></summary>
+          <slot name="uso" />
+        </details>
 
-    <section class="calc-secao" id="como-usar" aria-labelledby="como-usar-t">
-      <h2 id="como-usar-t">{t.uso}</h2>
-      <slot name="uso" />
-    </section>
+        <details class="calc-secao" id="formula">
+          <summary><h2>{t.formula}</h2></summary>
+          <slot name="formula" />
+        </details>
 
-    <section class="calc-secao" id="formula" aria-labelledby="formula-t">
-      <h2 id="formula-t">{t.formula}</h2>
-      <slot name="formula" />
-    </section>
+        <details class="calc-secao" id="exemplo">
+          <summary><h2>{t.exemplo}</h2></summary>
+          <p>{example.description}</p>
+          <h3>{pageText.exampleInputs}</h3>
+          <dl class="calc-exemplo">
+            {example.inputs.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
+          </dl>
+          <h3>{pageText.exampleOutputs}</h3>
+          <dl class="calc-exemplo">
+            {example.outputs.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
+          </dl>
+          <p class="calc-fonte">{pageText.source}: {example.reference.citation} ({example.location}).</p>
+        </details>
 
-    <section class="calc-secao" id="exemplo" aria-labelledby="exemplo-t">
-      <h2 id="exemplo-t">{t.exemplo}</h2>
-      <p>{example.description}</p>
-      <h3>{pageText.exampleInputs}</h3>
-      <dl class="calc-exemplo">
-        {example.inputs.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
-      </dl>
-      <h3>{pageText.exampleOutputs}</h3>
-      <dl class="calc-exemplo">
-        {example.outputs.map((l) => (<><dt>{l.label}</dt><dd>{l.text}</dd></>))}
-      </dl>
-      <p class="calc-fonte">{pageText.source}: {example.reference.citation} ({example.location}).</p>
-    </section>
+        <details class="calc-secao" id="limitacoes">
+          <summary><h2>{t.limitacoes}</h2></summary>
+          <slot name="limitacoes" />
+        </details>
 
-    <section class="calc-secao" id="limitacoes" aria-labelledby="limitacoes-t">
-      <h2 id="limitacoes-t">{t.limitacoes}</h2>
-      <slot name="limitacoes" />
-    </section>
-
-    <section class="calc-secao" id="referencias" aria-labelledby="referencias-t">
-      <h2 id="referencias-t">{t.referencias}</h2>
-      <ol class="calc-referencias">
-        {
-          references.map((r) => (
-            <li>
-              <a href={r.url}>{r.citation}</a> ({pageText.consulted(formatConsulted(r.consulted))})
-            </li>
-          ))
-        }
-      </ol>
-    </section>
-  </article>
+        <details class="calc-secao" id="referencias">
+          <summary><h2>{t.referencias}</h2></summary>
+          <ol class="calc-referencias">
+            {
+              references.map((r) => (
+                <li>
+                  <a href={r.url}>{r.citation}</a> ({pageText.consulted(formatConsulted(r.consulted))})
+                </li>
+              ))
+            }
+          </ol>
+        </details>
+      </div>
+    </article>
+  </div>
 </Base>
 
 <style>
+  .calc-grade {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
   .calc-pagina {
-    max-width: 44rem;
+    min-width: 0;
+    max-width: 40rem;
     font-family: var(--sans);
+    font-size: 1rem;
     line-height: 1.55;
   }
-  .calc-cabecalho h1 {
-    margin-bottom: 0.4rem;
+  .calc-pagina h1 {
+    margin: 0 0 1rem;
+    font-family: var(--serifa);
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.2;
   }
-  .calc-selo {
-    margin: 0 0 0.4rem;
-  }
-  .calc-nota {
-    margin: 0 0 1.25rem;
-    color: var(--suave);
+  .calc-secoes {
+    margin-top: 2rem;
+    border-top: 1px solid var(--linha);
   }
   .calc-secao {
-    margin-top: 2rem;
+    border-bottom: 1px solid var(--linha);
+  }
+  .calc-secao summary {
+    min-height: 44px;
+    padding: 0.6rem 0.25rem;
+    color: var(--suave);
+    cursor: pointer;
+  }
+  .calc-secao summary:hover,
+  .calc-secao[open] summary {
+    color: var(--texto);
+  }
+  .calc-secao h2 {
+    display: inline;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .calc-secao h3 {
+    margin: 0.75rem 0 0.25rem;
+    font-size: 1rem;
+  }
+  .calc-secao[open] {
+    padding-bottom: 0.75rem;
   }
   .calc-exemplo {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.25rem 1rem;
+    margin: 0;
   }
   .calc-exemplo dt {
-    font-weight: 600;
+    color: var(--suave);
   }
   .calc-exemplo dd {
     margin: 0;
@@ -142,5 +178,23 @@ const t = pageText.sections;
   }
   .calc-referencias a {
     overflow-wrap: anywhere;
+  }
+  @media (min-width: 60rem) {
+    .calc-grade {
+      grid-template-columns: 15rem minmax(0, 40rem);
+      gap: 3rem;
+      align-items: start;
+      margin-top: 2rem;
+    }
+    .calc-pagina h1 {
+      font-size: 2rem;
+    }
+  }
+  /* Paper cannot be opened: print shows the closed content too. */
+  @media print {
+    .calc-secao::details-content {
+      content-visibility: visible;
+      block-size: auto;
+    }
   }
 </style>

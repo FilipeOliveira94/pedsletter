@@ -30,7 +30,7 @@ The site is indexed by search engines since PDL-86 (ADR-0007), without review: t
 | Content pipeline: collection from the sources → generation by the Claude API → pre-push gate → App PR → automatic merge → publishing | Live; three editions a week on schedule (v0.3.0) | `generation`, `gate`, `publishing` |
 | MVP in use: two weeks of editions and the main user's verdict | Next (v0.5.0) | `validation` |
 | Category and tag pages, search and theme toggle | Next (v0.5.0) | `site` |
-| Body surface area and BMI calculators | Live (v0.4.0), not linked from the site yet | `reference-section` |
+| Body surface area and BMI calculators | Live (v0.4.0), linked only from each other for now | `reference-section` |
 | More drug-free calculators (v0.6.0), growth charts and reference material | Later | `reference-section`, `growth-charts` |
 | Clinical review, association with a physician and drug calculators | Future, only with an explicit decision | `content-rules`, `drug-dosing` |
 
