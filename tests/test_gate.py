@@ -29,6 +29,7 @@ import gate as gt  # noqa: E402
 import generate  # noqa: E402
 import links as lk  # noqa: E402
 import test_generate as tg  # noqa: E402  (helpers only: its test classes are not re-exported)
+import test_link_redirects as tr  # noqa: E402  (helpers only)
 import validate_posts as vp  # noqa: E402
 
 TODAY = tg.TODAY
@@ -450,6 +451,25 @@ class RunGateTest(tg.RunCase):
         self.assertIn("link: page answered 404", summary)
         self.assertEqual(len(self.links.checked), 4)  # links are checked on items that passed the gate
 
+    def test_redirect_to_a_login_page_drops_the_item_and_the_edition_opens(self):
+        # The job's own link check over a fake web (PDL-176): the members' page adds its slash, then asks for a login.
+        web = tr.FakeWeb({tg.tier2_url("diretriz", 3): "200", tg.tier2_url("alerta", 4): "200",
+                          tr.MEMBERS: ("301", tr.MEMBERS + "/"),
+                          tr.MEMBERS + "/": ("302", tr.LOGIN),
+                          **{f"https://doi.org/api/handles/10.1000/test.{n}": "200" for n in (1, 2)}})
+        self.links = lk.Links(SOURCES, answer=web, fetch=lambda url: efetch_xml(url.split("id=")[1].split("&")[0]))
+        title = "Rinite alérgica"
+        items = self.base() + [tg.item("artigo", 1), tg.item("noticia", 5, url=tr.MEMBERS, tituloOriginal=title)]
+        search = tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5", results=[*tg.RESULTS, (tr.MEMBERS, title)])
+        code, _ = self.run_gen([search, tg.msg(tg.output(items))])
+        self.assertEqual(code, 0)
+        self.assertIn(tr.MEMBERS + "/", web.urls)
+        log = json.loads((self.out / "selection.json").read_text())
+        self.assertEqual([r.get("dropped") for r in log], [None] * (len(items) - 1) + [f"link: {tr.TO_LOGIN}"])
+        self.assertIn(f"link: {tr.TO_LOGIN}", (self.out / "summary.md").read_text())
+        edition_file, = self.out.glob("*-resumo.md")
+        self.assertNotIn(tr.MEMBERS, edition_file.read_text())
+
     def test_missing_names_stops_before_any_request(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             code, fake = self.run_gen([self.search_ok(), tg.msg(tg.output(self.base()))])
@@ -505,7 +525,8 @@ class Recorder:
 
 class LinksTest(unittest.TestCase):
     def links(self, status=None, fetch=None) -> lk.Links:
-        return lk.Links(SOURCES, status=status or Recorder("200"), fetch=fetch or Recorder(b""))
+        status = status or Recorder("200")
+        return lk.Links(SOURCES, answer=lambda url: (status(url), None), fetch=fetch or Recorder(b""))
 
     def test_page_that_fails_is_retried_once_then_dropped(self):
         status = Recorder("404")
@@ -516,9 +537,6 @@ class LinksTest(unittest.TestCase):
         status = Recorder("URLError", "200")
         self.assertEqual(self.links(status).page("https://www.who.int/x"), (None, None))
         self.assertEqual(len(status.urls), 2)
-
-    def test_redirect_passes_without_being_followed(self):
-        self.assertEqual(self.links(Recorder("301 to www.who.int")).page("https://who.int/x"), (None, None))
 
     def test_host_that_refuses_scripts_passes_and_is_named(self):
         for url in ("https://www.cdc.gov/x", "https://publications.aap.org/pediatrics/x"):
@@ -700,6 +718,16 @@ class CheckContentTest(unittest.TestCase):
         code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
         self.assertEqual(code, 1)
         self.assertIn("artigos[2]: link: page answered 404", err)
+
+    def test_redirect_to_a_login_page_fails_the_pr(self):
+        self.write(self.items())
+        url = tg.tier2_url("alerta", 4)
+        web = tr.FakeWeb({url: ("302", "https://www.who.int/login")})
+        links = FakeCILinks(self.records)
+        links.page = lk.Links(SOURCES, answer=web, fetch=tr.no_fetch).page
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
+        self.assertEqual((code, web.urls), (1, [url]))
+        self.assertIn(f"artigos[2]: link: {tr.TO_LOGIN}\n", err)
 
     def test_sections_that_do_not_map_fail(self):
         path = self.write(self.items())

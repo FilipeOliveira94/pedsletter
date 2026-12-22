@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import re
+import string
 import sys
 import time
 import urllib.error
@@ -68,8 +70,12 @@ def load_config(path: Path = COLLECTION_CONFIG) -> dict:
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    """Every redirect comes back as an HTTPError, before urllib reads its Location."""
+
+    def http_error_302(self, req, fp, code, msg, headers):
         return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
@@ -108,20 +114,47 @@ def http_fetch(config: dict) -> Fetch:
     return fetch
 
 
-def http_status(config: dict) -> Callable[[str], str]:
-    """The status of a GET, a redirect shown with its target host, for check_sources."""
+def _redirect_target(url: str, location: str | None) -> str | None:
+    """The absolute address of a redirect, without its fragment, or None when there is no valid one.
+    It is untrusted: the caller checks it against the source list before any request."""
+    location = urllib.parse.quote((location or "").strip(), encoding="iso-8859-1", safe=string.punctuation)
+    if not location:
+        return None
+    try:
+        return urllib.parse.urldefrag(urllib.parse.urljoin(url, location)).url
+    except ValueError:
+        return None
 
-    def status(url: str) -> str:
+
+Answer = tuple[str, str | None]  # (the HTTP status or the error's name, a redirect's target)
+
+
+def http_answer(config: dict) -> Callable[[str], Answer]:
+    """One GET, its redirect not followed."""
+
+    def answer(url: str) -> Answer:
         try:
             with _open(url, config) as r:
-                return str(r.status)
+                return str(r.status), None
         except urllib.error.HTTPError as e:
-            if 300 <= e.code < 400:
-                target = urllib.parse.urljoin(url, e.headers.get("Location", ""))
-                return f"{e.code} to {urllib.parse.urlsplit(target).hostname or '?'}"
-            return str(e.code)
-        except (urllib.error.URLError, TimeoutError, OSError, FetchError) as e:
-            return type(e).__name__
+            target = _redirect_target(url, e.headers.get("Location")) if 300 <= e.code < 400 else None
+            e.close()
+            return str(e.code), target
+        except (OSError, http.client.HTTPException, ValueError, FetchError) as e:  # URLError and TimeoutError too
+            return type(e).__name__, None
+
+    return answer
+
+
+def http_status(config: dict) -> Callable[[str], str]:
+    """The status of a GET, a redirect shown with its target host, for check_sources."""
+    answer = http_answer(config)
+
+    def status(url: str) -> str:
+        code, target = answer(url)
+        if not code.startswith("3"):
+            return code
+        return f"{code} to {urllib.parse.urlsplit(target or '').hostname or '?'}"
 
     return status
 
