@@ -2,6 +2,16 @@
 
 Release notes per milestone, newest first, grouped by what a reader or the operator gets. Written when a milestone closes, from its closed issues (`~/.agents/claude/frameworks/epics.md`). The entries up to v0.2.0 were written at the epics migration (2026-12-02) from the merged PRs.
 
+## v0.4.0 First calculator on its own domain (2026-12-22)
+
+- **Two calculators:** body surface area (Mosteller) and BMI run in the browser and show the values used, the math and their sources. Each is checked against at least five published cases. The BMI page gives no classification, because a child's BMI is read by age and sex. Both pages say they are not clinically validated, stay out of search engines, and are not linked from the site yet ([PDL-61](https://github.com/FilipeOliveira94/pedsletter/issues/61); the choice of these two, [PDL-59](https://github.com/FilipeOliveira94/pedsletter/issues/59)).
+- **Safe input:** a decimal comma or point works, an ambiguous "3.450" is refused, an impossible value gives no result, and an unusual one asks for confirmation first ([PDL-53](https://github.com/FilipeOliveira94/pedsletter/issues/53), [PDL-54](https://github.com/FilipeOliveira94/pedsletter/issues/54), [PDL-56](https://github.com/FilipeOliveira94/pedsletter/issues/56)).
+- **Checked math:** a calculator without published reference cases, or with one that does not match, fails CI ([PDL-55](https://github.com/FilipeOliveira94/pedsletter/issues/55)).
+- **Privacy:** no typed value leaves the browser. A browser test proves it, and every page outside the calculators still loads no script ([PDL-57](https://github.com/FilipeOliveira94/pedsletter/issues/57)).
+- **Own domain:** the site is on `pedsletter.com.br`, with HTTPS, and the old address redirects there ([PDL-80](https://github.com/FilipeOliveira94/pedsletter/issues/80), PR #139; [PDL-81](https://github.com/FilipeOliveira94/pedsletter/issues/81), PR #146).
+- **Search engines:** the home, the editions and the Sobre, Aviso and Privacidade pages can be indexed, without clinical review (ADR-0007; [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86), PR #151).
+- **Dose marks:** a dose in an edition title or a home summary carries the same mark as in the text ([PDL-107](https://github.com/FilipeOliveira94/pedsletter/issues/107), PR #145).
+
 ## v0.3.0 Editions publish on schedule (2026-12-19)
 
 - **Schedule:** an edition comes out by itself on Monday, Wednesday and Friday at 06:17 Brasília. A Cloudflare Worker on the free plan starts the run, because GitHub's own scheduler started few runs on time; a backup at 08:47 stops when the day's edition exists, so each slot pays for at most one run. The first five slots, 2026-12-09 to 12-18, each published within about five minutes ([PDL-117](https://github.com/FilipeOliveira94/pedsletter/issues/117), PRs #118 and #131; [PDL-42](https://github.com/FilipeOliveira94/pedsletter/issues/42)).

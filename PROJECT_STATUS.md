@@ -4,8 +4,9 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## Now
 
-- **Open milestones:** [v0.4.0 First calculator on its own domain](https://github.com/FilipeOliveira94/pedsletter/milestone/4) (current), [v0.5.0 Browse, search and proven use](https://github.com/FilipeOliveira94/pedsletter/milestone/5), [v0.6.0 More bedside calculators](https://github.com/FilipeOliveira94/pedsletter/milestone/6).
-- **Live:** the site on `pedsletter.com.br` (`http://`, `www.` and `pedsletter.pages.dev` redirect there), deployed by Cloudflare Pages on each merge to `main`, indexed without review once PDL-86 merges (ADR-0007; Search Console in PDL-150). Eight editions so far (2026-11-30 to 12-18), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
+- **Open milestones:** [v0.5.0 Better editions that readers help shape](https://github.com/FilipeOliveira94/pedsletter/milestone/5) (current), [v0.6.0 More bedside calculators](https://github.com/FilipeOliveira94/pedsletter/milestone/6).
+- **Live:** the site on `pedsletter.com.br` (`http://`, `www.` and `pedsletter.pages.dev` redirect there), deployed by Cloudflare Pages on each merge to `main`, indexed without review since PDL-86 (ADR-0007; Search Console in PDL-150). Nine editions so far (2026-11-30 to 12-21), each published by the GitHub App's PR with auto-merge (ADR-003, `approved`).
+- **Calculators:** body surface area (`/calculadoras/superficie-corporal/`) and BMI (`/calculadoras/imc/`), `noindex` and linked only from each other until the reference section (PDL-72). Neither is clinically validated ([reference-section](docs/epics/reference-section.md)).
 - **Schedule live:** a Cloudflare Worker cron on the Workers Free plan dispatches the scheduled runs (ADR-005, `approved`). Its five slots from 2026-12-09 to 12-18 each published the edition at 06:17 Brasília, and each 08:47 backup stopped in the guard ([publishing](docs/epics/publishing.md), "Reports").
 
 ## Health
@@ -22,9 +23,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 - [PDL-47](https://github.com/FilipeOliveira94/pedsletter/issues/47) (`needs:filipe`): starts only when Filipe says so.
 - [PDL-83](https://github.com/FilipeOliveira94/pedsletter/issues/83) (`needs:filipe`): the clinical review starts the public release, only on Filipe's decision.
-- Two closes after the epics migration:
-  - [#46](https://github.com/FilipeOliveira94/pedsletter/issues/46), done by PR #95;
-  - [#71](https://github.com/FilipeOliveira94/pedsletter/issues/71), not planned.
+- Milestone v0.4.0: close it after PDL-61's PR merges.
 
 ## Known limits
 

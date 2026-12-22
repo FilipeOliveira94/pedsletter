@@ -15,34 +15,33 @@ Attributes only. Scope and acceptance live in each GitHub issue; order lives in 
 | reference-section | [PDL-104](https://github.com/FilipeOliveira94/pedsletter/issues/104) | [docs/epics/reference-section.md](docs/epics/reference-section.md) |
 | growth-charts | [PDL-105](https://github.com/FilipeOliveira94/pedsletter/issues/105) | [docs/epics/growth-charts.md](docs/epics/growth-charts.md) |
 | drug-dosing | [PDL-106](https://github.com/FilipeOliveira94/pedsletter/issues/106) | [docs/epics/drug-dosing.md](docs/epics/drug-dosing.md) |
+| community | [PDL-157](https://github.com/FilipeOliveira94/pedsletter/issues/157) | `docs/epics/community.md` (written in PDL-158) |
 
-## v0.4.0 First calculator on its own domain
-
-Value: The first bedside calculator runs in the browser, on pedsletter.com.br. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/4))
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-53](https://github.com/FilipeOliveira94/pedsletter/issues/53) | Calculator definition contract | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Md/- | Planned |
-| [PDL-54](https://github.com/FilipeOliveira94/pedsletter/issues/54) | `<Calculator>` component | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Md/- | Planned |
-| [PDL-55](https://github.com/FilipeOliveira94/pedsletter/issues/55) | Reference case runner | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
-| [PDL-56](https://github.com/FilipeOliveira94/pedsletter/issues/56) | Calculator page template | reference-section | planned | v0.4.0 First calculator on its own domain | Med/- | Md/- | Planned |
-| [PDL-57](https://github.com/FilipeOliveira94/pedsletter/issues/57) | Privacy test | reference-section | security | v0.4.0 First calculator on its own domain | Med/- | Sm/- | Planned |
-| [PDL-59](https://github.com/FilipeOliveira94/pedsletter/issues/59) | Calculator demand check | validation | research | v0.4.0 First calculator on its own domain | Lo/- | Sm/- | Planned |
-| [PDL-61](https://github.com/FilipeOliveira94/pedsletter/issues/61) | Body surface area and BMI | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
-| [PDL-80](https://github.com/FilipeOliveira94/pedsletter/issues/80) | Buy `pedsletter.com.br` | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
-| [PDL-81](https://github.com/FilipeOliveira94/pedsletter/issues/81) | Configure the domain | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
-| [PDL-107](https://github.com/FilipeOliveira94/pedsletter/issues/107) | Mark doses in edition titles and the home summary | content-rules | planned | v0.4.0 First calculator on its own domain | Hi/- | Sm/- | Planned |
-
-## v0.5.0 Browse, search and proven use
+## v0.5.0 Better editions that readers help shape
 
 Value: Readers find editions by category, tag and search, and choose the theme. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/5))
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-48](https://github.com/FilipeOliveira94/pedsletter/issues/48) | Two weeks of operation | validation | research | v0.5.0 Browse, search and proven use | Med/- | Sm/- | Planned |
-| [PDL-49](https://github.com/FilipeOliveira94/pedsletter/issues/49) | Usage validation and source review | validation | research | v0.5.0 Browse, search and proven use | Lo/- | Sm/- | Planned |
-| [PDL-92](https://github.com/FilipeOliveira94/pedsletter/issues/92) | Category and tag pages, Related section | site | user-requested | v0.5.0 Browse, search and proven use | Med/- | Md/- | Planned |
-| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search and theme toggle | site | user-requested | v0.5.0 Browse, search and proven use | Hi/- | Md/- | Planned |
+| [PDL-47](https://github.com/FilipeOliveira94/pedsletter/issues/47) | Write prompt: numbers as the article writes them | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-48](https://github.com/FilipeOliveira94/pedsletter/issues/48) | Two weeks of operation | validation | research | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
+| [PDL-49](https://github.com/FilipeOliveira94/pedsletter/issues/49) | Usage validation and source review | validation | research | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
+| [PDL-92](https://github.com/FilipeOliveira94/pedsletter/issues/92) | Category and tag pages, Related section | site | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Md/- | Planned |
+| [PDL-93](https://github.com/FilipeOliveira94/pedsletter/issues/93) | Search | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-152](https://github.com/FilipeOliveira94/pedsletter/issues/152) | SBP links without www | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-153](https://github.com/FilipeOliveira94/pedsletter/issues/153) | Tier 2 titles: numbers from the source title | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-154](https://github.com/FilipeOliveira94/pedsletter/issues/154) | Brazilian relevance: up to 2 items and a Brasil tag | generation | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-155](https://github.com/FilipeOliveira94/pedsletter/issues/155) | Fuller results in article summaries | generation | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-156](https://github.com/FilipeOliveira94/pedsletter/issues/156) | Edition page: item sections, one source per item, mobile sources | site | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
+| [PDL-158](https://github.com/FilipeOliveira94/pedsletter/issues/158) | Reader feedback form | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-159](https://github.com/FilipeOliveira94/pedsletter/issues/159) | Sources page built from the source list | community | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
+| [PDL-160](https://github.com/FilipeOliveira94/pedsletter/issues/160) | Curated reader comments | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-161](https://github.com/FilipeOliveira94/pedsletter/issues/161) | Suggest an article | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-162](https://github.com/FilipeOliveira94/pedsletter/issues/162) | Share buttons with native share sheet | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-163](https://github.com/FilipeOliveira94/pedsletter/issues/163) | Public corrections log | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
+| [PDL-164](https://github.com/FilipeOliveira94/pedsletter/issues/164) | Feature requests and polls form | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
+| [PDL-165](https://github.com/FilipeOliveira94/pedsletter/issues/165) | Discussion question per edition | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-173](https://github.com/FilipeOliveira94/pedsletter/issues/173) | Light and dark theme switch | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## v0.6.0 More bedside calculators
 
@@ -55,27 +54,19 @@ Value: More bedside calculators in the browser. ([milestone](https://github.com/
 | [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
+| [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/- | Md/- | Planned |
 
 ## Later
 
 Unscheduled work, no milestone, by type.
-
-### Fixes
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-47](https://github.com/FilipeOliveira94/pedsletter/issues/47) | Write prompt: numbers as the article writes them | generation | fix | - | Hi/- | Sm/- | Planned |
-| [PDL-152](https://github.com/FilipeOliveira94/pedsletter/issues/152) | SBP links without www | generation | fix | - | Hi/- | Sm/- | Planned |
-| [PDL-153](https://github.com/FilipeOliveira94/pedsletter/issues/153) | Tier 2 titles: numbers from the source title | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
-| [PDL-154](https://github.com/FilipeOliveira94/pedsletter/issues/154) | Brazilian relevance: up to 2 items and a Brasil tag | generation | user-requested | - | Hi/- | Md/- | Planned |
-| [PDL-155](https://github.com/FilipeOliveira94/pedsletter/issues/155) | Fuller results in article summaries | generation | user-requested | - | Hi/- | Md/- | Planned |
-| [PDL-156](https://github.com/FilipeOliveira94/pedsletter/issues/156) | Edition page: item sections, one source per item, mobile sources | site | user-requested | - | Med/- | Sm/- | Planned |
+| [PDL-166](https://github.com/FilipeOliveira94/pedsletter/issues/166) | Item usefulness rating with a backend | community | user-requested | - | Hi/- | Md/- | Planned |
+| [PDL-167](https://github.com/FilipeOliveira94/pedsletter/issues/167) | Real-time comments with a backend | community | user-requested | - | Hi/- | Lg/- | Planned |
 
 ### Planned Features
 
@@ -111,7 +102,6 @@ Unscheduled work, no milestone, by type.
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86) | Indexing | content-rules | visibility | - | Hi/- | Sm/- | Planned |
 | [PDL-150](https://github.com/FilipeOliveira94/pedsletter/issues/150) | Search Console | content-rules | visibility | - | Hi/- | Sm/- | Planned |
 
 ### Maintenance
@@ -130,6 +120,24 @@ Unscheduled work, no milestone, by type.
 ## Delivered
 
 One table per closed milestone, newest first. Work delivered before v0.1.0 had no GitHub issue; it is in [`CHANGELOG.md`](CHANGELOG.md) and the frozen phase roadmap.
+
+### v0.4.0 First calculator on its own domain
+
+Value: The first bedside calculator runs in the browser, on pedsletter.com.br. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/4))
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDL-53](https://github.com/FilipeOliveira94/pedsletter/issues/53) | Calculator definition contract | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/Hi | Md/Md | Delivered |
+| [PDL-54](https://github.com/FilipeOliveira94/pedsletter/issues/54) | `<Calculator>` component | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/Hi | Md/Lg | Delivered |
+| [PDL-55](https://github.com/FilipeOliveira94/pedsletter/issues/55) | Reference case runner | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Md | Delivered |
+| [PDL-56](https://github.com/FilipeOliveira94/pedsletter/issues/56) | Calculator page template | reference-section | planned | v0.4.0 First calculator on its own domain | Med/Med | Md/Md | Delivered |
+| [PDL-57](https://github.com/FilipeOliveira94/pedsletter/issues/57) | Privacy test | reference-section | security | v0.4.0 First calculator on its own domain | Med/Hi | Sm/Lg | Delivered |
+| [PDL-59](https://github.com/FilipeOliveira94/pedsletter/issues/59) | Calculator demand check | validation | research | v0.4.0 First calculator on its own domain | Lo/- | Sm/- | Delivered |
+| [PDL-61](https://github.com/FilipeOliveira94/pedsletter/issues/61) | Body surface area and BMI | reference-section | planned | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-80](https://github.com/FilipeOliveira94/pedsletter/issues/80) | Buy `pedsletter.com.br` | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-81](https://github.com/FilipeOliveira94/pedsletter/issues/81) | Configure the domain | site | infrastructure | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Md | Delivered |
+| [PDL-86](https://github.com/FilipeOliveira94/pedsletter/issues/86) | Indexing | content-rules | visibility | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Md | Delivered |
+| [PDL-107](https://github.com/FilipeOliveira94/pedsletter/issues/107) | Mark doses in edition titles and the home summary | content-rules | planned | v0.4.0 First calculator on its own domain | Hi/Hi | Sm/Sm | Delivered |
 
 ### v0.3.0 Editions publish on schedule
 

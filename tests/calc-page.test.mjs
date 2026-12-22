@@ -83,7 +83,6 @@ test("the date consulted reads as DD/MM/AAAA", () => {
   assert.throws(() => formatConsulted("05/01/2026"), /YYYY-MM-DD/);
 });
 
-test("the decision-support notice ends with the clinical-judgement line, verbatim", () => {
-  assert.equal(pageText.badge, "Não validada clinicamente");
-  assert.ok(pageText.decisionNotice.endsWith(avisos.julgamentoClinico));
+test("the page notice is the badge text and the clinical-judgement line, verbatim", () => {
+  assert.equal(pageText.notice, `Não validada clinicamente. ${avisos.julgamentoClinico}`);
 });

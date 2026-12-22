@@ -162,6 +162,10 @@ Each `##` section of an edition body becomes `<section class="item" id="Item-n">
 
 Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.
 
+### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
+
+The calculator is the page: a surface card with 1.5rem fields (the unit inside each one), a full-width button and the result at 2.5rem in violet. Everything else is opt-in, in closed `<details>` rows. The "Não validada clinicamente" line shows once, muted, at 0.875rem (a label, not running text), under the card. Print shows the closed rows too. The switcher is a 15rem sticky pane on the left from 60rem, and a row of pills above the title below that.
+
 ## Do's and Don'ts
 
 - **Do** keep the §4 notices' wording and place: the AI notice right after the home title, the edition title and dateline, or the withdrawn edition's date; the audience notice in every footer.

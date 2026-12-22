@@ -10,7 +10,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 ## Decisions
 
 - 2026-11-28: Astro with strict TypeScript on Cloudflare Pages, actions pinned by SHA, previews per branch (F1-01, PR #19). Markdown goes through Sätteri, and editions are plain Markdown, never MDX (AGENTS.md §5, §6).
-- 2026-11-28: zero JavaScript outside the calculators, with a CSP of `script-src 'none'` (F1-03, PR #22). A static search island and a theme toggle need an ADR amending AGENTS.md §5 first (F3-12, PDL-93).
+- 2026-11-28: zero JavaScript outside the calculators, with a CSP of `script-src 'none'` (F1-03, PR #22). A static search island (PDL-93) and a theme switch (PDL-173) each need an ADR amending AGENTS.md §5 first (both were F3-12).
 - 2026-11-30: visual identity chosen with Filipe through `/impeccable`. The product brief is in [`PRODUCT.md`](../../PRODUCT.md) and the design system in [`DESIGN.md`](../../DESIGN.md) (F3-10, PR #96).
 - 2026-11-26 (D13): the domain moves to the public release, unless the main user asks for a stable address sooner.
 - 2026-12-19: Filipe lifted the dependency on PDL-49 and bought `pedsletter.com.br` at registro.br ahead of the public release. The registrant is the repository owner as an individual, not a health professional; the domain is the one allowed cost besides the API ([ADR-006](../decisions/0006-domain-registration.md), PDL-80).

@@ -13,13 +13,12 @@
 // Until it mounts (or without JavaScript, or when the calculator is suspended)
 // the fields stay disabled. Inputs have no name, so even a forced submit sends
 // no typed value anywhere (AGENTS.md §5).
-// The result region carries a static badge and decision-support notice
-// (PDL-56); mount.ts only toggles the region's `hidden`, so they show exactly
-// when a result does. A full page uses src/layouts/CalculatorPage.astro.
+// The result shows its number large; the values used and the math sit in a
+// closed <details> below it (PDL-61). mount.ts only toggles the region's
+// `hidden`. A full page uses src/layouts/CalculatorPage.astro, which adds the
+// "Não validada clinicamente" line under the calculator.
 import type { Calculator } from "../calc/contract";
 import { messages } from "../calc/messages";
-import { pageText } from "../calc/page";
-import SeloNaoValidada from "./SeloNaoValidada.astro";
 import { UNITS } from "../calc/units";
 
 interface Props {
@@ -72,55 +71,73 @@ const suspended = def.status !== "ativa";
   <div class="calc-resultado" data-role="result" hidden>
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
-    <p class="calc-apoio" data-role="decision-notice"><SeloNaoValidada /> {pageText.decisionNotice}</p>
-    <h3>{messages.inputsHeading}</h3>
-    <ul data-role="inputs"></ul>
-    <h3>{messages.stepsHeading}</h3>
-    <ol data-role="steps"></ol>
+    <details class="calc-contas">
+      <summary>{messages.detailsSummary}</summary>
+      <h3>{messages.inputsHeading}</h3>
+      <ul data-role="inputs"></ul>
+      <h3>{messages.stepsHeading}</h3>
+      <ol data-role="steps"></ol>
+    </details>
   </div>
 </section>
 
 <style>
   .calculadora {
-    max-width: 40rem;
+    padding: 1rem;
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+    background: var(--superficie);
     font-family: var(--sans);
     font-size: 1rem;
     line-height: 1.5;
   }
   .calc-aviso {
-    padding: 0.75rem 0.9rem;
-    border: 1px solid var(--linha);
-    border-radius: 8px;
-    background: var(--superficie);
+    margin: 0 0 1rem;
   }
   .calc-aviso:empty {
     display: none;
   }
   .calc-campos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+    min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
   .calc-campo {
-    margin: 0 0 1rem;
+    flex: 1 1 8rem;
   }
   .calc-campo label {
     display: block;
+    margin-bottom: 0.3rem;
     font-weight: 600;
   }
+  /* The unit sits inside the field, at its right end. */
   .calc-entrada {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
+    display: block;
+    position: relative;
   }
   .calc-entrada input {
-    width: 9rem;
-    padding: 0.45rem 0.6rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.4rem 3.25rem 0.4rem 0.8rem;
     border: 1px solid var(--suave);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--fundo);
     color: var(--texto);
     font: inherit;
+    font-size: 1.5rem;
+  }
+  .calc-unidade {
+    position: absolute;
+    top: 50%;
+    right: 0.8rem;
+    transform: translateY(-50%);
+    color: var(--suave);
+    pointer-events: none;
   }
   .calc-entrada input[aria-invalid="true"] {
     border-color: var(--alerta);
@@ -131,14 +148,19 @@ const suspended = def.status !== "ativa";
     color: var(--alerta);
   }
   .calc-botao {
-    padding: 0.5rem 1rem;
+    min-height: 3rem;
+    padding: 0.5rem 1.25rem;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--destaque);
     color: var(--fundo);
     font: inherit;
+    font-size: 1.125rem;
     font-weight: 600;
     cursor: pointer;
+  }
+  .calc-campos > .calc-botao {
+    flex: 1 0 100%;
   }
   .calc-botao:disabled {
     opacity: 0.6;
@@ -151,30 +173,55 @@ const suspended = def.status !== "ativa";
   }
   .calc-confirmar,
   .calc-resultado {
-    margin: 1.25rem 0;
-    padding: 0.75rem 0.9rem;
-    border: 1px solid var(--linha);
-    border-radius: 8px;
-    background: var(--superficie);
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--linha);
   }
-  .calc-resultado h2 {
-    margin-top: 0;
-  }
-  .calc-resultado dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.25rem 1rem;
-  }
-  .calc-resultado dt {
-    font-weight: 600;
-  }
-  .calc-resultado dd {
+  .calc-confirmar p {
     margin: 0;
   }
-  .calc-apoio {
-    margin: 0.75rem 0 0;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--linha);
+  .calc-resultado h2 {
+    margin: 0 0 0.25rem;
+    color: var(--suave);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .calc-resultado dl {
+    margin: 0;
+  }
+  /* mount.ts creates the dt and dd, so Astro's scoping never reaches them. */
+  .calc-resultado :global(dd) {
+    margin: 0 0 0.5rem;
+    color: var(--destaque);
+    font-size: 2.5rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .calc-contas summary {
+    min-height: 44px;
+    padding: 0.6rem 0;
+    color: var(--suave);
+    cursor: pointer;
+  }
+  .calc-contas h3 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+  .calc-contas ul,
+  .calc-contas ol {
+    margin: 0 0 0.75rem;
+  }
+  @media (min-width: 40rem) {
+    .calculadora {
+      padding: 1.5rem;
+    }
+  }
+  /* Paper cannot be opened: print shows the closed content too. */
+  @media print {
+    .calc-contas::details-content {
+      content-visibility: visible;
+      block-size: auto;
+    }
   }
   .sr-only {
     position: absolute;

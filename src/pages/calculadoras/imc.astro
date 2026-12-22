@@ -1,0 +1,42 @@
+---
+import casos from "../../calc/imc/cases.json";
+import imc from "../../calc/imc/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={imc}
+  cases={casos}
+  exemplo="Menino de 9 anos, 16,9 kg e 105,4 cm"
+>
+  <Fragment slot="uso">
+    <p>
+      Digite o peso em quilogramas e a altura em centímetros e toque em Calcular. Para crianças menores de 2 anos, use
+      o comprimento medido com a criança deitada.
+    </p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>IMC (kg/m²) = peso (kg) ÷ [altura (m)]². A altura digitada em centímetros é dividida por 100.</p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>A calculadora mostra só o número, sem classificação, em qualquer idade.</li>
+      <li>
+        Os pontos de corte de adultos não se aplicam a crianças e adolescentes. Dos 5 aos 19 anos, o IMC é lido por
+        idade e sexo, nas curvas da Organização Mundial da Saúde (OMS). Esta página ainda não faz essa leitura.
+      </li>
+      <li>
+        Em menores de 5 anos, as referências brasileiras divergem: a Caderneta da Criança (2025) avalia sobrepeso e
+        obesidade pelo IMC para idade, e a Nota de Alerta nº 80 da Sociedade Brasileira de Pediatria (2026), pelo peso
+        para estatura.
+      </li>
+      <li>A calculadora não verifica se o peso e a altura combinam entre si. Confira os valores digitados.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import imc from "../../calc/imc/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(imc);
+</script>

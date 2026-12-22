@@ -11,6 +11,8 @@ export const messages = {
   confirmIntro: "Há valores fora da faixa usual. Confira cada um antes de ver o resultado:",
   confirmButton: "Confirmar e calcular",
   resultHeading: "Resultado",
+  /** Opens the values used and the math, closed by default (PDL-61). */
+  detailsSummary: "Ver valores e contas",
   inputsHeading: "Valores usados",
   stepsHeading: "Contas",
   /** Screen-reader text after the label: "Peso, em quilogramas". */

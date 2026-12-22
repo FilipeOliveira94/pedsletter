@@ -34,9 +34,9 @@ output that:
   the withdrawn page and the home keep the default text;
 - the calculator page template (PDL-56) on the demo fixture page: the five
   sections in order as static HTML, the example from its cases.json case, the
-  reference links with the date consulted, the badge under the title and,
-  with the decision-support notice, in the result region; the audience notice,
-  `noindex, nofollow` and no sitemap entry.
+  reference links with the date consulted, each section closed by default; the
+  "Não validada clinicamente" line once, after the calculator and outside the
+  result region; the audience notice, `noindex, nofollow` and no sitemap entry.
 
 Not named `test_*.py`, so `make test` (which runs before any fixture build)
 does not pick it up.
@@ -179,7 +179,7 @@ def check_calculator_page(dist: Path, avisos: dict[str, str]) -> list[str]:
     outside = " ".join(" ".join(p.outside).split())
     result = " ".join(" ".join(p.result).split())
     badge = "Não validada clinicamente"
-    decision = f"Apoio à decisão: confira os valores usados e as contas. {avisos['julgamentoClinico']}"
+    notice = f"{badge}. {avisos['julgamentoClinico']}"
 
     # Sections in order, as static HTML (readable without JavaScript).
     need(p.h2 == ["Como usar", "Fórmula", "Exemplo", "Limitações", "Referências"],
@@ -199,15 +199,19 @@ def check_calculator_page(dist: Path, avisos: dict[str, str]) -> list[str]:
     need(p.links == ["https://example.org/"], f"calculator page: reference links are {p.links}")
     need("(consultado em 19/12/2026)" in outside, "calculator page: date consulted missing")
 
-    # Badge under the title, outside the result region, so it shows without JavaScript.
+    # Every section is opt-in: a <details>, closed in the built HTML (PDL-61).
+    details = re.findall(r"<details\b[^>]*>", html)
+    need(len(details) == 6, f"calculator page: {len(details)} <details>, expected 5 sections and the math")
+    need(not any(re.search(r"\sopen\b", d) for d in details), "calculator page: a section is open by default")
+
+    # The notice shows once, after the calculator and before the sections, outside
+    # the result region, so it shows without JavaScript.
     h1 = outside.find("Demonstração (fictícia)")
-    need(h1 != -1 and outside.find(badge, h1) != -1, "calculator page: badge missing under the title")
-    need("Calculadora sem revisão por profissional de saúde. Confira sempre a referência citada." in outside,
-         "calculator page: page notice missing")
-    # Badge and decision-support notice inside the result region, after the outputs.
-    need(f"{badge} {decision}" in result, "calculator page: badge and decision notice missing next to the result")
-    need(html.find('data-role="outputs"') < html.find('data-role="decision-notice"') < html.find('data-role="inputs"'),
-         "calculator page: decision notice not right after the outputs")
+    need(-1 < h1 < outside.find(notice) < outside.find("Como usar"),
+         "calculator page: notice missing between the calculator and the sections")
+    need((outside + result).count(badge) == 1, "calculator page: the notice does not show exactly once")
+    need(html.find('data-role="outputs"') < html.find('data-role="badge"'),
+         "calculator page: notice not after the result region")
 
     # Notices and indexing (§4, PDL-86): audience notice; noindex; not in the sitemap.
     need(avisos["publico"] in outside, "calculator page: audience notice missing")

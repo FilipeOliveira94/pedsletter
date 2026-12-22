@@ -1,0 +1,65 @@
+{
+  "calculator": "superficie-corporal",
+  "references": [
+    {
+      "id": "inca-2024",
+      "citation": "Instituto Nacional de Câncer (INCA). Ações de enfermagem para o controle do câncer: uma proposta de integração ensino-serviço. 4ª ed. rev., atual. e ampl. Rio de Janeiro: INCA; 2024.",
+      "url": "https://ninho.inca.gov.br/jspui/bitstream/123456789/17181/1/Acoes%20de%20Enfermagem%20-%20Livro%20Eletronico.pdf",
+      "consulted": "2026-12-22"
+    },
+    {
+      "id": "cco-2012",
+      "citation": "Cancer Care Ontario. Position statement to address use of height and weight in the best equation to calculate body surface area in order to minimize calculation errors. Novembro de 2012 (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20250809081636/https://www.cancercareontario.ca/sites/ccocancercare/files/assets/CCOBodyCalculation.pdf",
+      "consulted": "2026-12-22"
+    },
+    {
+      "id": "germanna-2026",
+      "citation": "Germanna Community College, Academic Center for Excellence. Drug Dosage: Pediatric Dosages. Julho de 2026.",
+      "url": "https://germanna.edu/sites/default/files/2026-07/Drug%20Dosage%20Pediatric%20Dosages.pdf",
+      "consulted": "2026-12-22"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Lactente de 2 kg e 52 cm",
+      "reference": "germanna-2026",
+      "location": "Calculating BSAs, questão 2, p. 1; gabarito no fim do documento",
+      "inputs": { "peso": 2, "altura": 52 },
+      "expected": { "sc": 0.17 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 18 kg e 106 cm",
+      "reference": "germanna-2026",
+      "location": "Calculating BSAs, questão 5, p. 1; gabarito no fim do documento",
+      "inputs": { "peso": 18, "altura": 106 },
+      "expected": { "sc": 0.73 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 114 kg e 168 cm",
+      "reference": "germanna-2026",
+      "location": "Calculating BSAs, questão 3, p. 1; gabarito no fim do documento",
+      "inputs": { "peso": 114, "altura": 168 },
+      "expected": { "sc": 2.31 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Paciente de 74 kg e 166 cm",
+      "reference": "cco-2012",
+      "location": "Tabela 1, coluna Mosteller",
+      "inputs": { "peso": 74, "altura": 166 },
+      "expected": { "sc": 1.847 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Paciente de 50 kg e 1,64 m",
+      "reference": "inca-2024",
+      "location": "p. 200, Cálculo da superfície corporal do paciente",
+      "inputs": { "peso": 50, "altura": 164 },
+      "expected": { "sc": 1.51 },
+      "tolerance": { "sc": 0.005 }
+    }
+  ]
+}
