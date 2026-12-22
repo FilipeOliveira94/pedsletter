@@ -71,7 +71,9 @@ function fonteDoItem(a: Record<string, unknown>): Fonte | undefined {
   const txt = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const nome = txt(a["fonte"]);
   if (!nome) return undefined;
-  const d = a["publicadoEm"];
+  // YAML gives a Date; a quoted day stays a string, which the schema also takes.
+  const p = a["publicadoEm"];
+  const d = typeof p === "string" ? new Date(p) : p;
   const data = d instanceof Date && !Number.isNaN(d.getTime()) ? `publicado em ${formatarData(d)}` : "";
   return {
     nome,
@@ -93,6 +95,18 @@ function blocoFonte(f: Fonte): HastNode {
   ]);
 }
 
+// Whether a rendered href is this address: Markdown percent-encodes accents and
+// some punctuation, and the frontmatter keeps them as written.
+function mesmoEndereco(href: unknown, url: string): boolean {
+  if (href === url) return true;
+  if (typeof href !== "string") return false;
+  try {
+    return decodeURI(href) === decodeURI(url);
+  } catch {
+    return false;
+  }
+}
+
 // Whether a node is exactly the generator's "Fonte: <url>" line for this address.
 function linhaDaFonte(node: HastNode, url: string): boolean {
   if (node.type !== "element" || node.tagName !== "p") return false;
@@ -102,7 +116,7 @@ function linhaDaFonte(node: HastNode, url: string): boolean {
     rotulo?.type === "text" &&
     rotulo.value?.trim() === "Fonte:" &&
     link?.tagName === "a" &&
-    link.properties?.["href"] === url
+    mesmoEndereco(link.properties?.["href"], url)
   );
 }
 

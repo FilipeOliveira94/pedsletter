@@ -186,6 +186,26 @@ test("the source block replaces the item's own Fonte line, linked once", () => {
   assert.match(html, /<span class="meta">coorte · apenas resumo · publicado em 14\/12\/2026<\/span><\/div><\/section>/);
 });
 
+test("an address that Markdown percent-encodes is still the item's own", () => {
+  for (const url of ["https://x.invalid/atualização", "https://x.invalid/a|b[1]", "https://x.invalid/a%20b", "https://x.invalid/%E0"]) {
+    const { html } = render(`## A\n\nFonte: <${url}>\n`, [comFonte("A", { url })]);
+    assert.equal(links(html).length, 1, url);
+    assert.doesNotMatch(html, /<p>Fonte:/, url);
+  }
+});
+
+test("an address that cannot be decoded keeps its line and never breaks the build", () => {
+  const url = "https://x.invalid/%E0á";
+  const { html } = render(`## A\n\nFonte: <${url}>\n`, [comFonte("A", { url })]);
+  assert.match(html, /<p>Fonte:/);
+  assert.match(html, /item-fonte/);
+});
+
+test("a quoted publication day shows like an unquoted one", () => {
+  const { html } = render("## A\n\nx\n", [comFonte("A", { publicadoEm: "2026-12-14" })]);
+  assert.match(html, /publicado em 14\/12\/2026/);
+});
+
 test("a Fonte line with another address, or more text, stays", () => {
   for (const linha of ["Fonte: <https://doi.org/outro>", `Fonte: <${URL_X}> e mais`, `Veja: <${URL_X}>`]) {
     const { html } = render(`## A\n\n${linha}\n`, [comFonte("A")]);

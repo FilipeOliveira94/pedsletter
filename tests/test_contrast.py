@@ -47,9 +47,9 @@ TEXT_PAIRS = [
     ("texto", "fundo"), ("texto", "superficie"), ("suave", "fundo"), ("suave", "superficie"),
     ("destaque", "fundo"), ("destaque", "superficie"), ("capa-texto", "capa"), ("capa-suave", "capa"),
     *[(c, f"{c}-t") for c in CATEGORIES],
+    *[(c, bg) for c in CATEGORIES for bg in ("fundo", "superficie")],  # card labels (PDL-156)
 ]
 MARK_PAIRS = [
-    *[(c, bg) for c in CATEGORIES for bg in ("fundo", "superficie")],
     ("foco", "fundo"), ("foco", "superficie"), ("marca-ponto", "capa"), ("capa-texto", "capa"),
 ]
 

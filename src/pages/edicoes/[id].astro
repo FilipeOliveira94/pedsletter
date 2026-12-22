@@ -55,7 +55,7 @@ const itens: ItemCorpo[] = Array.isArray(brutos)
   : [];
 // Sources no item carries: listed after the items, so none is ever lost.
 const comItem = new Set(itens.map((i) => i.artigo));
-const soltas = artigos.filter((_, n) => !comItem.has(n));
+const soltas = artigos.filter((a, n) => !comItem.has(n) || !a.fonte.trim());
 // Page rules, built only from the validated "Item-n" ids: the open item (its
 // :target, else the first on a desktop) is highlighted in the list.
 const regras = itens
