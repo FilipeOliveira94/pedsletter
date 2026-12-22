@@ -25,7 +25,7 @@
     "doiHandleApi": "https://doi.org/api/handles/",
     "retries": 1,
     "maxRedirects": 5,
-    "loginSegments": ["login", "log-in", "logon", "signin", "sign-in", "wp-login", "require_login"],
+    "loginSegments": ["login", "log-in", "logon", "signin", "sign-in", "wp-login", "require_login", "login_form"],
     "refusesScripts": ["publications.aap.org", "cdc.gov"],
     "refusedStatuses": ["401", "403"]
   }
