@@ -92,6 +92,8 @@ const REAL = [
     steps: ["Altura² = (altura ÷ 100)²: 1,1109 m²", "IMC = peso ÷ altura²: 15,2 kg/m²"],
   },
 ];
+/** BMI category names, which no calculator page or result may show (PDL-61). */
+const CATEGORY = /sobrepeso|obesidade|obeso|magreza|eutr[oó]fi|baixo peso|abaixo do peso|acima do peso|peso (?:normal|adequado|saudável)/i;
 const realUrl = (id) => `${prodOrigin}/calculadoras/${id}/`;
 
 let server;
@@ -247,6 +249,23 @@ describe("built pages", () => {
       assert.doesNotMatch(html, /\son[a-z]+=/i);
     });
   }
+
+  test("imc: the limitations say how a child's BMI is read, and nothing else classifies", () => {
+    const html = readFileSync(join(prod, "calculadoras/imc/index.html"), "utf8");
+    const plain = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const limits = /<section\b[^>]*\bid="limitacoes"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    for (const sentence of [
+      "A calculadora mostra só o número, sem classificação, em qualquer idade.",
+      "Os pontos de corte de adultos não se aplicam a crianças e adolescentes.",
+      "Dos 5 aos 19 anos, o IMC é lido por idade e sexo",
+      "a Nota de Alerta nº 80 da Sociedade Brasileira de Pediatria (2026), pelo peso para estatura.",
+    ]) {
+      assert.ok(plain(limits).includes(sentence), sentence);
+    }
+    // Outside the limitations and the titles of the sources, no category name.
+    const rest = plain(html.replace(limits, "").replace(/<section\b[^>]*\bid="referencias"[\s\S]*?<\/section>/, ""));
+    assert.doesNotMatch(rest, CATEGORY);
+  });
 
   test("fixture pages: no inline script, no input with a name", () => {
     for (const id of ["demo", "suspensa", "nao-definida"]) {
@@ -494,8 +513,10 @@ async function privacyReport(ctx) {
   const url = page.url();
   const title = await page.title();
   const stored = await storage(ctx);
-  const sent = JSON.stringify(requests);
-  const kept = JSON.stringify(stored);
+  // The random port of the test server can hold a marker's digits.
+  const noOrigin = (s) => s.replaceAll(new URL(start.url).origin, "");
+  const sent = noOrigin(JSON.stringify(requests));
+  const kept = noOrigin(JSON.stringify(stored));
   return {
     requests: after.map((r) => `${r.method} ${r.url}`),
     sockets,
@@ -504,7 +525,7 @@ async function privacyReport(ctx) {
     stored: Object.entries(stored).filter(([, v]) => v.length > 0).map(([k]) => k),
     urlChanged: url !== start.url,
     historyAdded: (await page.evaluate(() => history.length)) - start.history,
-    markers: MARKERS.filter((m) => sent.includes(m) || kept.includes(m) || decodeURIComponent(url).includes(m) || title.includes(m)),
+    markers: MARKERS.filter((m) => sent.includes(m) || kept.includes(m) || decodeURIComponent(noOrigin(url)).includes(m) || title.includes(m)),
   };
 }
 
@@ -627,6 +648,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
         assert.deepEqual(await texts(page, c.id, "inputs"), [`Peso: ${c.peso} kg`, `Altura: ${c.altura} cm`]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
+        assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
         assert.deepEqual(await axe(page), []);
         await checkClean(ctx);
         await ctx.context.close();

@@ -16,7 +16,7 @@ import CalculatorPage from "../../layouts/CalculatorPage.astro";
     </p>
   </Fragment>
   <Fragment slot="formula">
-    <p>IMC (kg/m²) = peso (kg) ÷ altura² (m). A altura digitada em centímetros é dividida por 100.</p>
+    <p>IMC (kg/m²) = peso (kg) ÷ [altura (m)]². A altura digitada em centímetros é dividida por 100.</p>
   </Fragment>
   <Fragment slot="limitacoes">
     <ul>
@@ -26,8 +26,9 @@ import CalculatorPage from "../../layouts/CalculatorPage.astro";
         idade e sexo, nas curvas da Organização Mundial da Saúde (OMS). Esta página ainda não faz essa leitura.
       </li>
       <li>
-        Em menores de 5 anos, a Nota de Alerta nº 80 da Sociedade Brasileira de Pediatria avalia sobrepeso e obesidade
-        pelo peso para estatura, não pelo IMC.
+        Em menores de 5 anos, as referências brasileiras divergem: a Caderneta da Criança (2025) avalia sobrepeso e
+        obesidade pelo IMC para idade, e a Nota de Alerta nº 80 da Sociedade Brasileira de Pediatria (2026), pelo peso
+        para estatura.
       </li>
       <li>A calculadora não verifica se o peso e a altura combinam entre si. Confira os valores digitados.</li>
     </ul>
