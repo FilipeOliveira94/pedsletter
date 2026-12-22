@@ -105,7 +105,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlsplit
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "src" / "config"
 SPACES = re.compile(r"\s+")
@@ -138,7 +138,6 @@ CSS_URL = re.compile(
 # Browsers drop tabs and newlines anywhere in a URL and C0 controls or spaces at its ends.
 FORM_URL = re.compile(r"https://docs\.google\.com/forms/d/e/[\w-]+/viewform")
 FORM_ENTRY = re.compile(r"entry\.\d+")
-GOOGLE_FORM = re.compile(r"(?:https?:)?//(?:docs\.google\.com/forms|forms\.gle)/", re.IGNORECASE)
 EDITION_PAGE = re.compile(r"edicoes/[^/]+/index\.html")
 URL_NOISE = re.compile(r"[\t\n\r]")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
@@ -479,6 +478,16 @@ def check_robots_meta(rel: str, tokens: set[str], loc: str | None, canonical: li
     return out
 
 
+def is_google_form(url: str) -> bool:
+    """A link to any Google Form: a short link, or a docs.google.com path with /forms/ (an account prefix included)."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    host = (parts.hostname or "").rstrip(".")
+    return host == "forms.gle" or (host == "docs.google.com" and "/forms/" in parts.path)
+
+
 def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     """Links to the feedback form (PDL-158): where each one goes and what it fills in."""
     fb, feed = rules.feedback, rules.feed
@@ -487,7 +496,7 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     out: list[Finding] = []
     found: list[tuple[str, str, str]] = []  # (item id, page, reference) of each well-formed link
     for href, item in parser.links:
-        if not GOOGLE_FORM.match(href):
+        if not is_google_form(href):
             continue
         base, _, query = href.partition("?")
         pairs = parse_qsl(query, keep_blank_values=True)
@@ -500,6 +509,8 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, "feedback link names a topic the form does not have"))
         elif not values.get(fb.page, "").startswith(f"{feed.site_url}/"):
             out.append(Finding(rel, "feedback link without the page's address"))
+        elif unmarked_doses(values.get(fb.reference, ""), rules):
+            out.append(Finding(rel, "feedback link names a dose without the mark"))
         else:
             found.append((item, values[fb.page], values.get(fb.reference, "")))
     edition = EDITION_PAGE.fullmatch(rel)
@@ -508,11 +519,12 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, "feedback link on a withdrawn edition"))
         return out
     here = f"{feed.site_url}/{rel.removesuffix('index.html')}"
-    if ("", here, "") not in found:
-        out.append(Finding(rel, "feedback link missing on a published edition"))
+    if [(p, r) for i, p, r in found if not i] != [(here, "")]:
+        out.append(Finding(rel, "a published edition needs one feedback link of its own, naming it"))
     for n, item in enumerate(parser.items, 1):
-        if not any(i == item and p == here and r.startswith(f"Item {n}: ") for i, p, r in found):
-            out.append(Finding(rel, f"feedback link missing on item {n}, or it names another item or edition"))
+        links = [(p, r) for i, p, r in found if i == item]
+        if not (len(links) == 1 and links[0][0] == here and re.match(rf"Item {n}: \S", links[0][1])):
+            out.append(Finding(rel, f"item {n} needs one feedback link, naming it and this edition"))
     return out
 
 

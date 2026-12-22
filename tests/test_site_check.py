@@ -664,35 +664,47 @@ class SiteCheckTest(unittest.TestCase):
 
     def test_published_edition_without_feedback_link(self):
         self.edition(after="")
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
 
     def test_item_link_does_not_count_as_the_edition_link(self):
         self.edition(section(1, feedback(item="Item 1: A")), after="")
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
 
     def test_edition_link_inside_an_item_does_not_count(self):
         self.edition(section(1, feedback(item="Item 1: A") + REPORT), after="")
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
 
     def test_edition_link_naming_another_edition(self):
         self.edition(after=feedback("e2"))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on a published edition")
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
 
     def test_item_without_its_feedback_link(self):
         self.edition(section(1, feedback(item="Item 1: A")), section(2, ""))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 2")
+        self.assertFails("edicoes/e1/index.html", "item 2 needs one feedback link")
 
     def test_item_link_naming_another_item(self):
         self.edition(section(1, feedback(item="Item 2: A")), section(2, feedback(item="Item 2: B")))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+        self.assertFails("edicoes/e1/index.html", "item 1 needs one feedback link")
 
     def test_item_link_naming_another_edition(self):
         self.edition(section(1, feedback("e2", "Item 1: A")))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+        self.assertFails("edicoes/e1/index.html", "item 1 needs one feedback link")
+
+    def test_item_link_with_no_title_or_a_second_link(self):
+        for links in (feedback(item="Item 1: "), feedback(item="Item 1: A") + feedback(item="Item 7: B")):
+            with self.subTest(links):
+                self.edition(section(1, links))
+                self.assertFails("edicoes/e1/index.html", "item 1 needs one feedback link")
+
+    def test_item_link_with_an_unmarked_dose(self):
+        self.edition(section(1, feedback(item="Item 1: 5 mg/kg")))
+        self.assertFails("edicoes/e1/index.html", "names a dose without the mark")
+        self.edition(section(1, feedback(item=f"Item 1: 5 mg/kg ({RULES.dose_mark})")))
+        self.assertEqual(self.findings(), [])
 
     def test_item_link_outside_its_item(self):
         self.edition(section(1, ""), after=REPORT + feedback(item="Item 1: A"))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing on item 1")
+        self.assertFails("edicoes/e1/index.html", "item 1 needs one feedback link")
 
     def test_withdrawn_edition_with_feedback_link(self):
         self.write("edicoes/e1/index.html", page("<p>Edição retirada</p>" + REPORT, ai=True))
@@ -700,7 +712,9 @@ class SiteCheckTest(unittest.TestCase):
 
     def test_link_to_another_google_form(self):
         for base in (FORM.form_url.replace("/viewform", "/edit"), "https://docs.google.com/forms/d/e/outro/viewform",
-                     "https://forms.gle/abc"):
+                     "https://forms.gle/abc", "//docs.google.com/forms/d/e/outro/viewform",
+                     "https://docs.google.com:443/forms/d/e/outro/viewform",
+                     "https://DOCS.google.com/a/x.example/forms/d/e/outro/viewform"):
             with self.subTest(base):
                 self.write("sobre/index.html", page(feedback(base=base)))
                 self.assertFails("sobre/index.html", "another Google Form")
@@ -1047,7 +1061,7 @@ class IndexingOnTest(unittest.TestCase):
     # Mitigations on indexed pages.
     def test_indexed_edition_without_feedback_link_fails(self):
         self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"><p>Corpo</p></div>', ai=True))
-        self.assertFails("edicoes/e1/index.html", "feedback link missing")
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
 
     def test_indexed_edition_without_clinical_judgement_line_fails(self):
         self.write("edicoes/e1/index.html", indexed("/edicoes/e1/", '<div class="corpo"></div>' + REPORT, ai=True)

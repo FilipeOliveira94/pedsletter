@@ -264,7 +264,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 >
 > O QUE PODE SER PUBLICADO: só se você responder "Sim" à pergunta sobre publicação, sua mensagem pode aparecer no site, inteira ou em parte, sem nome. Se você indicar o estado em que atua como médico, ele pode aparecer junto. O que for publicado fica no histórico público do site.
 >
-> NÃO ESCREVA nomes de pessoas, contatos, dados de pacientes nem casos que permitam identificar alguém.
+> NÃO ESCREVA nomes de pessoas, contatos, dados de pacientes nem casos que permitam identificar alguém. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
 >
 > PARA APAGAR UMA RESPOSTA: envie outra com o assunto "Outro assunto", com a página, a data aproximada e um trecho da mensagem.
 >
