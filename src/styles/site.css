@@ -663,6 +663,69 @@ main > ul {
   margin-bottom: 0.2rem;
   color: var(--c, var(--destaque));
 }
+/* Share icons of each item (PDL-162), between its text and its source: quiet
+   glyphs in 44 px targets, the first one aligned with the text. */
+.compartilhar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.5rem 0 0 -13px;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.compartilhar a,
+.compartilhar button:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+/* Only where a pointer hovers: on a phone the colour would stay after a tap. */
+@media (hover: hover) {
+  .compartilhar :is(a, button):hover {
+    color: var(--destaque);
+  }
+}
+.compartilhar :is(a, button):focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+.compartilhar svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Filled to its edges, so drawn smaller to look the same size as the others. */
+.compartilhar .glifo-whatsapp {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  stroke: none;
+}
+.compartilhar [role="status"] {
+  min-width: 0;
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+}
+.compartilhar-endereco {
+  display: block;
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
 /* Each item's source: a bordered, underlined link with an arrow. */
 .item-fonte {
   margin: 1.25rem 0 0;
@@ -1174,7 +1237,8 @@ main > .itens-categoria {
   .item-feedback,
   .edicao-feedback,
   .comentar,
-  .sugerir-fonte {
+  .sugerir-fonte,
+  .compartilhar {
     display: none !important;
   }
   .corpo > *,

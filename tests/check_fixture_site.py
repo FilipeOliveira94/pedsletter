@@ -25,6 +25,8 @@ output that:
   has no badge (F3-10);
 - each item ends with a feedback form link that names it, its dose marked, and
   the withdrawn page has none (PDL-158);
+- each item's share icons sit above its source and carry its title, the dose
+  marked, and its own address, and the withdrawn page has none (PDL-162);
 - no item's feedback link reads like the edition's, right below it (PDL-190);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - `404.html` exists, with noindex and the audience notice (F2-07);
@@ -350,8 +352,9 @@ def check(dist: Path) -> list[str]:
     need("http://exemplo.invalid" not in page, "edition: non-https URL rendered")
 
     # Raw HTML escaped.
-    # The theme script of the layout is the only one (PDL-173).
-    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">'], "edition: raw <script> rendered")
+    # The theme script of the layout and the share script are the only ones (PDL-173, PDL-162).
+    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">', '<script defer src="/compartilhar.js">'],
+         "edition: raw <script> rendered")
     need("<img" not in page, "edition: raw <img> rendered")
     # A quoted <meta> attribute value is inert text (the og:description holds the
     # resumo, PDL-121), so only markup outside it counts as rendered.
@@ -416,6 +419,23 @@ def check(dist: Path) -> list[str]:
         if texts["edicao"]:
             counts.add(len(texts["item"]))
     need({1, 2} <= counts, f"feedback links: no fixture edition with one item and with two: {counts}")
+    # Share icons (PDL-162): each item's marked title and its own address, in the
+    # WhatsApp link and in the markup the script reads; the buttons start hidden,
+    # and the address is written only for a reader without JavaScript.
+    site_url = json.loads((ROOT / "src" / "config" / "feed.json").read_text(encoding="utf-8"))["siteUrl"]
+    need(page.count('class="compartilhar"') == 2, "edition: not one share row per item")
+    for n, title in ((1, f"Artigo fictício A: 5 mg/kg ({mark}) em dose única"), (2, "Fontes")):
+        address = f"{site_url}/edicoes/{PUBLISHED}/#Item-{n}"
+        item = page[page.find(f'id="Item-{n}"'):]
+        share = region(item, '<div class="compartilhar"', "</div>")
+        links = [html.unescape(h) for h in re.findall(r'<a href="([^"]*)"', share)]
+        need(len(links) == 1 and links[0].startswith("https://wa.me/?")
+             and parse_qs(urlsplit(links[0]).query) == {"text": [f"{title}\n{address}"]}, f"item {n}: share links {links}")
+        need(f'data-titulo="{title}"' in share and f'data-endereco="{address}"' in share, f"item {n}: share data wrong")
+        need(re.search(rf"<noscript><span[^>]*>{re.escape(address)}</span></noscript>", share) is not None,
+             f"item {n}: no address without JavaScript")
+        need([" hidden" in b for b in re.findall(r"<button[^>]*>", share)] == [True, True], f"item {n}: share buttons not hidden")
+    need(-1 < item1.find('class="compartilhar"') < item1.find('class="item-fonte"'), "item 1: the share icons are not above its source")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):
@@ -463,7 +483,8 @@ def check(dist: Path) -> list[str]:
         need("Fixture de teste &lt;b&gt;retirada&lt;/b&gt;." in gone, "withdrawn page: escaped reason missing")
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
-        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com"):
+        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com",
+                       "wa.me", "compartilhar"):
             need(marker not in gone, f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")

@@ -19,6 +19,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-23: the Fontes page (PDL-159) is built from `src/config/sources.json`, the file the generator reads. Its pt-BR text (`escopo`, `site`, and `nome` for an organization) sits in the same entries, and the generator does not read it. The build fails when a source lacks its text, and `make site-check` fails when the page lacks a source, its scope, a domain, its site or its comment link.
 - 2026-12-23: "Sugerir nova fonte" fills in the topic and the page, and no source (Filipe). The form requires the source, so the reader has to name it.
 - 2026-12-23: the Fontes page stays `noindex` and is in the header navigation (Filipe).
+- 2026-12-23: each item of a published edition has three small share icons under its text and above its source: the phone's share sheet, WhatsApp and "Copiar link" (PDL-162). Filipe chose this place and look over a row at the end of the edition, and chose that the icons share the item, not the edition. They pass on the item's title, its doses marked, and the canonical address with the item's anchor, never the address bar, so no tracking parameter goes along. `public/compartilhar.js` follows ADR-0008, so no ADR entry or CSP change was needed.
 
 ## User feedback
 
@@ -30,6 +31,10 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The form page is Google's and needs JavaScript; only the site's links work without it.
 - The form and Privacidade say "o responsável pelo site" and name nobody (§4), so a reader's only contact is the form itself. A named contact for data requests belongs to the public release (PDL-84).
 - A withdrawn edition has no feedback link: its page shows only the date and the reason (F2-07).
+- Instagram takes a link from a page only through the phone's share sheet; it has no share address like `wa.me`. The phone and the app decide whether it is listed. In a browser without a share sheet the reader copies the link (PDL-162).
+- The share sheet is tested with a stub: Chromium on Linux has none. On a Samsung phone (One UI), Filipe saw Instagram contacts first and then a list of apps with Instagram messages in it, and the item's title arrived with the link (2026-12-23). An iPhone is untested (PDL-162).
+- An item's address is its position in the edition (`#Item-2`). A correction that removes or reorders items makes links already shared open another item (PDL-162).
+- A shared address opens on its item, so the reader lands below the AI notice at the top of the page; the link preview carries its own ("Gerado por IA, sem revisão.") (PDL-162).
 
 ## Risks
 
