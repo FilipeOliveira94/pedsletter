@@ -32,6 +32,7 @@ export const site = {
 
 // Header navigation, in order.
 export const nav = [
+  { href: "/fontes/", label: "Fontes" },
   { href: "/sobre/", label: "Sobre" },
   { href: "/aviso/", label: "Aviso" },
   { href: "/privacidade/", label: "Privacidade" },

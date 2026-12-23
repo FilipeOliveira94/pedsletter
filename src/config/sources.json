@@ -1,31 +1,31 @@
 {
-  "_comment": "Where an edition item may link (F2-01). ADR-001 is the source of truth: change it first, then this file. ADR-001 names journals, not hosts; the tier 1 hosts are this project's reading of it, the two URL shapes the F0-08 collector builds (https://doi.org/<DOI>, or the PubMed page when there is no DOI). tier1.journals: the ADR-001 journals, which the collector reads through PubMed by title abbreviation (`ta`, the [ta] field); a `general` journal gets the pediatric filter in collection.json (F2-11). A tier 1 host matches exactly. A tier 2 domain matches the host or any subdomain; a domain with a path (gov.br/saude) matches only `host` and that path. `wwwOnly`: the bare domain has no DNS record, so the generation job moves a search result on it to www.<domain> (PDL-152); other subdomains stay.",
+  "_comment": "Where an edition item may link (F2-01). ADR-001 is the source of truth: change it first, then this file. ADR-001 names journals, not hosts; the tier 1 hosts are this project's reading of it, the two URL shapes the F0-08 collector builds (https://doi.org/<DOI>, or the PubMed page when there is no DOI). tier1.journals: the ADR-001 journals, which the collector reads through PubMed by title abbreviation (`ta`, the [ta] field); a `general` journal gets the pediatric filter in collection.json (F2-11). A tier 1 host matches exactly. A tier 2 domain matches the host or any subdomain; a domain with a path (gov.br/saude) matches only `host` and that path. `wwwOnly`: the bare domain has no DNS record, so the generation job moves a search result on it to www.<domain> (PDL-152); other subdomains stay. `escopo`, `site` (the source's own home page, optional) and the tier 2 `nome` are for the Fontes page only (PDL-159): the generator never reads them, and entries with the same `nome` show as one organization.",
   "tier1": {
     "hosts": ["doi.org", "pubmed.ncbi.nlm.nih.gov"],
     "journals": [
-      {"name": "Pediatrics", "ta": "Pediatrics", "general": false},
-      {"name": "JAMA Pediatrics", "ta": "JAMA Pediatr", "general": false},
-      {"name": "The Lancet Child & Adolescent Health", "ta": "Lancet Child Adolesc Health", "general": false},
-      {"name": "Archives of Disease in Childhood", "ta": "Arch Dis Child", "general": false},
-      {"name": "The Journal of Pediatrics", "ta": "J Pediatr", "general": false},
-      {"name": "Jornal de Pediatria", "ta": "J Pediatr (Rio J)", "general": false},
-      {"name": "Revista Paulista de Pediatria", "ta": "Rev Paul Pediatr", "general": false},
-      {"name": "NEJM", "ta": "N Engl J Med", "general": true},
-      {"name": "JAMA", "ta": "JAMA", "general": true},
-      {"name": "The Lancet", "ta": "Lancet", "general": true},
-      {"name": "BMJ", "ta": "BMJ", "general": true},
-      {"name": "Cochrane Database of Systematic Reviews", "ta": "Cochrane Database Syst Rev", "general": true}
+      {"name": "Pediatrics", "ta": "Pediatrics", "general": false, "escopo": "Pediatria", "site": "https://publications.aap.org/pediatrics"},
+      {"name": "JAMA Pediatrics", "ta": "JAMA Pediatr", "general": false, "escopo": "Pediatria", "site": "https://jamanetwork.com/journals/jamapediatrics"},
+      {"name": "The Lancet Child & Adolescent Health", "ta": "Lancet Child Adolesc Health", "general": false, "escopo": "Pediatria", "site": "https://www.thelancet.com/journals/lanchi/home"},
+      {"name": "Archives of Disease in Childhood", "ta": "Arch Dis Child", "general": false, "escopo": "Pediatria", "site": "https://adc.bmj.com/"},
+      {"name": "The Journal of Pediatrics", "ta": "J Pediatr", "general": false, "escopo": "Pediatria", "site": "https://www.jpeds.com/"},
+      {"name": "Jornal de Pediatria", "ta": "J Pediatr (Rio J)", "general": false, "escopo": "Pediatria, Brasil", "site": "https://www.jped.com.br/"},
+      {"name": "Revista Paulista de Pediatria", "ta": "Rev Paul Pediatr", "general": false, "escopo": "Pediatria, Brasil", "site": "https://www.scielo.br/j/rpp/"},
+      {"name": "NEJM", "ta": "N Engl J Med", "general": true, "escopo": "Medicina geral; só itens que afetam a pediatria", "site": "https://www.nejm.org/"},
+      {"name": "JAMA", "ta": "JAMA", "general": true, "escopo": "Medicina geral; só itens que afetam a pediatria", "site": "https://jamanetwork.com/journals/jama"},
+      {"name": "The Lancet", "ta": "Lancet", "general": true, "escopo": "Medicina geral; só itens que afetam a pediatria", "site": "https://www.thelancet.com/journals/lancet/home"},
+      {"name": "BMJ", "ta": "BMJ", "general": true, "escopo": "Medicina geral; só itens que afetam a pediatria", "site": "https://www.bmj.com/"},
+      {"name": "Cochrane Database of Systematic Reviews", "ta": "Cochrane Database Syst Rev", "general": true, "escopo": "Revisões sistemáticas; só itens pediátricos ou que afetam a pediatria", "site": "https://www.cochranelibrary.com/cdsr/about-cdsr"}
     ]
   },
   "tier2": [
-    { "domain": "sbp.com.br", "wwwOnly": true },
-    { "domain": "gov.br/saude", "host": "www.gov.br" },
-    { "domain": "gov.br/anvisa", "host": "www.gov.br" },
-    { "domain": "aap.org" },
-    { "domain": "publications.aap.org" },
-    { "domain": "who.int" },
-    { "domain": "paho.org" },
-    { "domain": "cdc.gov" },
-    { "domain": "fda.gov" }
+    { "domain": "sbp.com.br", "wwwOnly": true, "nome": "Sociedade Brasileira de Pediatria (SBP)", "escopo": "Documentos científicos, notas e alertas", "site": "https://www.sbp.com.br/" },
+    { "domain": "gov.br/saude", "host": "www.gov.br", "nome": "Ministério da Saúde", "escopo": "Calendário de vacinação, notas técnicas e alertas", "site": "https://www.gov.br/saude/pt-br" },
+    { "domain": "gov.br/anvisa", "host": "www.gov.br", "nome": "ANVISA", "escopo": "Alertas de segurança de medicamentos e produtos", "site": "https://www.gov.br/anvisa/pt-br" },
+    { "domain": "aap.org", "nome": "American Academy of Pediatrics (AAP)", "escopo": "Diretrizes e posicionamentos", "site": "https://www.aap.org/" },
+    { "domain": "publications.aap.org", "nome": "American Academy of Pediatrics (AAP)", "escopo": "Diretrizes e posicionamentos", "site": "https://www.aap.org/" },
+    { "domain": "who.int", "nome": "Organização Mundial da Saúde (OMS)", "escopo": "Diretrizes e alertas", "site": "https://www.who.int/" },
+    { "domain": "paho.org", "nome": "Organização Pan-Americana da Saúde (OPAS)", "escopo": "Alertas epidemiológicos nas Américas", "site": "https://www.paho.org/pt" },
+    { "domain": "cdc.gov", "nome": "CDC (Estados Unidos)", "escopo": "Alertas, recomendações de vacinas e MMWR", "site": "https://www.cdc.gov/" },
+    { "domain": "fda.gov", "nome": "FDA (Estados Unidos)", "escopo": "Alertas de segurança", "site": "https://www.fda.gov/" }
   ]
 }

@@ -112,6 +112,28 @@ def page(body="", head='<meta name="robots" content="noindex, nofollow">', ai=Fa
     )
 
 
+def source_link(name=None, topic=FORM.source_topic, at="fontes"):
+    """A form link of the sources page (PDL-159); without a name, the one to suggest a source."""
+    query = {"usp": "pp_url", FORM.topic: topic, **dict.fromkeys(FORM.pages, f"{SITE}/{at}/")}
+    query |= {FORM.source: name} if name else {}
+    return f'<a href="{html.escape(f"{FORM.form_url}?{urlencode(query)}")}">Comentar</a>'
+
+
+def source_entry(name, scope, domains, site="", link=None):
+    inner = "".join(f"<li>{d}</li>" for d in domains)
+    title = f'<a href="{site}">{html.escape(name)}</a>' if site else html.escape(name)
+    return (f'<li class="fonte"><h3>{title}</h3><p>{html.escape(scope)}</p>'
+            f"<ul>{inner}</ul>{source_link(name) if link is None else link}</li>")
+
+
+ENTRIES = RULES.sources.entries
+
+
+def sources_body(entries=None, suggest=None):
+    entries = [source_entry(*e) for e in ENTRIES] if entries is None else entries
+    return f"<ul>{''.join(entries)}</ul><p>{source_link() if suggest is None else suggest}</p>"
+
+
 class SiteCheckTest(unittest.TestCase):
     """The rules with the indexing switch off: full noindex, no sitemap."""
 
@@ -123,6 +145,7 @@ class SiteCheckTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.write("index.html", page(ai=True))
         self.write("sobre/index.html", page("<p>Sobre</p>"))
+        self.write("fontes/index.html", page(sources_body(), ai=True))
         self.write("_headers", HEADERS)
         self.write("robots.txt", ROBOTS)
         self.write(OG.image, "png")
@@ -693,6 +716,78 @@ class SiteCheckTest(unittest.TestCase):
     def test_clinical_judgement_line_not_required_elsewhere(self):
         self.assertNotIn("sobre/index.html", [f.path for f in self.findings()])
 
+    # The sources page (PDL-159).
+    def sources(self, change=None, suggest=None, ai=True):
+        """The page with the entry of index `i` replaced by each {i: html} of `change`."""
+        entries = [source_entry(*e) for e in ENTRIES]
+        for i, new in (change or {}).items():
+            entries[i] = new
+        self.write("fontes/index.html", page(sources_body(entries, suggest), ai=ai))
+
+    def test_sources_fixture_covers_ampersand_accents_and_two_domains(self):
+        self.assertTrue(any("&" in n for n, *_ in ENTRIES))
+        self.assertTrue(any(not n.isascii() for n, *_ in ENTRIES))
+        self.assertTrue(any(len(d) == 2 for _, _, d, _ in ENTRIES))
+        self.assertEqual(self.findings(), [])
+
+    def test_each_source_missing_from_the_page(self):
+        for i, (name, *_) in enumerate(ENTRIES):
+            with self.subTest(name):
+                self.sources({i: ""})
+                self.assertFails("fontes/index.html", f"source {name!r} of sources.json shown 0 times")
+
+    def test_source_shown_twice_or_not_in_the_config(self):
+        self.sources({0: source_entry(*ENTRIES[0]) * 2})
+        self.assertFails("fontes/index.html", "shown 2 times")
+        self.sources({0: source_entry(*ENTRIES[0]) + source_entry("Revista fictícia", "Pediatria", ())})
+        self.assertFails("fontes/index.html", "'Revista fictícia' is not in sources.json")
+
+    def test_source_without_its_scope_or_a_domain(self):
+        i, (name, scope, domains, site) = next((i, e) for i, e in enumerate(ENTRIES) if len(e[2]) == 2)
+        self.sources({i: source_entry(name, "", domains, site)})
+        self.assertFails("fontes/index.html", f"without {scope!r}")
+        for gone in domains:
+            with self.subTest(gone):
+                self.sources({i: source_entry(name, scope, [d for d in domains if d != gone], site)})
+                self.assertFails("fontes/index.html", f"without {gone!r}")
+
+    def test_source_with_no_link_two_links_or_a_wrong_one(self):
+        name = ENTRIES[0][0]
+        for link in ("", source_link(name) * 2, source_link(ENTRIES[1][0]), source_link(),
+                     source_link(name, topic="Sugerir artigo"), source_link(name, at="sobre")):
+            with self.subTest(link):
+                self.sources({0: source_entry(*ENTRIES[0], link=link)})
+                self.assertFails("fontes/index.html", f"source {name!r} needs one feedback link")
+
+    def test_source_without_its_site_or_with_another(self):
+        name, scope, domains, site = ENTRIES[0]
+        self.assertTrue(site)
+        for other in ("", ENTRIES[1][3]):
+            with self.subTest(other):
+                self.sources({0: source_entry(name, scope, domains, other)})
+                self.assertFails("fontes/index.html", f"source {name!r} needs one link to its site")
+
+    def test_source_with_no_site_in_the_config_links_nowhere(self):
+        name, scope, domains, site = ENTRIES[0]
+        rules = dataclasses.replace(OFF, sources=dataclasses.replace(OFF.sources, entries=((name, scope, domains, ""), *ENTRIES[1:])))
+        for shown, want in (("", 0), (site, 1)):
+            with self.subTest(shown):
+                self.sources({0: source_entry(name, scope, domains, shown)})
+                self.assertEqual(len(sc.check(self.dist, rules)), want)
+
+    def test_sources_page_without_its_suggestion_link(self):
+        for suggest in ("", source_link() * 2, source_link("Nova fonte"), source_link(topic="Outro assunto")):
+            with self.subTest(suggest):
+                self.sources(suggest=suggest)
+                self.assertFails("fontes/index.html", "needs one link to suggest a source")
+
+    def test_sources_page_missing_or_without_a_notice(self):
+        self.sources(ai=False)
+        self.assertFails("fontes/index.html", "AI notice")
+        self.assertFails("fontes/index.html", "clinical-judgement line missing")
+        (self.dist / "fontes/index.html").unlink()
+        self.assertFails("fontes/index.html", "sources page missing")
+
     # Links to the feedback form (PDL-158).
     def edition(self, *sections: str, after: str = REPORT) -> None:
         self.write("edicoes/e1/index.html", page(f'<div class="corpo">{"".join(sections)}</div>{after}', ai=True))
@@ -967,6 +1062,7 @@ class IndexingOnTest(unittest.TestCase):
         self.write("edicoes/e2/index.html", closed("/edicoes/e2/", "<p>Edição retirada</p>", ai=True))
         self.write("404.html", closed("/404/", "<p>Página não encontrada</p>"))
         self.write("calculadoras/imc/index.html", closed("/calculadoras/imc/"))
+        self.write("fontes/index.html", closed("/fontes/", sources_body(), ai=True))
         self.write(RULES.indexing.sitemap, sitemap("/", "/sobre/", "/edicoes/e1/"))
         self.write("_headers", HEADERS_ON)
         self.write("robots.txt", ROBOTS_TXT_ON)
