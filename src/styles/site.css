@@ -744,6 +744,48 @@ a.fontes-titulo {
   height: 0.8rem;
   fill: currentColor;
 }
+/* On the home the filter is closed, a quiet label on the line of "Edições",
+   so the editions lead the first screen. It opens below that line. */
+.edicoes-topo {
+  margin-bottom: 0.5rem;
+}
+.edicoes-topo .secao-titulo,
+.edicoes-topo .filtro {
+  margin: 0;
+}
+.edicoes-topo summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0.6rem 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.edicoes-topo summary:hover,
+.edicoes-topo [open] summary {
+  color: var(--texto);
+}
+.edicoes-topo ul {
+  padding: 0.25rem 0 0.5rem;
+}
+/* Side by side only where both fit, also with a larger browser font. */
+@media (min-width: 20rem) {
+  .edicoes-topo {
+    display: grid;
+  }
+  .edicoes-topo > * {
+    grid-area: 1 / 1;
+  }
+  .edicoes-topo .secao-titulo {
+    align-self: start;
+    line-height: 2.75rem;
+  }
+  .edicoes-topo summary {
+    margin-left: auto;
+  }
+}
 main > .itens-categoria {
   max-width: 44rem;
   margin: 0;

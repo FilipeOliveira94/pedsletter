@@ -20,6 +20,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-22: `npm run build` passes `--force`. Astro keeps rendered Markdown in `node_modules/.astro` and does not notice a change in `src/markdown/`, so a cached build kept the old item bodies (PDL-156).
 - 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
 - 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links those that have items. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
+- 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
 - 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
 
 ## User feedback

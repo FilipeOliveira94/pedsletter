@@ -271,6 +271,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
             need(notice in page, f"categorias/{cat}: notice missing: {notice!r}")
         nav = region(page, '<nav class="filtro"', "</nav>")
         need(sorted(re.findall(r'href="/categorias/(\w+)/"', nav)) == sorted(filled), f"categorias/{cat}: filter links wrong")
+        need("<details" not in nav, f"categorias/{cat}: filter is closed")
         need(re.findall(r'href="/categorias/(\w+)/" aria-current="page"', nav) == ([cat] if links else []),
              f"categorias/{cat}: current category not marked")
     rows_html = region(read("categorias/artigo"), '<ul class="itens-categoria">', "</li>")
@@ -281,6 +282,9 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
     nav = region(home, '<nav class="filtro"', "</nav>")
     need(sorted(re.findall(r'href="/categorias/(\w+)/"', nav)) == sorted(filled), "home: category filter links wrong")
     need("5 artigos" in nav and "2 alertas" in nav and "1 diretriz" in nav, "home: category filter counts wrong")
+    need("<details" in nav and re.search(r"<details[^>]*\sopen", nav) is None, "home: category filter is not closed")
+    need(home.index('id="edicoes-titulo"') < home.index('<nav class="filtro"') < home.index('<ul class="edicoes">'),
+         "home: category filter is not on the editions line")
 
     # Related: tags (case and accents ignored) before categories before date.
     related = {

@@ -22,13 +22,15 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
     </p>
   </div>
   <AvisoIA />
-  <FiltroCategorias />
   {
     edicoes.length === 0 ? (
       <p>Nenhuma edição publicada ainda.</p>
     ) : (
       <section aria-labelledby="edicoes-titulo">
-        <h2 class="secao-titulo" id="edicoes-titulo">Edições</h2>
+        <div class="edicoes-topo">
+          <h2 class="secao-titulo" id="edicoes-titulo">Edições</h2>
+          <FiltroCategorias recolhido />
+        </div>
         <ul class="edicoes">
           {edicoes.map((e) => (
             <li class="cartao">
