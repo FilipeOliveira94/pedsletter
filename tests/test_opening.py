@@ -212,6 +212,16 @@ class BadTopicTest(unittest.TestCase):
                         self.assertNotIn(tema, b.titulo + b.resumo)
                         self.assertNotIn(tema, json.dumps(b.log, ensure_ascii=False))
 
+    def test_every_count_word_and_noun_is_read_as_a_count(self):
+        numbers = ("dois duas três quatro cinco seis sete oito nove dez onze doze treze quatorze catorze quinze dezesseis "
+                   "dezessete dezoito dezenove vinte trinta dezenas vários várias").split()
+        nouns = ("estudos artigos ensaios coortes metanálises meta-análises metaanálises revisões relatos itens documentos "
+                 "recomendações diretrizes alertas notícias trabalhos pesquisas publicações").split()
+        for number in numbers:
+            for noun in nouns:
+                for text in (f"{number} {noun} de asma", f"{number} novos {noun}".capitalize()):
+                    self.assertTrue(edition.TOPIC_COUNT.search(text), text)
+
     def test_good_topics_are_kept(self):
         for tema in ("sequelas da COVID-19", "vigilância do H5N1", "desenvolvimento aos dois anos", "uso de IL-6 na sepse",
                      "alergia à proteína do leite de vaca", "segunda dose da vacina contra HPV"):

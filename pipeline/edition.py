@@ -81,7 +81,7 @@ TOPIC_MAX = 80
 TOPIC_COUNT = re.compile(
     r"\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|"
     r"dezessete|dezoito|dezenove|vinte|trinta|dezenas?|várias|vários)\s+(?:[\w-]+\s+){0,3}"
-    r"(?:estudo|artigo|ensaio|coorte|meta-?an[áa]lise|revis|relato|ite[mn]|documento|recomenda|diretriz|alerta|notícia|"
+    r"(?:estudo|artigo|ensaio|coorte|met(?:a-?)?an[áa]lise|revis|relato|ite[mn]|documento|recomenda|diretriz|alerta|notícia|"
     r"trabalho|pesquisa|publicaç)",
     re.IGNORECASE)
 
