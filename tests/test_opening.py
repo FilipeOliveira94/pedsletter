@@ -226,6 +226,16 @@ class BadTopicTest(unittest.TestCase):
         b = Built(items(r1={"tema": "asma"}, r2={"tema": "Asma"}), fail={MYCOPLASMA: DEAD})
         self.assertEqual(b.resumo.lower().count("asma"), 1)
 
+    def test_long_topics_leave_fewer_in_the_title(self):
+        """Topic lengths of the measured write calls (2026-12-23): three gave titles of 180 to 210 characters."""
+        for size, in_title in ((40, 3), (60, 2), (80, 1)):
+            with self.subTest(size=size):
+                temas = [c * size for c in "abcd"]
+                b = Built(items(**{f"r{i + 1}": {"tema": t} for i, t in enumerate(temas)}), fail={MYCOPLASMA: DEAD})
+                self.assertEqual([t in b.titulo for t in temas], [n < in_title for n in range(4)])
+                self.assertTrue(all(t in b.resumo for t in temas))
+                self.assertLessEqual(len(b.titulo), 150)
+
     def test_no_usable_topic_names_the_categories_only(self):
         bad = {f"r{i}": {"tema": "7 casos"} for i in range(1, 7)}
         b = Built(items(**bad), fail={MYCOPLASMA: DEAD})

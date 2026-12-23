@@ -74,7 +74,7 @@ TEXT_FIELDS = ("titulo", "fonte", "tipo", "porqueImporta", "oQueFoiFeito", "resu
 OPENING_LABELS = {"artigo": ("artigo", "artigos"), "diretriz": ("diretriz", "diretrizes"),
                   "alerta": ("alerta", "alertas"), "noticia": ("notícia", "notícias")}
 TITLE_PREFIX = "Pediatria em foco: "
-TITLE_TOPICS = 3
+TITLE_TOPICS, TITLE_MAX = 3, 150  # the first topic always goes in; the next ones only while the title fits
 TOPIC_MAX = 80
 # "três coortes", "seis novos estudos": a count written as words, up to three words before the noun.
 # "dois anos" is not one.
@@ -320,7 +320,10 @@ def rebuild_opening(items: list[dict], gate: gt.Gate) -> tuple[dict[str, str], d
         label = OPENING_LABELS[cat][(len(temas) or placed[cat]) > 1]
         groups.append(f"{label} sobre {_join(temas)}" if temas else label)
     every = [t for temas in topics.values() for t in temas]
-    return {"titulo": TITLE_PREFIX + _join(every[:TITLE_TOPICS] or groups),
+    n = min(TITLE_TOPICS, len(every))
+    while n > 1 and len(TITLE_PREFIX + _join(every[:n])) > TITLE_MAX:
+        n -= 1
+    return {"titulo": TITLE_PREFIX + _join(every[:n] or groups),
             "resumo": f"Edição com {'; '.join(groups) if every else _join(groups)}."}, notes
 
 
