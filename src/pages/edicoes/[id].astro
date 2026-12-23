@@ -11,7 +11,7 @@ import { LISTA_ID } from "../../markdown/categorize-items";
 import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
 import ComDoses from "../../components/ComDoses.astro";
 import { DOSE, doseAviso, feed, feedback, og } from "../../config/site";
-import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK } from "../../lib/feedback";
+import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK_EDICAO } from "../../lib/feedback";
 import { marcarDoses } from "../../lib/feed";
 
 // Every edition gets a page. A withdrawn one (status: retirado) shows only
@@ -136,8 +136,7 @@ const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, e
               </section>
             )}
             <p class="edicao-feedback">
-              <a href={comentar} aria-label={`${TEXTO_FEEDBACK} sobre esta edição`}>{TEXTO_FEEDBACK}</a> (formulário do
-              Google; não inclua dados de pacientes).
+              <a href={comentar}>{TEXTO_FEEDBACK_EDICAO}</a> (formulário do Google; não inclua dados de pacientes).
             </p>
           </div>
         </div>

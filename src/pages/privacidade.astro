@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { TEXTO_FEEDBACK } from "../lib/feedback";
+import { TEXTO_FEEDBACK_EDICAO, TEXTO_FEEDBACK_ITEM } from "../lib/feedback";
 
 // The feedback form's own description (docs/operations.md, "Reader feedback")
 // makes the same promises: change both together (PDL-158).
@@ -18,7 +18,7 @@ import { TEXTO_FEEDBACK } from "../lib/feedback";
   <p>A Cloudflare, que hospeda o site, processa as requisições conforme a própria política de privacidade.</p>
   <p>Os links para as fontes levam a sites de terceiros, com políticas próprias.</p>
   <p>
-    Os links "{TEXTO_FEEDBACK}" abrem um formulário do Google, fora deste site. Ao abrir o link, o Google recebe os
+    Os links "{TEXTO_FEEDBACK_ITEM}" e "{TEXTO_FEEDBACK_EDICAO}" abrem um formulário do Google, fora deste site. Ao abrir o link, o Google recebe os
     dados usuais de acesso (como o endereço IP), o endereço da edição e, no link de um item, o título dele; o que você
     escrever só chega ao responsável pelo site quando você envia o formulário. O formulário não pede nome, e-mail nem
     outro contato. Se você autorizar a publicação de um comentário, ele pergunta em que estado você atua como médico, e

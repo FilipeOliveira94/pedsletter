@@ -21,8 +21,10 @@ export interface PedidoFeedback {
   assunto?: string;
 }
 
-// The edition link and each item link share this text; only the label differs.
-export const TEXTO_FEEDBACK = "Encontrou um erro? Comente ou sugira";
+// The page shows one item at a time, right above the edition link, so each text
+// says what it is about (PDL-190).
+export const TEXTO_FEEDBACK_ITEM = "Encontrou um erro neste item? Comente ou sugira";
+export const TEXTO_FEEDBACK_EDICAO = "Comente ou sugira sobre a edição inteira";
 
 // A plain link to the form with the page, and the item, source or topic, filled
 // in. It never fills in a message, the publication answer or the state.

@@ -25,6 +25,7 @@ output that:
   has no badge (F3-10);
 - each item ends with a feedback form link that names it, its dose marked, and
   the withdrawn page has none (PDL-158);
+- no item's feedback link reads like the edition's, right below it (PDL-190);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition, with its items per category (F3-10);
@@ -399,6 +400,22 @@ def check(dist: Path) -> list[str]:
             for r in parse_qs(urlsplit(html.unescape(h)).query).get(item_field, [])]
     need(refs == [f"Item 1: Artigo fictício A: 5 mg/kg ({mark}) em dose única", "Item 2: Fontes"],
          f"edition: feedback links name {refs}")
+    # The open item sits right above the edition's link (PDL-190): their visible
+    # texts differ, the last or only item included, and each accessible name
+    # contains the visible text.
+    counts = set()
+    for path in sorted(dist.glob("edicoes/*/index.html")):
+        texts: dict[str, list[str]] = {"item": [], "edicao": []}
+        for kind, attrs, text in re.findall(r'<p class="(item|edicao)-feedback">\s*<a ([^>]*)>([^<]*)</a>',
+                                            path.read_text(encoding="utf-8")):
+            texts[kind].append(text)
+            label = re.search(r'aria-label="([^"]*)"', attrs)
+            need(label is None or text in label[1], f"{path.parent.name}: feedback label does not contain {text!r}")
+        need(not set(texts["item"]) & set(texts["edicao"]),
+             f"{path.parent.name}: an item's feedback link reads like the edition's")
+        if texts["edicao"]:
+            counts.add(len(texts["item"]))
+    need({1, 2} <= counts, f"feedback links: no fixture edition with one item and with two: {counts}")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):

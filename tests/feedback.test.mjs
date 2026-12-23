@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { markdownToHtml } from "satteri";
 import { regexDoses } from "../src/lib/dose.ts";
-import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK } from "../src/lib/feedback.ts";
+import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK_EDICAO, TEXTO_FEEDBACK_ITEM } from "../src/lib/feedback.ts";
 import { marcarDoses } from "../src/lib/feed.ts";
 import { categorizeItems } from "../src/markdown/categorize-items.ts";
 import { feedbackLinks } from "../src/markdown/feedback-links.ts";
@@ -73,8 +73,9 @@ test("each item ends with one link that names it, matched to the frontmatter or 
   assert.deepEqual(todos(um, itens), repetido(itens, 'Item 1: Um & "dois"'));
   assert.deepEqual(todos(dois, itens), repetido(itens, "Item 2: Sem par"));
   assert.equal(um.searchParams.get(assunto), null);
-  assert.equal(html.split(`>${TEXTO_FEEDBACK}</a></p></section>`).length - 1, 2);
-  assert.match(html, /aria-label="Encontrou um erro\? Comente ou sugira sobre o item 2"/);
+  assert.equal(html.split(`>${TEXTO_FEEDBACK_ITEM}</a></p></section>`).length - 1, 2);
+  for (const n of [1, 2]) assert.ok(html.includes(`aria-label="${TEXTO_FEEDBACK_ITEM} (item ${n})"`), `item ${n}`);
+  assert.notEqual(TEXTO_FEEDBACK_ITEM, TEXTO_FEEDBACK_EDICAO);
 });
 
 test("a dose in an item title goes to the form with its mark", () => {
