@@ -147,6 +147,8 @@ describe("theme switch", () => {
     }
     await page.goto(`${origin}/sobre/`);
     await page.waitForFunction(() => document.documentElement.dataset.theme === "dark" && window.__frames.length > 3);
+    // The theme can be set between two frames: let look() record what follows it.
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     const seen = new Set(await page.evaluate(() => window.__frames));
     await context.close();
     return [...seen];
