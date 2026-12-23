@@ -79,8 +79,10 @@ TOPIC_MAX = 80
 # "três coortes", "seis novos estudos": a count written as words, up to three words before the noun.
 # "dois anos" is not one.
 TOPIC_COUNT = re.compile(
-    r"\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+(?:\w+\s+){0,3}"
-    r"(?:estudo|artigo|ensaio|coorte|metanálise|revis|ite[mn]|diretriz|alerta|notícia|trabalho|pesquisa|publicaç)",
+    r"\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|"
+    r"dezessete|dezoito|dezenove|vinte|trinta|dezenas?|várias|vários)\s+(?:[\w-]+\s+){0,3}"
+    r"(?:estudo|artigo|ensaio|coorte|meta-?an[áa]lise|revis|relato|ite[mn]|documento|recomenda|diretriz|alerta|notícia|"
+    r"trabalho|pesquisa|publicaç)",
     re.IGNORECASE)
 
 
@@ -317,7 +319,7 @@ def rebuild_opening(items: list[dict], gate: gt.Gate) -> tuple[dict[str, str], d
             topics[cat].append(tema)
     groups = []
     for cat, temas in topics.items():
-        label = OPENING_LABELS[cat][(len(temas) or placed[cat]) > 1]
+        label = OPENING_LABELS[cat][placed[cat] > 1]
         groups.append(f"{label} sobre {_join(temas)}" if temas else label)
     every = [t for temas in topics.values() for t in temas]
     n = min(TITLE_TOPICS, len(every))

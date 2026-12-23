@@ -191,7 +191,9 @@ class BadTopicTest(unittest.TestCase):
         "a number": ("2 ensaios de asma", "asma em 12 crianças", "asma aos 5 anos", "risco de 0,45", "risco de .45",
                      "amoxicilina 50 mg/kg/dia", "vitamina D 400 UI"),  # a dose always has a number
         "a count": ("três coortes de asma", "seis estudos recentes", "três novos ensaios", "dois artigos",
-                    "Duas grandes e novas revisões", "dez itens", "cinco notícias", "doze diretrizes"),
+                    "Duas grandes e novas revisões", "dez itens", "cinco notícias", "doze diretrizes", "dois documentos sobre sono",
+                    "duas recomendações sobre sono", "três meta-análises de asma", "sete relatos de anafilaxia",
+                    "vinte estudos de asma", "quinze ensaios de asma", "vários estudos de asma"),
         "raw HTML": ("asma <b>grave</b>", "asma <!-- x"),
         "Cyrillic letter": ("аsma grave",),
         "names check": ("asma por Fulano Ficticio",),
@@ -245,6 +247,13 @@ class BadTopicTest(unittest.TestCase):
         b = Built(items(r1={"tema": "7 casos"}))
         self.assertEqual(b.md, GOLDEN.read_text(encoding="utf-8"))
         self.assertNotIn("tema", b.log[0])
+
+    def test_label_counts_the_published_items_not_the_topics(self):
+        with mock.patch.dict(os.environ, tg.NAMES_ENV):
+            gate = gt.Gate.load(DAY.year + 1)
+        for second in ("2 casos", "Asma"):
+            opening, _ = edition.rebuild_opening([{"categoria": "artigo", "tema": t} for t in ("asma", second)], gate)
+            self.assertEqual(opening["resumo"], "Edição com artigos sobre asma.")
 
     def test_mixed_categories_with_no_usable_topic(self):
         placed = [{"categoria": c, "tema": t} for c, t in (("artigo", "asma"), ("alerta", ""), ("alerta", ""), ("noticia", ""))]
