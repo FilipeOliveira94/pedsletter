@@ -77,7 +77,6 @@ Markdown with YAML frontmatter, one file per edition, named `YYYY-MM-DD-resumo.m
 titulo: "Resumo de 16/11/2026"
 data: 2026-11-16
 resumo: "Uma frase sobre a edição."
-tags: [neonatologia, infectologia]
 status: publicado         # publicado | retirado
 motivoRetirada:           # required when retirado
 artigos:
@@ -88,6 +87,7 @@ artigos:
     tipo: "ensaio clínico randomizado"
     categoria: artigo          # artigo | diretriz | alerta | noticia
     acesso: "texto completo"   # or "apenas resumo"
+    assuntos: [neonatologia, infectologia]   # optional; 1 to 3 from src/config/posts.json
 ---
 
 ## Título original do artigo
@@ -98,6 +98,8 @@ artigos:
 **Limitações:** ...
 ```
 
+An item's `assuntos` (PDL-180) come from the fixed list in `src/config/posts.json`, which the write prompt, the output schema, the script, `validate_posts.py` and the site all read. An edition has no subjects of its own; a leftover edition-level `tags` is ignored.
+
 It is not MDX because a stray `<` or `{` in AI-generated text breaks the build. The build shows raw HTML in a body as text, and `make fixture-check` proves it on the fixture editions in `tests/fixtures/posts/` (F1-04).
 
 ### Checks before the push and on the PR
@@ -107,11 +109,12 @@ The generation job checks each item before any push (F2-13: `pipeline/gate.py` a
 | Check | Rule | Issue |
 | --- | --- | --- |
 | Schema | Required fields; `motivoRetirada` required when `status: retirado`; every `url` is `https://` on an ADR-001 host | F2-01 |
+| Subjects | The job keeps an item's listed subjects, up to three, and records in the run report how many it dropped; the item still publishes. On the PR, `assuntos` with a value outside the list, a repeat, none or more than three fails | PDL-180 |
 | Links | The DOI is registered at doi.org's handle API, the PMID resolves through E-utilities, an allow-listed tier 2 page answers 2xx after its redirects; one retry. Each redirect target is checked before it is fetched: a login page (`links.loginSegments`), an address off the source list or not valid, or more than `links.maxRedirects` redirects drops the item (PDL-176). A 401 or 403 from a host on `links.refusesScripts` in `src/config/content-gate.json` (`publications.aap.org`, `cdc.gov`) passes and is named in the run summary | F2-13 |
 | Duplicates | An item already used by an earlier published edition raises a warning; one from an earlier withdrawn edition fails validation. Items match by URL, DOI or PMID | F2-11 |
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
 | Grounding | A journal article names a collected candidate; a tier 2 URL equals a search result of the same run. The model copies the source title into `tituloOriginal` (never published), which must match the candidate's or the search result's title, ignoring case, accents and punctuation; the write call gets the search results' URLs and titles for that. Every number in a tier 1 item's text appears in its abstract or title, read with comma, dot, space and middle dot as separators; tier 2 items carry no numbers except dates and, in `titulo`, the numbers of the source's own title, where a date gives only its year (PDL-153). Digits glued to a letter (COVID-19, H5N1) are names, not numbers. A shortened year range in the source ("2000-21", "2000–21", "2000/21") also gives its end year when the first year is from 1900 to the run's year and the end year is later; a date such as 2001-11-30 is not a range | F2-13, F2-18, PDL-153 |
-| Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title, summary or tags means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
+| Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title or summary means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
 | Raw HTML | A `<` that could open a tag, comment or declaration in any field drops the item (the site shows raw HTML as text anyway, F1-04) | F2-13 |
 
 ### Auto-merge
@@ -129,7 +132,7 @@ The App token is created on each run, lasts one hour and grants access only to t
 
 | Method | When to use it | Effect |
 | --- | --- | --- |
-| `status: retirado` (default) | An edition with an error or poor content | It disappears from the home page and the RSS (no page lists tags yet); the URL shows "Edição retirada", the date and the reason, without the title or the content (`src/pages/edicoes/[id].astro`, F2-07); its URLs go onto the bot's block list, and validation fails a file that reuses one (F2-11) |
+| `status: retirado` (default) | An edition with an error or poor content | It disappears from the home page and the RSS (and from "Relacionadas" and the category pages); the URL shows "Edição retirada", the date and the reason, without the title or the content (`src/pages/edicoes/[id].astro`, F2-07); its URLs go onto the bot's block list, and validation fails a file that reuses one (F2-11) |
 | Delete the file | Content that must not stay visible on the site | The URL returns 404 from `dist/404.html` (`src/pages/404.astro`). Without that file, Cloudflare Pages answers an unknown path with the home page and status 200 |
 | Revert the deploy in Cloudflare Pages | Emergency | Back to the previous version in seconds, without touching the repository; the next merge to `main` deploys again |
 

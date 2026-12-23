@@ -308,11 +308,10 @@ class Gate:
         return None
 
     def edition_reason(self, fields: Mapping[str, object], sources: list[str] | None) -> str | None:
-        """Why the edition title, summary or tags break a content rule, or None. Any dose there
+        """Why the edition title or summary breaks a content rule, or None. Any dose there
         stops the edition (no item to drop); a number must be a date or appear in `sources`, the
         placed articles' abstracts and titles (None skips the number check: CI offline)."""
         texts = [(f, str(fields[f])) for f in EDITION_TEXT]
-        texts += [(f"tags[{i}]", str(t)) for i, t in enumerate(fields.get("tags") or [])]
         joined = " ".join(sources or [])
         for f, text in texts:
             if RAW_HTML.search(text):

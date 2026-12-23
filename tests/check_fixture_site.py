@@ -42,7 +42,8 @@ output that:
   and the category pages link each category that has items (PDL-92);
 - "Relacionadas" ends a published edition with the expected editions in order,
   at most three, and is absent when nothing is shared or the edition is
-  withdrawn; no page shows a tag (PDL-92);
+  withdrawn (PDL-92); each item shows its subjects by name beside its badge and
+  nothing else shows one (PDL-180);
 - the calculator page template (PDL-56) on the demo fixture page: the five
   sections in order as static HTML, the example from its cases.json case, the
   reference links with the date consulted, each section closed by default; the
@@ -293,7 +294,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
     need(home.index('id="edicoes-titulo"') < home.index('<nav class="filtro"') < home.index('<ul class="edicoes">'),
          "home: category filter is not on the editions line")
 
-    # Related: tags (case and accents ignored) before categories before date.
+    # Related: subjects (PDL-180) before categories before date.
     related = {
         "2026-11-16": ["2026-11-11", "2026-11-13", "2026-11-06"],
         "2026-11-09": ["2026-11-16", "2026-11-13", "2026-11-11"],
@@ -314,8 +315,23 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
 
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
-        for tag in ("marcador-tag-publicada", "Téste"):
-            need(tag not in text, f"{path.relative_to(dist)}: shows the tag {tag!r}")
+        for raw in ("marcador-tag-publicada", "marcador-assunto-fora", "pneumologia"):
+            need(raw not in text, f"{path.relative_to(dist)}: shows the raw value {raw!r}")
+
+    # Subjects (PDL-180): only beside the badge of their item, by name and in order. 2026-11-09's item has
+    # none, 2026-11-16's second item is not in the body, 2026-11-06's matches no section, 2026-11-18 is withdrawn.
+    subjects = {
+        "2026-11-16": [["Pneumologia", "Emergência", "Infectologia"]], "2026-11-13": [["Infectologia"]],
+        "2026-11-11": [["Infectologia"]], "2026-11-04": [["Reumatologia"]],
+    }
+    for path in sorted(p for p in dist.rglob("*") if p.suffix in (".html", ".xml")):
+        rel, text = path.relative_to(dist).as_posix(), path.read_text(encoding="utf-8")
+        want = subjects.get(m.group(1), []) if (m := re.fullmatch(r"edicoes/(\d{4}-\d\d-\d\d)-resumo/index\.html", rel)) else []
+        got = [re.findall(r"<li>([^<]*)</li>", u) for u in re.findall(r'</span></span><ul class="assuntos"[^>]*>(.*?)</ul>', text)]
+        need(got == want, f"{rel}: subjects {got}, expected {want}")
+        shown = [n for names in want for n in names]
+        for name in ("Pneumologia", "Emergência", "Infectologia", "Reumatologia", "Nefrologia"):
+            need(text.count(name) == shown.count(name), f"{rel}: {name!r} outside the item's header")
     sitemap = dist / "sitemap.xml"
     need(not sitemap.is_file() or "/categorias/" not in sitemap.read_text(encoding="utf-8"),
          "sitemap: lists a category page")

@@ -3,13 +3,15 @@
 Rules, from ADR-003 and the F2-01 acceptance:
 
 - the file is named `YYYY-MM-DD-resumo.md` and its `data` is that date;
-- `titulo` and `resumo` are non-empty text, `data` a date, `tags` (optional) a
-  list of text;
+- `titulo` and `resumo` are non-empty text, `data` a date;
 - `status` is one of the values in `src/config/posts.json`; `status: retirado`
   needs a non-empty `motivoRetirada`;
 - `artigos` is a non-empty list; each item has non-empty text `titulo`,
   `fonte`, `url`, `tipo` and `acesso`, a `categoria` from
   `src/config/posts.json`, and an optional date `publicadoEm`;
+- an item's `assuntos` (optional, PDL-180) is a list of one to `maxAssuntos`
+  different subjects from `src/config/posts.json`, spelled as there. An
+  edition-level `tags`, which editions had before it, is ignored;
 - each `url` is `https://`, with no user, password, port, backslash or `.`/`..`
   path segment (raw or percent-encoded), on a plain DNS host that
   `src/config/sources.json` allows (ADR-001).
@@ -202,6 +204,17 @@ def check_reuse(name: str, fm: object, editions: dict[str, object]) -> tuple[lis
     return warnings, errors
 
 
+def subjects_reason(value: object, posts: dict) -> str | None:
+    """Why an item's `assuntos` is not valid, or None."""
+    limit = posts["maxAssuntos"]
+    if not (isinstance(value, list) and 1 <= len(value) <= limit and all(isinstance(v, str) for v in value)
+            and len(set(value)) == len(value)):
+        return f"must be a list of 1 to {limit} different subjects"
+    if set(value) - {a["id"] for a in posts["assuntos"]}:
+        return "not in the subject list of src/config/posts.json"
+    return None
+
+
 def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str]:
     """Every error in one edition's frontmatter, each prefixed with the file name."""
     errors: list[str] = []
@@ -230,10 +243,6 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
             err("data", "must be a date (YYYY-MM-DD)")
         elif match and when.isoformat() != match.group(1):
             err("data", f"{when.isoformat()} does not match the file name date {match.group(1)}")
-
-    tags = fm.get("tags")
-    if tags is not None and not (isinstance(tags, list) and all(_is_text(t) for t in tags)):
-        err("tags", "must be a list of non-empty text")
 
     status = fm.get("status")
     if "status" not in fm:
@@ -269,6 +278,8 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
             err(f"{at}.categoria", f"must be one of {', '.join(posts['categorias'])}")
         if item.get("publicadoEm") is not None and _as_date(item["publicadoEm"]) is None:
             err(f"{at}.publicadoEm", "must be a date (YYYY-MM-DD)")
+        if "assuntos" in item and (reason := subjects_reason(item["assuntos"], posts)):
+            err(f"{at}.assuntos", reason)
         url = item.get("url")
         if _is_text(url):
             reason = check_url(url, sources)

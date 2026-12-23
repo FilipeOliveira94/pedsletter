@@ -6,7 +6,8 @@
 // the header gets that item's category badge (glyph and label) and the
 // section its class. A heading that matches no item, or an item whose
 // `categoria` is not one of the four, gets no badge: the raw value never
-// reaches a class or a label.
+// reaches a class or a label. The item's subjects (PDL-180) come after the badge,
+// by the name the list gives them; a value outside the list is left out.
 // Inside an item, a paragraph whose every line opens with a bold label (the
 // generator's "Por que importa:", "O que foi feito:", "Resultado:",
 // "Limitações:") becomes a list, one field per bullet.
@@ -58,6 +59,15 @@ function badge(categoria: keyof typeof CATEGORIAS): HastNode {
     el("span", { className: ["cat-rotulo"] }, [text(m.rotulo)]),
   ]);
 }
+
+// The item's subjects as names, from the list the site config gives.
+function nomesDosAssuntos(valor: unknown, assuntos: ReadonlyMap<unknown, string>): string[] {
+  if (!Array.isArray(valor)) return [];
+  return [...new Set(valor.flatMap((v: unknown) => assuntos.get(v) ?? []))];
+}
+
+const listaDeAssuntos = (nomes: readonly string[]): HastNode =>
+  el("ul", { className: ["assuntos"], ariaLabel: "Assuntos" }, nomes.map((n) => el("li", {}, [text(n)])));
 
 interface Fonte {
   nome: string;
@@ -120,16 +130,17 @@ function linhaDaFonte(node: HastNode, url: string): boolean {
   );
 }
 
-// Frontmatter items as index, normalized title, title, category and source, ignoring anything malformed.
-function itensDoFrontmatter(frontmatter: Record<string, unknown> | undefined) {
+// Frontmatter items as index, normalized title, title, category, subjects and source, ignoring anything malformed.
+function itensDoFrontmatter(frontmatter: Record<string, unknown> | undefined, lista: ReadonlyMap<unknown, string>) {
   const artigos = frontmatter?.["artigos"];
   if (!Array.isArray(artigos)) return [];
   return artigos.flatMap((a: unknown, indice: number) => {
     const t = (a as { titulo?: unknown } | null)?.titulo;
     if (typeof t !== "string") return [];
     const categoria = categoriaValida((a as { categoria?: unknown }).categoria);
+    const assuntos = nomesDosAssuntos((a as { assuntos?: unknown }).assuntos, lista);
     const fonte = fonteDoItem(a as Record<string, unknown>);
-    return [{ indice, chave: normalizarTitulo(t), titulo: t, categoria, fonte }];
+    return [{ indice, chave: normalizarTitulo(t), titulo: t, categoria, assuntos, fonte }];
   });
 }
 
@@ -161,11 +172,11 @@ function campos(p: HastNode): HastNode | undefined {
   return el("ul", { className: ["campos"] }, cheias.map((l) => el("li", {}, l)));
 }
 
-export const categorizeItems = {
+export const categorizeItems = (assuntos: ReadonlyMap<unknown, string> = new Map()) => ({
   name: "pedsletter-categorize-items",
   after(root: HastNode, ctx: HastContext): void {
     const astro = (ctx.data["astro"] ?? {}) as Astro;
-    const livres = itensDoFrontmatter(astro.frontmatter);
+    const livres = itensDoFrontmatter(astro.frontmatter, assuntos);
     const itens: ItemCorpo[] = [];
     const out: HastNode[] = [];
     let atual: HastNode | undefined;
@@ -184,7 +195,11 @@ export const categorizeItems = {
         const id = itemId(itens.length + 1);
         itens.push({ id, titulo: achado?.titulo ?? texto, categoria, artigo: achado?.indice ?? null });
         const voltar = el("a", { className: ["voltar-lista"], href: `#${LISTA_ID}` }, [text("Voltar para a lista")]);
-        const cabecalho = el("header", { className: ["item-cab"] }, categoria ? [badge(categoria), node] : [node]);
+        const cabecalho = el("header", { className: ["item-cab"] }, [
+          ...(categoria ? [badge(categoria)] : []),
+          ...(achado?.assuntos.length ? [listaDeAssuntos(achado.assuntos)] : []),
+          node,
+        ]);
         atual = el("section", { className: categoria ? ["item", `cat-${categoria}`] : ["item"], id }, [voltar, cabecalho]);
         out.push(atual);
       } else if (atual) {
@@ -197,4 +212,4 @@ export const categorizeItems = {
     if (itens.length) ctx.setField(root, "children", out);
     ctx.data["astro"] = { ...astro, frontmatter: { ...astro.frontmatter, itensCorpo: itens } };
   },
-};
+});

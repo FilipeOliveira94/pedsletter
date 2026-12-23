@@ -626,6 +626,30 @@ main > ul {
 .item-cab .cat {
   margin-bottom: 0.5rem;
 }
+/* The item's subjects (PDL-180), after the badge on its line and wrapping under
+   it. Plain text, not pills: the site's pills are links. */
+.assuntos {
+  display: inline;
+  margin: 0 0 0 0.6rem;
+  padding: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+/* The space goes under the last line of subjects, not under the badge. */
+.item-cab .cat:has(+ .assuntos) {
+  margin-bottom: 0;
+}
+.item .assuntos + h2 {
+  margin-top: 0.5rem;
+}
+.assuntos li {
+  display: inline;
+}
+.assuntos li + li::before {
+  content: " · ";
+}
 .item h2 {
   margin: 0;
   font-size: 1.35rem;

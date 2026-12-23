@@ -73,6 +73,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-183](https://github.com/FilipeOliveira94/pedsletter/issues/183) | Edition page 1 px too wide on a 320 px screen | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-193](https://github.com/FilipeOliveira94/pedsletter/issues/193) | Dose mark: read a dose with no leading zero | content-rules | fix | - | Hi/- | Sm/- | Planned |
+| [PDL-198](https://github.com/FilipeOliveira94/pedsletter/issues/198) | Schema check: accept a listed value in other capitals | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 

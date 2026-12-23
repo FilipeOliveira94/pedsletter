@@ -27,7 +27,6 @@ VALID = """\
 titulo: "Edição de 01/12/2026"
 data: 2026-12-01
 resumo: "Resumo da edição."
-tags: [teste]
 status: publicado
 motivoRetirada:
 artigos:
@@ -38,6 +37,7 @@ artigos:
     tipo: "ensaio clínico randomizado"
     categoria: artigo
     acesso: "apenas resumo"
+    assuntos: [neonatologia, prematuridade]
   - titulo: "Alerta B"
     fonte: "Entidade B"
     url: "https://www.gov.br/anvisa/pt-br/alerta-b"
@@ -242,11 +242,29 @@ class TopLevel(unittest.TestCase):
                 self.assertEqual(errors(data), [f"{NAME}: {field}: missing"])
                 self.assertEqual(errors(fm(**{field: ""})), [f"{NAME}: {field}: must be non-empty text"])
 
-    def test_tags_must_be_text_list(self):
-        self.assertEqual(errors(fm(tags="teste")), [f"{NAME}: tags: must be a list of non-empty text"])
-        data = fm()
-        del data["tags"]
-        self.assertEqual(errors(data), [])
+    def test_subjects_come_from_the_list(self):  # PDL-180
+        wrong = "must be a list of 1 to 3 different subjects"
+        cases = (([], wrong), ("neonatologia", wrong), (None, wrong), ({"a": 1}, wrong), ([None], wrong), ([3], wrong),
+                 ([["neonatologia"]], wrong), (["neonatologia", "neonatologia"], wrong),
+                 (["neonatologia", "sono", "cirurgia", "obesidade"], wrong),
+                 (["neonatologia", "outra"], "not in the subject list of src/config/posts.json"),
+                 (["Neonatologia"], "not in the subject list of src/config/posts.json"),
+                 (["Saúde mental"], "not in the subject list of src/config/posts.json"),
+                 (["<b>x</b>"], "not in the subject list of src/config/posts.json"))
+        for value, message in cases:
+            with self.subTest(value=value):
+                data = fm()
+                data["artigos"][1]["assuntos"] = value
+                self.assertEqual(errors(data), [f"{NAME}: artigos[1].assuntos: {message}"])
+        for a in POSTS["assuntos"]:
+            data = fm()
+            data["artigos"][1]["assuntos"] = [a["id"]]
+            self.assertEqual(errors(data), [])
+
+    def test_old_edition_tags_are_ignored(self):
+        """Nothing writes or shows them (PDL-180). An edition that lands with them must not turn every later PR red."""
+        for tags in (["teste"], "teste", None):
+            self.assertEqual(errors(fm(tags=tags)), [])
 
     def test_not_a_mapping(self):
         self.assertEqual(errors(["x"]), [f"{NAME}: frontmatter must be a YAML mapping"])

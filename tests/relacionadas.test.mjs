@@ -1,29 +1,32 @@
 // Unit tests for "Relacionadas" and the category lists (PDL-92), run by
-// `make test`. Tags are free text the model wrote, so case, accents, spacing
-// and repeats must not change the result.
+// `make test`. Subjects come from the fixed list (PDL-180), one to three per item;
+// an edition is compared by the set over its items.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { itensDaCategoria, lerItensCorpo } from "../src/lib/categorias.ts";
-import { chaveTag, relacionadas } from "../src/lib/relacionadas.ts";
+import { relacionadas } from "../src/lib/relacionadas.ts";
 
-const ed = (id, tags, categorias, status = "publicado") => ({
+// `assuntos` goes to the items one by one, the rest to the last item.
+const ed = (id, assuntos, categorias, status = "publicado") => ({
   id,
-  data: { data: new Date(`${id}T00:00:00Z`), status, tags, artigos: categorias.map((categoria, i) => ({ categoria, titulo: `${id}/${i}` })) },
+  data: {
+    data: new Date(`${id}T00:00:00Z`),
+    status,
+    artigos: categorias.map((categoria, i) => ({
+      categoria,
+      titulo: `${id}/${i}`,
+      assuntos: i === categorias.length - 1 ? assuntos.slice(i) : assuntos.slice(i, i + 1),
+    })),
+  },
 });
 const ids = (atual, todas) => relacionadas(atual, todas).map((e) => e.id);
 
-test("a tag compares without case, accents, Unicode form or spacing", () => {
-  assert.equal(chaveTag("Cólica  infantil "), "colica infantil");
-  assert.equal(chaveTag("co\u0301lica infantil"), chaveTag("cólica infantil"));
-  assert.notEqual(chaveTag("anestesia"), chaveTag("anestesia pediátrica"));
-});
-
-test("shared tags come before shared categories, and those before the date", () => {
+test("shared subjects come before shared categories, and those before the date", () => {
   const atual = ed("2026-12-20", ["vsr", "asma"], ["artigo", "alerta"]);
   const todas = [
     ed("2026-12-18", [], ["artigo", "alerta"]),
     ed("2026-12-16", ["vsr"], ["artigo"]),
-    ed("2026-12-14", ["VSR"], ["artigo", "alerta"]),
+    ed("2026-12-14", ["vsr"], ["artigo", "alerta"]),
     ed("2026-12-12", ["asma", "vsr"], ["noticia"]),
     atual,
   ];
@@ -44,12 +47,12 @@ test("the edition itself, withdrawn editions and unrelated ones are left out", (
   assert.deepEqual(ids(atual, todas), []);
 });
 
-test("repeats, blank tags and unknown categories do not count", () => {
-  const atual = ed("2026-12-20", ["vsr", "asma", " "], ["outro"]);
+test("a subject counts once per edition, however many items have it", () => {
+  const atual = ed("2026-12-20", ["vsr", "asma", "vsr"], ["outro", "outro", "outro"]);
   const todas = [
-    ed("2026-12-18", ["vsr", "VSR", "vsr"], ["noticia"]),
+    ed("2026-12-18", ["vsr", "vsr", "vsr"], ["noticia", "noticia", "noticia"]),
     ed("2026-12-16", ["vsr", "asma"], ["noticia"]),
-    ed("2026-12-14", ["", "  "], ["outro"]),
+    ed("2026-12-14", [], ["outro"]),
   ];
   assert.deepEqual(ids(atual, todas), ["2026-12-16", "2026-12-18"]);
 });

@@ -163,6 +163,8 @@ Three quiet glyphs under each item's text and above its source: share, WhatsApp,
 
 Glyph, label and tint pill. Values outside the four categories render nothing.
 
+On the edition page the item's subjects follow the badge on its line (`.assuntos`, PDL-180): muted Public Sans at 0.9375rem, separated by middle dots, wrapping under the badge. They are text, not pills, because pills are links here. An item with none has only the badge.
+
 ### Edition item
 
 Each `##` section of an edition body becomes `<section class="item" id="Item-n">` (`src/markdown/categorize-items.ts`): a "Voltar para a lista" link (hidden on a desktop), a header with the badge and the heading, and the body, where a paragraph of labelled lines becomes a field list: one bordered card per field, the label on its own line in the category colour. The four cards carry equal weight, so the result never outranks its limitations; they take the surface colour on a phone and the page background from 60rem, beside the surface-coloured list pane. The badge is added only when the heading equals an item title in the frontmatter; a matched item ends with its source block: "Fonte", the source's name as a bordered, underlined link with an arrow (44 px), then type, access and date; print adds the address. The edition has no source list, except "Fontes" for a source no item carries.

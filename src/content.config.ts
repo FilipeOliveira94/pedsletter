@@ -14,6 +14,7 @@ const artigo = z.object({
   tipo: z.string(),
   categoria: z.string(),
   acesso: z.string(),
+  assuntos: z.array(z.string()).default([]),
 });
 
 const posts = defineCollection({
@@ -22,7 +23,6 @@ const posts = defineCollection({
     titulo: z.string(),
     data: z.coerce.date(),
     resumo: z.string(),
-    tags: z.array(z.string()).default([]),
     status: z.enum(["publicado", "retirado"]),
     motivoRetirada: z.string().nullish(),
     artigos: z.array(artigo),

@@ -13,6 +13,8 @@ import { escapeHtml } from "../src/markdown/escape-html.ts";
 
 const posts = JSON.parse(readFileSync(new URL("../src/config/posts.json", import.meta.url), "utf8"));
 
+const ASSUNTOS = new Map(posts.assuntos.map((a) => [a.id, a.nome]));
+
 // The pipeline of astro.config.mjs minus markDoses (it imports JSON config, which
 // plain Node cannot); the fixture build checks the two together. Smart
 // punctuation is on, as in Astro.
@@ -20,7 +22,7 @@ function render(md, artigos) {
   const astro = { frontmatter: artigos === undefined ? {} : { artigos }, headings: [] };
   const { html, data } = markdownToHtml(md, {
     mdastPlugins: [escapeHtml],
-    hastPlugins: [categorizeItems],
+    hastPlugins: [categorizeItems(ASSUNTOS)],
     features: { gfm: true, smartPunctuation: true },
     data: { astro },
   });
@@ -32,7 +34,8 @@ const art = (titulo, categoria) => ({ titulo, categoria });
 test("astro.config.mjs runs categorizeItems before markDoses", () => {
   // markDoses adds the dose mark to heading text; matching after it would miss titles with a dose.
   const config = readFileSync(new URL("../astro.config.mjs", import.meta.url), "utf8");
-  assert.match(config, /hastPlugins:\s*\[categorizeItems,\s*compartilhar,\s*linksDeFeedback,\s*markDoses\]/);
+  assert.match(config, /const categorizar = categorizeItems\(assuntos\);/);
+  assert.match(config, /hastPlugins:\s*\[categorizar,\s*compartilhar,\s*linksDeFeedback,\s*markDoses\]/);
 });
 
 test("the category map holds exactly the categories in posts.json", () => {
@@ -58,6 +61,24 @@ test("a heading that matches an item title gets its badge, class and id", () => 
     { id: "Item-1", titulo: "Primeiro", categoria: "artigo", artigo: 0 },
     { id: "Item-2", titulo: "Segundo", categoria: "alerta", artigo: 1 },
   ]);
+});
+
+test("an item shows its subjects beside the badge, by name and in order (PDL-180)", () => {
+  const cab = (assuntos, categoria = "artigo") => {
+    const { html } = render("## T\n\nx\n", [{ ...art("T", categoria), assuntos }]);
+    return /<header class="item-cab">(.*?)<h2/s.exec(html)[1].replace(/<svg.*?<\/svg>/s, "");
+  };
+  const badge = '<span class="cat cat-artigo"><span class="cat-rotulo">Artigo</span></span>';
+  const lista = (...nomes) => `<ul class="assuntos" aria-label="Assuntos">${nomes.map((n) => `<li>${n}</li>`).join("")}</ul>`;
+  assert.equal(cab(["sono"]), badge + lista("Sono"));
+  assert.equal(cab(["saude-mental", "adolescencia", "sono"]), badge + lista("Saúde mental", "Adolescência", "Sono"));
+  assert.equal(cab(["sono"], "outra"), lista("Sono"));
+  // None, malformed or not in the list: the item keeps the markup it had, and the raw value never shows.
+  for (const ruim of [undefined, null, [], "sono", 3, {}, ["marcador"], ["Sono"], [null, 3, {}], ["constructor"], ["<b>x</b>"]]) {
+    assert.equal(cab(ruim), badge, JSON.stringify(ruim));
+  }
+  assert.equal(cab(["marcador", "sono", "sono"]), badge + lista("Sono"));
+  for (const { id, nome } of posts.assuntos) assert.equal(cab([id]), badge + lista(nome));
 });
 
 test("a heading that matches no item gets a section but no badge", () => {

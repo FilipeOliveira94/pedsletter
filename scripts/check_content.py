@@ -6,7 +6,7 @@ plus free public lookups, can show:
 
 - offline, every edition in `src/content/posts/` that is not withdrawn: each body
   section maps to one frontmatter item by its `Fonte: <url>` line, and each item
-  and the edition title, summary and tags pass the raw HTML, dose and tier 2
+  and the edition title and summary pass the raw HTML, dose and tier 2
   number checks (a number in a tier 2 `titulo` is only named in a note: the
   source title it must come from is not in the PR);
 - with `--online-since REF`, for the editions added or changed since REF (CI

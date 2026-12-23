@@ -26,7 +26,7 @@ import validate_posts as vp  # noqa: E402
 
 FIXTURES = ROOT / "tests/fixtures/opening"
 CASE = json.loads((FIXTURES / "2026-12-21.json").read_text(encoding="utf-8"))
-# The file the code before PDL-174 wrote for CASE with no item dropped.
+# The file the code before PDL-174 wrote for CASE with no item dropped, without its `tags` (PDL-180).
 GOLDEN = FIXTURES / "2026-12-21-all-placed.txt"
 DAY = dt.date.fromisoformat(CASE["today"])
 MYCOPLASMA = CASE["dropped"]
@@ -34,8 +34,8 @@ DEAD = "DOI not registered at doi.org (answered 404)"
 
 
 def reply(artigos: list[dict], **opening) -> str:
-    # Only the fields the schema has: the 2026-12-21 case also runs on the code before `tema`.
-    items = [{k: v for k, v in a.items() if k in edition.ITEM_FIELDS} for a in artigos]
+    # Only the fields the schema has. The case has no `assuntos`: a missing one never drops an item (PDL-180).
+    items = [{k: v for k, v in a.items() if k in (*edition.ITEM_FIELDS, "assuntos")} for a in artigos]
     return json.dumps({**CASE["opening"], **opening, "artigos": items}, ensure_ascii=False)
 
 
@@ -279,14 +279,14 @@ class BadTopicTest(unittest.TestCase):
 
 class PromptTest(unittest.TestCase):
     def test_write_prompt_asks_for_a_topic_per_item(self):
-        p = generate.write_prompt(tg.GEN)
+        p = generate.write_prompt(tg.GEN, tg.POSTS)
         for rule in ('"tema"', "two to eight words", "no comma", "no number", "no dose"):
             self.assertIn(rule, p)
 
-    def test_topic_is_the_last_field_the_model_writes_for_an_item(self):
+    def test_topic_and_subjects_are_the_last_fields_the_model_writes_for_an_item(self):
         """After the article's text, so it cannot steer it (PDL-155 is still being measured)."""
-        props = edition.schema(tg.POSTS["categorias"], ["apenas resumo"])["properties"]["artigos"]["items"]["properties"]
-        self.assertEqual(list(props)[-1], "tema")
+        props = edition.schema(tg.POSTS, ["apenas resumo"])["properties"]["artigos"]["items"]["properties"]
+        self.assertEqual(list(props)[-2:], ["tema", "assuntos"])
 
 
 if __name__ == "__main__":
