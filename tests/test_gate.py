@@ -207,7 +207,7 @@ class NumbersTest(unittest.TestCase):
                 text = f"{date}{mark}18 casos"
                 with self.subTest(text=text):
                     self.assertEqual(gt.numbers(gt.without_dates(text, MAX_YEAR)), [{"18"}])
-                    fields = {"titulo": text, "resumo": "Sem número.", "tags": []}
+                    fields = {"titulo": text, "resumo": "Sem número."}
                     self.assertIsNone(gate().edition_reason(fields, ["18 children"]))
                     self.assertIn("1 number(s) in titulo", gate().edition_reason(fields, ["P = .18"]))
         self.assertEqual(gt.title_numbers("Boletim 30/11/2026.18 casos"), {"2026", "18"})
@@ -265,7 +265,7 @@ class NumbersTest(unittest.TestCase):
 
     def test_the_write_prompts_number_examples(self):
         """Each example the write prompt gives (PDL-47): the form it asks for passes, the one it forbids fails."""
-        prompt = generate.write_prompt(tg.GEN)
+        prompt = generate.write_prompt(tg.GEN, tg.POSTS)
         for source, right, wrong in PROMPT_NUMBERS:
             with self.subTest(source=source):
                 self.assertIn(f'"{source}" is "{right}", not "{wrong}"', prompt)
@@ -612,7 +612,7 @@ class RunGateTest(tg.RunCase):
         for kw, reason in ((dict(resumo="Inclui 50 mg/kg/dia."), "dose in resumo"),
                            (dict(titulo=f"Edição de {NAME}"), "names check: titulo name #1"),
                            (dict(resumo="Sete itens com 42 crianças."), "number(s) in resumo"),
-                           (dict(tags=["<i>x</i>"]), "raw HTML in tags[0]")):
+                           (dict(titulo="Edição <i>x</i>"), "raw HTML in titulo")):
             with self.subTest(reason=reason):
                 code, _, summary = self.run_items(self.base() + [tg.item("artigo", 1)], **kw)
                 self.assertEqual(code, generate.EXIT_NO_EDITION)
@@ -661,7 +661,7 @@ class RunGateTest(tg.RunCase):
         block = full["messages"][0]["content"].split("<search_results>\n", 1)[1].split("\n</search_results>", 1)[0]
         self.assertEqual(json.loads(block), found)
         self.assertGreater(generate.request_chars(full), generate.request_chars(bare) + 1000)
-        self.assertIn("tituloOriginal", generate.write_prompt(tg.GEN))
+        self.assertIn("tituloOriginal", generate.write_prompt(tg.GEN, tg.POSTS))
 
     def test_no_model_text_in_any_report_when_items_drop(self):
         bad = [tg.item("artigo", 1, resultado=f"Recebeu 50 mg/kg {tg.MARKER}."),
@@ -799,9 +799,9 @@ class CheckContentTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def write(self, items: list[dict], name: str = "2026-11-30-resumo.md", **resp) -> Path:
-        r = {"titulo": "Edição", "resumo": "Resumo da edição.", "tags": ["pediatria"]} | resp
+        r = {"titulo": "Edição", "resumo": "Resumo da edição."} | resp
         dated = [dict(it, publicadoEm=it["publicadoEm"] or "2026-11-25") for it in items]  # the job sets it
-        md = edition.render(r, [{k: edition.one_line(v) for k, v in it.items()} for it in dated], TODAY)
+        md = edition.render(r, [{k: edition.one_line(it[k]) for k in edition.ITEM_FIELDS} for it in dated], TODAY)
         path = self.dir / name
         path.write_text(md, encoding="utf-8")
         return path

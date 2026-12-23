@@ -46,6 +46,9 @@ export const calculadoras = [
   { id: "imc", label: "IMC" },
 ] as const;
 
+// The subjects an item may have (PDL-180): address name to the name on screen.
+export const assuntos: ReadonlyMap<string, string> = new Map(postsJson.assuntos.map((a) => [a.id, a.nome]));
+
 // Editions (ADR-003). Only `astro build --mode fixtures` (make fixture-check)
 // reads the fixture editions; every other build reads postsDir.
 export const postsDir = `./${postsJson.dir}`;

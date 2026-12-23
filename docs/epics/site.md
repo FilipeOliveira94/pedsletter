@@ -23,7 +23,8 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
 - 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links those that have items. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
 - 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
-- 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
+- 2026-12-23: "Relacionadas" ranks by the subjects the two editions' items share, each counted once, then shared categories, then date (`src/lib/relacionadas.ts`; PDL-92, PDL-180).
+- 2026-12-23: an item's subjects show beside its category badge on the edition page only, as plain text, because the site's pills are links. They become links with the subject pages (PDL-181).
 
 ## User feedback
 
@@ -40,7 +41,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - Cloudflare serves a calculator page at a percent-encoded address such as `/%63alculadoras/imc/` with the `/*` policy, because `_headers` matches the address as typed (read on the PDL-173 preview, 2026-12-22). There the page may connect to the site itself, still to no other host; its script makes no request, so no typed value leaves the browser. A double slash gets the calculator policy.
 - An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
 - A category page has no pagination. "Artigos" had 39 items on 2026-12-22 and grows about 12 a week; revisit at a few hundred (PDL-92).
-- Most editions share the `artigo` category, so an edition with no tag in common still shows three related ones, picked mostly by date (PDL-92).
+- Most editions share the `artigo` category, so an edition with no subject in common still shows three related ones, picked mostly by date (PDL-92). Broad subjects such as "Infectologia" weigh the same as rare ones, so an edition with many of them ranks high for most others (PDL-180).
 
 ## Risks
 

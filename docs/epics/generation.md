@@ -17,6 +17,7 @@ Turns the ADR-001 sources into a candidate edition through the Claude API within
 - 2026-12-22: the search returns some SBP pages on `sbp.com.br`, which has no DNS record. The script, not the prompt, moves them to `www.sbp.com.br` (`wwwOnly` in `src/config/sources.json`) in the results and in the items, so grounding stays an exact match. The reuse check ignores the `nonce` of SBP's download links, which changes from one search to the next (PDL-152).
 - 2026-12-22 (PDL-155, PDL-47): a journal article's `resultado` has two to six sentences with the abstract's main findings and their figures, and at most one interval, on the primary outcome's main effect estimate; a trial with two or more main comparisons gives one for each (Filipe's choice, tightened in his review of the PR on 2026-12-23). It carries no P values. The prompt asks for numbers as the source writes them. The number check did not change, and `tests/test_gate.py` runs the prompt's source-to-Portuguese examples through it.
 - 2026-12-23 (PDL-174): the model writes the edition's `titulo` and `resumo` before the checks and the slots run, so they named items that were not published in 8 of the first 10 editions. When a ranked item is dropped or left out by the limits, the script rebuilds both from a short topic (`tema`) the model writes for each item, with no count; an edition that places every ranked item keeps the model's text. Chosen over a second model call (about US$0.02 a run): it adds about 200 output tokens and no request, and it can only name published items. Every one of those 10 runs ranked more items than it placed, so nearly every edition will have the rebuilt text.
+- 2026-12-23 (PDL-180, Filipe approved the list): each item has one to three subjects from 39 in `src/config/posts.json`, and editions no longer have `tags`. Each subject has an address name (`id`), stored in the editions, and a name on screen (`nome`). The name can change; an `id` that an edition uses is never renamed or removed. The script, not the prompt, enforces the list and the limit, because the API refuses `maxItems` and may change the capitals of a listed value. "Brasil" is not a subject: it says where a study comes from, so PDL-154 gives it its own mark, shown first in the same row.
 
 ## Generation rules
 
@@ -58,6 +59,7 @@ They are in the versioned prompt (`pipeline/prompts/`).
 - From the first prompt or model change after F3-03 (PDL-49), such a change needs the evaluation set (F3-05, PDL-50). PDL-155 came before it and was measured on recorded windows.
 - `generate.yml` keeps a run's artifact for 7 days and never the search notes, so a production run cannot be replayed whole.
 - The dose check ends a sentence at a semicolon and after "vs.", so an amount after either needs its own "segundo o artigo" or the item is dropped. The measured results had no such drop, and longer results give more room for one (PDL-155).
+- Nothing checks that a listed subject fits its item. Filipe reads the PDL-180 tagging of the published editions in its PR; on later ones it is the model's choice.
 
 ## Risks
 
