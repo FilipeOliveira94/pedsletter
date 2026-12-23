@@ -63,11 +63,11 @@ PROMPT_NUMBERS = (("3 643 376", "3.643.376", "3,6 milhões"), ("6 to <12 years",
 FULL_ABSTRACT = ("553 children aged 5 to <18 years. Primary outcome: 16.3% (271/1667) vs 15.7% (280/1781) (adjusted odds "
                  "ratio, 1.10; 95% CI, 0.77-1.56). Mean score 3·66 vs 6·28 (relative difference -42%; p<0·0001). Risk was "
                  "higher at ≥150 mGy (HR, 3.85). Adverse events: 30% vs 11% in year 1, and 12% vs seven patients in "
-                 "year 2. Mean birth weight, 2641 g.")
+                 "year 2. Mean birth weight, 2641 g. Intensive care: 13 (<1%).")
 FULL_RESULT = ("O desfecho primário ocorreu em 16,3% (271/1.667) e em 15,7% (280/1.781), sem diferença significativa (razão de "
                "chances ajustada 1,10; IC 95% [0,77-1,56]). O escore médio foi de 3,66 contra 6,28 (diferença relativa de "
-               "-42%; p<0,0001). O risco foi maior com ≥150 mGy (HR 3,85). Os eventos adversos ocorreram em 30% contra 11% "
-               "no ano 1. No ano 2, foram 12% contra sete participantes. Não houve óbitos.")
+               "-42%). O risco foi maior com ≥150 mGy (HR 3,85). Os eventos adversos ocorreram em 30% contra 11% "
+               "no ano 1. No ano 2, foram 12% contra sete participantes. Houve 13 (<1%) internações em UTI.")
 TITULO_2026 = "Náuseas e vômitos em pediatria: atualização 2026"
 TITULO_5_ANOS = "A consulta da criança menor de 5 anos"
 
@@ -152,10 +152,12 @@ class NumbersTest(unittest.TestCase):
         prompt = generate.write_prompt(tg.GEN)
         for source, right, wrong in PROMPT_NUMBERS:
             with self.subTest(source=source):
-                for text in (source, right, wrong):
-                    self.assertIn(f'"{text}"', prompt)
+                self.assertIn(f'"{source}" is "{right}", not "{wrong}"', prompt)
                 self.assertEqual(ungrounded(right, source), 0)
                 self.assertGreater(ungrounded(wrong, source), 0)
+        self.assertIn('"0.75 to 0.97" is "0,75 a 0,97"', prompt)
+        self.assertEqual(ungrounded("0,75 a 0,97", "0.75 to 0.97"), 0)
+        self.assertEqual(ungrounded("0,75 a 1,97", "0.75 to 0.97"), 1)  # the bound mistyped in the first round
 
     def test_tier2_keeps_dates_only(self):
         for text in ("Publicado em 2026-11-27.", "Em 27/11/2026.", "Desde 1º de março de 2026.",
@@ -455,9 +457,9 @@ class RunGateTest(tg.RunCase):
         self.assertNotIn("dropped", row)
         self.assertIn("placed", row)
         line = next(x for x in text.splitlines() if x.startswith("**Resultado:** O desfecho primário"))
-        self.assertTrue(line.endswith("Não houve óbitos."))
+        self.assertTrue(line.endswith("internações em UTI."))
         self.assertIn("IC 95% \\[0,77-1,56\\]", line)
-        self.assertIn("p\\<0,0001", line)
+        self.assertIn("13 (\\<1%)", line)
         self.assertIn("≥150 mGy", line)
 
     def test_one_figure_outside_the_abstract_still_drops_a_fuller_result(self):

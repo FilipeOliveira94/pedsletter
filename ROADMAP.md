@@ -69,6 +69,7 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-183](https://github.com/FilipeOliveira94/pedsletter/issues/183) | Edition page 1 px too wide on a 320 px screen | site | fix | - | Lo/- | Sm/- | Planned |
+| [PDL-188](https://github.com/FilipeOliveira94/pedsletter/issues/188) | Number check: read a decimal with no leading zero | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
@@ -77,7 +78,6 @@ Unscheduled work, no milestone, by type.
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
 | [PDL-166](https://github.com/FilipeOliveira94/pedsletter/issues/166) | Item usefulness rating with a backend | community | user-requested | - | Hi/- | Md/- | Planned |
 | [PDL-167](https://github.com/FilipeOliveira94/pedsletter/issues/167) | Real-time comments with a backend | community | user-requested | - | Hi/- | Lg/- | Planned |
-| [PDL-188](https://github.com/FilipeOliveira94/pedsletter/issues/188) | Number check: read a decimal with no leading zero | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### Planned Features
 
