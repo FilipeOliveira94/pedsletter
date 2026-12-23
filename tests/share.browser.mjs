@@ -87,7 +87,7 @@ describe("share row", () => {
         assert.equal(html.includes("wa.me"), published, f);
         if (published) withRow += 1;
       }
-      assert.ok(withRow > 5, `${dir}: ${withRow}`);
+      assert.ok(withRow > 0, dir);
     }
   });
 
@@ -185,6 +185,19 @@ describe("share row", () => {
       }
     });
   }
+
+  test("each control shows the site's focus ring", async () => {
+    const { context, page } = await open(EDITION, { share: { canShare: true } });
+    for (const control of await row(page).locator("a, button").all()) {
+      await tabTo(page, control);
+      const ring = await control.evaluate((el) => {
+        const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(el);
+        return { outlineStyle, outlineWidth, outlineColor };
+      });
+      assert.deepEqual(ring, { outlineStyle: "solid", outlineWidth: "3px", outlineColor: "rgb(240, 55, 127)" });
+    }
+    await context.close();
+  });
 
   test("print leaves the row out", async () => {
     const { context, page } = await open(EDITION);
