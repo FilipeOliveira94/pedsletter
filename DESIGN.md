@@ -91,10 +91,10 @@ The source of truth is `src/styles/site.css`; this file explains it. Product fac
 
 **Key Characteristics:**
 
-- One palette, light and dark, following the system setting. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, the hook F3-12's toggle will set; a test keeps the two identical.
+- One palette, light and dark, following the system setting until the reader picks a theme in the header. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, which `public/tema.js` sets; a test keeps the two identical. Print is always light.
 - Four item categories, each with a shape, a label and a colour. Shape and label carry the meaning; colour only reinforces it.
 - Reading first: running text at 17 px in Literata, lines of at most 68 characters, sizes in rem so the browser's font size and zoom scale everything.
-- No JavaScript and no third-party request: fonts are self-hosted, and every interaction is HTML and CSS (anchors and `:target`).
+- No third-party request: fonts are self-hosted. Reading an edition is HTML and CSS (anchors and `:target`) and works without JavaScript; the site's own small scripts add the theme switch and the calculators (ADR-0008).
 
 ## Colors
 
@@ -116,7 +116,8 @@ The base is a violet ink and accent family supplied by Filipe. WCAG AA is checke
 ### Neutral
 
 - **Ground / surface / ink / muted / hairline:** `#ffffff` / `#f6f3fb` / `#241a3d` / `#5e5470` / `#e2d8f6`; dark `#120b20` / `#1a1229` / `#f1ecfa` / `#b3a8c9` / `#2b1e4a`.
-- **Focus:** a 3 px ring in `#f0377f` (dark `#ff6fa6`), the colour of the wordmark's plotted point.
+- **Focus:** a 3 px ring in `#f0377f` (dark `#ff6fa6`), the colour of the wordmark's plotted point. The theme switch uses the cover's text colour instead, because the pink reads at 2.2:1 on the light cover.
+- **Cover track:** `#46209a` (dark `#1a1131`), the recessed track of the theme switch.
 
 ### Named Rules
 
@@ -150,6 +151,10 @@ Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 p
 
 "Peds" on four toy blocks in the category colours that climb like steps, and a growth curve that rises under the steps and behind "Letter" (Literata, drawn over the curve with a halo in the cover colour, so the curve shows only between the letters) to one plotted point. Chosen with Filipe in four rounds. No person, initials or signature (`AGENTS.md` §4). The favicon (`public/favicon.svg`) is the four category blocks with their glyphs in a 2×2 grid and the growth curve and point across them, in the light or dark palette by the system setting.
 
+### Theme switch (`Tema.astro`)
+
+Three buttons on one pill track, at the right of the wordmark: light, system, dark. The glyphs are one disc drawn three ways (with rays, half filled, as a crescent), so the middle one reads as "both". A thumb in the cover's muted colour sits under the chosen one and slides on a change (220 ms, off under reduced motion). Each target is 44 px and has a name and a tooltip ("Tema claro", "Tema do sistema", "Tema escuro"). It is hidden without JavaScript and in print.
+
 ### Category badge (`Categoria.astro`) and counts (`Contagem.astro`)
 
 Glyph, label and tint pill. Values outside the four categories render nothing.
@@ -162,6 +167,10 @@ Each `##` section of an edition body becomes `<section class="item" id="Item-n">
 
 Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.
 
+### Category filter (`FiltroCategorias.astro`), category page and "Relacionadas" (`Relacionadas.astro`)
+
+The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`. On the home it is a closed `<details>`, a muted "Filtrar por categoria" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. A category page is one 44rem column of rows: badge, item title, then the edition's date and title. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
+
 ### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
 
 The calculator is the page: a surface card with 1.5rem fields (the unit inside each one), a full-width button and the result at 2.5rem in violet. Everything else is opt-in, in closed `<details>` rows. The "Não validada clinicamente" line shows once, muted, at 0.875rem (a label, not running text), under the card. Print shows the closed rows too. The switcher is a 15rem sticky pane on the left from 60rem, and a row of pills above the title below that.
@@ -172,4 +181,4 @@ The calculator is the page: a surface card with 1.5rem fields (the unit inside e
 - **Do** add a category only with a shape, a label, colour and tint in both themes, and a contrast test pair.
 - **Don't** put a label above a heading; the dateline sits below the title.
 - **Don't** load anything from another origin; `scripts/site_check.py` fails the build.
-- **Don't** add script for theming or reading options; those are F3-12, behind its ADR.
+- **Don't** hide content behind a script: a page reads without JavaScript, and a control that needs it stays hidden until it runs.

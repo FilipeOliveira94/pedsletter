@@ -34,26 +34,28 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   tabs, newlines and control characters browsers drop and reading a backslash as `/`).
   Edition images (`<img>`) load from their host, as Filipe decided on
   2026-11-28, and links (`<a href>`) are navigation, not requests;
-- no page outside `scriptAllowedPaths` has a `<script>` element;
+- every `<script>` is a file of the site itself (PDL-173, ADR-0008): a `src`
+  that names a file in the build, no inline body and no `href` (what an SVG
+  script loads). `on…=` attributes and markup that only a browser would read
+  as a script are left to the CSP, which blocks them;
 - no `<link rel="sitemap">`, and no sitemap file (`sitemap*.xml`,
   `sitemap*.xml.gz` or `sitemap*.txt`) other than the one above;
 - `robots.txt` exists and has no `Disallow` line;
-- `_headers` has a `/*` rule with a
-  `Content-Security-Policy` whose `script-src` is exactly `'none'` (and whose
-  `script-src-elem` and `script-src-attr`, when present, are too), and a
-  `Strict-Transport-Security` with `max-age` of at least a year and
+- `_headers` has a `/*` rule with a `Content-Security-Policy` that is the site
+  policy (PDL-173, below), and a `Strict-Transport-Security` with `max-age` of at least a year and
   `includeSubDomains` (PDL-81); no rule detaches `X-Robots-Tag` or HSTS with
   `!`, and only a `calcHeaderPaths` rule detaches the CSP: that rule comes
   after `/*`, detaches first and then sets the calculator policy (PDL-57);
 - every page gets, from `_headers` as Cloudflare applies it (rules in file
   order, a header set by several matching rules joined with a comma, `!`
   removing only what earlier rules and earlier lines added), HSTS as above
-  and a CSP: on a `scriptAllowedPaths` page every policy is the calculator
-  policy (`script-src 'self'`, `script-src-elem` absent or `'self'`,
-  `script-src-attr` absent or `'none'`, `connect-src 'none'`,
-  `form-action 'none'`, no `report-uri` or `report-to`); on any other page
-  one policy has `script-src 'none'` (PDL-57). A fixture page takes the
-  headers of its production path (`fixtureHeaderAlias`). The emulation reads
+  and a CSP whose every policy is the page's own. Both kinds have `script-src
+  'self'`, `script-src-elem` absent or `'self'`, `script-src-attr` absent or
+  `'none'`, and no `report-uri` or `report-to`. The site policy adds
+  `connect-src 'self'` (PDL-173); the calculator policy, on a `calcPagePaths`
+  page, adds `connect-src 'none'` and `form-action 'none'` (PDL-57). A
+  fixture page takes the headers of its production path
+  (`fixtureHeaderAlias`). The emulation reads
   path patterns with at most one `*` splat; a placeholder (`:name`), a second
   splat or a host pattern is a finding;
 - every page has exactly one `<link rel="canonical">` outside `<template>` and
@@ -101,6 +103,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "src" / "config"
 SPACES = re.compile(r"\s+")
@@ -111,7 +114,6 @@ HIDDEN_TEXT = {"script", "style", "template", "noscript", "title", "textarea"}
 INERT = {"template", "noscript"}
 # Void elements never get an end tag, so they never open a hiding scope.
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-CSP_SCRIPT_DIRECTIVES = {"script-src", "script-src-elem", "script-src-attr"}
 HSTS_MIN_AGE = 31536000  # one year (PDL-81)
 ROBOTS_LINE = re.compile(r"^\s*(disallow|sitemap)\s*:(.*)$", re.IGNORECASE)
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
@@ -119,7 +121,7 @@ SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 NOINDEX_TOKENS = {"noindex", "none"}
 # Attributes that make the browser fetch a resource; <img> is left out (see above).
 RESOURCE_ATTRS = {
-    "link": ("href",), "script": ("src",), "iframe": ("src",), "object": ("data",), "embed": ("src",),
+    "link": ("href",), "script": ("src", "href", "xlink:href"), "iframe": ("src",), "object": ("data",), "embed": ("src",),
     "video": ("src", "poster"), "audio": ("src",), "source": ("src", "srcset"), "track": ("src",),
     "use": ("href", "xlink:href"), "image": ("href", "xlink:href"), "base": ("href",),
 }
@@ -177,7 +179,8 @@ class IndexingRules:
 class Rules:
     avisos: dict[str, str]
     ai_notice_paths: list[str] = field(default_factory=list)
-    script_allowed_paths: list[str] = field(default_factory=list)
+    # Pages that get the calculator policy (PDL-57).
+    calc_page_paths: list[str] = field(default_factory=list)
     ai_notice_body_class: str = ""
     feed: FeedRules | None = None
     dose: re.Pattern[str] | None = None
@@ -221,7 +224,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             avisos={"publico": avisos["publico"], "curadoriaIA": avisos["curadoriaIA"],
                     "julgamentoClinico": avisos["julgamentoClinico"]},
             ai_notice_paths=list(paths["aiNoticePaths"]),
-            script_allowed_paths=list(paths["scriptAllowedPaths"]),
+            calc_page_paths=list(paths["calcPagePaths"]),
             ai_notice_body_class=str(paths["aiNoticeBodyClass"]),
             feed=FeedRules(str(feed["siteUrl"]).rstrip("/"), str(feed["path"]), int(feed["limite"])),
             dose=re.compile("|".join(f"(?:{p})" for p in doses["patterns"]), re.IGNORECASE),
@@ -253,17 +256,17 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
 
 
 def check_calc_paths(rules: Rules) -> None:
-    """Every script page sits under a calculator header rule, so the page list and `_headers` cannot drift (PDL-57)."""
+    """Every calculator page sits under a calculator header rule, so the page list and `_headers` cannot drift (PDL-57)."""
     for p in rules.calc_header_paths:
         if not (p.startswith("/") and p.endswith("/*") and p.count("*") == 1 and ":" not in p):
             raise SetupError(f"site-check.json: calcHeaderPaths entry {p!r} must be /<path>/*")
     for k, v in rules.fixture_header_alias.items():
         if not (k.endswith("/") and v.endswith("/") and not k.startswith("/") and not v.startswith("/")):
             raise SetupError(f"site-check.json: fixtureHeaderAlias {k!r} -> {v!r} must be relative folders")
-    for glob in rules.script_allowed_paths:
+    for glob in rules.calc_page_paths:
         url = "/" + alias(glob, rules)
         if not any(url.startswith(p[:-1]) for p in rules.calc_header_paths):
-            raise SetupError(f"site-check.json: scriptAllowedPaths entry {glob!r} is under no calcHeaderPaths rule")
+            raise SetupError(f"site-check.json: calcPagePaths entry {glob!r} is under no calcHeaderPaths rule")
 
 
 def alias(rel: str, rules: Rules) -> str:
@@ -298,7 +301,9 @@ class PageParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.text: list[str] = []
         self.robots: list[str] = []
-        self.scripts = 0
+        # Every <script> as [src or None, has an href, inline text] (PDL-173).
+        self.scripts: list[list] = []
+        self._in_script = False
         self.sitemap_link = False
         # Link-preview tags (PDL-121): first value of each og:* property and twitter:* name.
         self.og: dict[str, str] = {}
@@ -326,9 +331,11 @@ class PageParser(HTMLParser):
         return any(i for _, _, i in self._stack)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        a = {k.lower(): (v or "") for k, v in attrs}
+        # A repeated attribute counts once, with its first value, as in a browser.
+        a = {k.lower(): (v or "") for k, v in reversed(attrs)}
         if tag == "script":
-            self.scripts += 1
+            self.scripts.append([a.get("src"), "href" in a or "xlink:href" in a, ""])
+            self._in_script = True
         if tag == "meta" and a.get("name", "").strip().lower() == "robots" and not self._inert():
             self.robots.append(a.get("content", ""))
         if tag == "meta" and not self._inert():
@@ -367,6 +374,8 @@ class PageParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "style":
             self._in_style = False
+        if tag == "script":
+            self._in_script = False
         if tag == "title":
             self._title_open = False
         for i in range(len(self._stack) - 1, -1, -1):
@@ -377,6 +386,8 @@ class PageParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._in_style:
             self.external.extend(css_external(data))
+        if self._in_script:
+            self.scripts[-1][2] += data
         if self._title_open and self.title is not None:
             self.title += data
         if not self._hidden():
@@ -447,6 +458,31 @@ def check_robots_meta(rel: str, tokens: set[str], loc: str | None, canonical: li
     return out
 
 
+def check_scripts(rel: str, scripts: list[list], dist: Path | None) -> list[Finding]:
+    """Each <script> is a file of the site itself (PDL-173, ADR-0008). Another origin is a third-party finding already."""
+    out = []
+    for src, has_href, body in scripts:
+        if not (src or "").strip():
+            out.append(Finding(rel, "inline <script> (no src); ADR-0008 allows only files of the site"))
+            continue
+        if body.strip():
+            out.append(Finding(rel, f"<script src={src!r}> has an inline body too"))
+        if has_href:
+            out.append(Finding(rel, f"<script src={src!r}> has an href, which an SVG script loads instead"))
+        if dist is not None and not is_external(src) and not in_build(rel, src, dist):
+            out.append(Finding(rel, f"<script>: {src} is not a file in the build"))
+    return out
+
+
+def in_build(rel: str, url: str, dist: Path) -> bool:
+    """`url`, as the page `rel` names it, is a file under `dist` (query and fragment ignored)."""
+    target = urlsplit(urljoin(f"http://site/{rel}", url.strip()))
+    if (target.scheme, target.netloc) != ("http", "site"):
+        return False
+    path = (dist / unquote(target.path).lstrip("/")).resolve()
+    return path.is_relative_to(dist.resolve()) and path.is_file()
+
+
 def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, loc: str | None = None) -> list[Finding]:
     """One page; `loc` is its sitemap URL when the switch is on and the sitemap lists it."""
     parser = PageParser(rules.ai_notice_body_class)
@@ -478,8 +514,7 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, lo
             out.append(Finding(rel, "error-report link outside a published edition"))
     for url in parser.external:
         out.append(Finding(rel, f"third-party request: {url}"))
-    if parser.scripts and not matches(rel, rules.script_allowed_paths):
-        out.append(Finding(rel, f"{parser.scripts} <script> element(s) outside the calculators"))
+    out.extend(check_scripts(rel, parser.scripts, dist))
     if parser.sitemap_link:
         out.append(Finding(rel, 'has <link rel="sitemap">'))
     return out
@@ -628,15 +663,11 @@ def csp_directives(policy: str) -> dict[str, list[str]]:
     return out
 
 
-def csp_blocks_scripts(policy: str) -> bool:
-    """`script-src 'none'`, and no `script-src-elem` or `-attr` that loosens it."""
-    sources = {k: v for k, v in csp_directives(policy).items() if k in CSP_SCRIPT_DIRECTIVES}
-    return sources.get("script-src") == ["'none'"] and all(v == ["'none'"] for v in sources.values())
+def policy_problem(policy: str, calc: bool) -> str | None:
+    """Why `policy` is not the calculator policy (PDL-57) or the site policy (PDL-173), or None.
 
-
-def calc_policy_problem(policy: str) -> str | None:
-    """Why `policy` is not the calculator policy (PDL-57), or None: site scripts only, no
-    inline script, no connection, no form submission, no violation report sent out."""
+    Both run the site's own scripts only: no inline script, no other host, no violation
+    report sent out. A calculator page also makes no connection and submits no form."""
     d = csp_directives(policy)
     if d.get("script-src") != ["'self'"]:
         return "script-src is not exactly 'self'"
@@ -644,9 +675,10 @@ def calc_policy_problem(policy: str) -> str | None:
         return "script-src-elem is not 'self'"
     if d.get("script-src-attr", ["'none'"]) != ["'none'"]:
         return "script-src-attr is not 'none'"
-    if d.get("connect-src") != ["'none'"]:
-        return "connect-src is not 'none'"
-    if d.get("form-action") != ["'none'"]:
+    connect = "'none'" if calc else "'self'"
+    if d.get("connect-src") != [connect]:
+        return f"connect-src is not {connect}"
+    if calc and d.get("form-action") != ["'none'"]:
         return "form-action is not 'none'"
     if "report-uri" in d or "report-to" in d:
         return "it sends violation reports"
@@ -660,19 +692,18 @@ def page_url(rel: str, rules: Rules) -> str:
 
 
 def check_page_headers(rel: str, header_rules: list[HeaderRule], rules: Rules) -> list[Finding]:
-    """The CSP and HSTS this page gets (PDL-57): the calculator policy on a script page, script-src 'none' elsewhere."""
+    """The CSP and HSTS this page gets: the calculator policy (PDL-57) or, elsewhere, the site policy (PDL-173)."""
     url = page_url(rel, rules)
     headers = effective_headers(header_rules, url)
     policies = csp_policies(headers.get("content-security-policy", []))
     out: list[Finding] = []
-    if matches(rel, rules.script_allowed_paths):
-        if not policies:
-            out.append(Finding(rel, f"no Content-Security-Policy for {url}"))
-        for p in policies:
-            if why := calc_policy_problem(p):
-                out.append(Finding(rel, f"Content-Security-Policy for {url} is not the calculator policy: {why}"))
-    elif not any(csp_blocks_scripts(p) for p in policies):
-        out.append(Finding(rel, f"no Content-Security-Policy with script-src 'none' for {url}"))
+    calc = matches(rel, rules.calc_page_paths)
+    if not policies:
+        out.append(Finding(rel, f"no Content-Security-Policy for {url}"))
+    for p in policies:
+        if why := policy_problem(p, calc):
+            kind = "calculator" if calc else "site"
+            out.append(Finding(rel, f"Content-Security-Policy for {url} is not the {kind} policy: {why}"))
     if not any(hsts_ok(v) for v in headers.get("strict-transport-security", [])):
         out.append(Finding(rel, f"no Strict-Transport-Security with max-age >= {HSTS_MIN_AGE} "
                                 f"and includeSubDomains for {url}"))
@@ -699,7 +730,7 @@ def check_calc_rules(header_rules: list[HeaderRule], calc_paths: list[str]) -> l
             out.append(Finding("_headers", f"rule {rule.pattern} needs one detach, then one Content-Security-Policy"))
         for value in sets:
             for p in csp_policies([value]):
-                if why := calc_policy_problem(p):
+                if why := policy_problem(p, calc=True):
                     out.append(Finding("_headers", f"rule {rule.pattern}: not the calculator policy: {why}"))
     return out
 
@@ -748,8 +779,11 @@ def check_headers(dist: Path, site_rules: Rules | None = None) -> list[Finding]:
                 out.append(Finding("_headers", f"no X-Robots-Tag with noindex on {p}"))
     elif "noindex" not in robots_tokens(root):
         out.append(Finding("_headers", "no X-Robots-Tag with noindex on /*"))
-    if not any(csp_blocks_scripts(v) for v in root.get("content-security-policy", [])):
-        out.append(Finding("_headers", "no Content-Security-Policy with script-src 'none' on /*"))
+    policies = csp_policies(root.get("content-security-policy", []))
+    if not policies:
+        out.append(Finding("_headers", "no Content-Security-Policy on /*"))
+    out.extend(Finding("_headers", f"rule /*: not the site policy: {why}")
+               for p in policies if (why := policy_problem(p, calc=False)))
     if not any(hsts_ok(v) for v in root.get("strict-transport-security", [])):
         out.append(Finding("_headers", f"no Strict-Transport-Security with max-age >= {HSTS_MIN_AGE} "
                                        "and includeSubDomains on /*"))

@@ -1,0 +1,70 @@
+---
+import type { GetStaticPaths } from "astro";
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import AvisoIA from "../../components/AvisoIA.astro";
+import Categoria from "../../components/Categoria.astro";
+import ComDoses from "../../components/ComDoses.astro";
+import FiltroCategorias from "../../components/FiltroCategorias.astro";
+import Base from "../../layouts/Base.astro";
+import { CATEGORIAS, itensDaCategoria, lerItensCorpo, type Categoria as Id, type ItemCategoria } from "../../lib/categorias";
+import { formatarData } from "../../lib/format";
+
+// One page per category (PDL-92), built even with no item so its address is
+// stable. It does not opt in to indexing: noindex, and not in the sitemap.
+export const getStaticPaths = (async () => {
+  const publicadas = await getCollection("posts", ({ data }) => data.status === "publicado");
+  const edicoes = await Promise.all(
+    publicadas.map(async (edicao) => ({
+      edicao,
+      itens: lerItensCorpo((await render(edicao)).remarkPluginFrontmatter["itensCorpo"]),
+    })),
+  );
+  return (Object.keys(CATEGORIAS) as Id[]).map((categoria) => ({
+    params: { categoria },
+    props: { categoria, itens: itensDaCategoria(categoria, edicoes) },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  categoria: Id;
+  itens: ItemCategoria<CollectionEntry<"posts">>[];
+}
+
+const { categoria, itens } = Astro.props;
+const { plural } = CATEGORIAS[categoria];
+const titulo = plural.charAt(0).toUpperCase() + plural.slice(1);
+---
+
+<Base title={titulo}>
+  <div class="abertura" slot="abertura">
+    <h1>{titulo}</h1>
+    <p class="olho">
+      {itens.length} {itens.length === 1 ? "item" : "itens"}
+    </p>
+  </div>
+  <AvisoIA />
+  <FiltroCategorias atual={categoria} />
+  {
+    itens.length === 0 ? (
+      <p>Nenhum item nesta categoria ainda.</p>
+    ) : (
+      <ul class="itens-categoria">
+        {itens.map((i) => (
+          <li>
+            <Categoria categoria={categoria} />
+            <h2>
+              <a href={i.href}><ComDoses texto={i.titulo} /></a>
+            </h2>
+            <p class="meta">
+              {formatarData(i.edicao.data.data)}
+              <a href={`/edicoes/${i.edicao.id}/`}><ComDoses texto={i.edicao.data.titulo} /></a>
+            </p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  <p>
+    <a class="voltar" href="/">Voltar para as edições</a>
+  </p>
+</Base>

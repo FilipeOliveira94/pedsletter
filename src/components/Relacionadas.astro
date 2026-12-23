@@ -1,0 +1,38 @@
+---
+// Related editions at the end of a published edition (PDL-92), chosen at build
+// time. Renders nothing when no other edition shares a tag or a category.
+import { getCollection, type CollectionEntry } from "astro:content";
+import { formatarData, formatarDiaSemana } from "../lib/format";
+import { relacionadas } from "../lib/relacionadas";
+import ComDoses from "./ComDoses.astro";
+import Contagem from "./Contagem.astro";
+
+interface Props {
+  edicao: CollectionEntry<"posts">;
+}
+
+const lista = relacionadas(Astro.props.edicao, await getCollection("posts"));
+---
+
+{
+  lista.length > 0 && (
+    <section class="relacionadas" aria-labelledby="relacionadas-titulo">
+      <h2 class="secao-titulo" id="relacionadas-titulo">Relacionadas</h2>
+      <ul>
+        {lista.map((e) => (
+          <li class="cartao">
+            <div class="miolo">
+              <h3>
+                <a href={`/edicoes/${e.id}/`}><ComDoses texto={e.data.titulo} /></a>
+              </h3>
+              <p class="meta">
+                {formatarData(e.data.data)} · {formatarDiaSemana(e.data.data)}
+              </p>
+              <Contagem artigos={e.data.artigos} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

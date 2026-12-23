@@ -32,6 +32,12 @@ output that:
 - the link-preview tags (PDL-121): the published edition has its title, the
   AI prefix before its summary with the dose marked and the markup escaped;
   the withdrawn page and the home keep the default text;
+- each category page lists its items, newest edition first, with badge, date,
+  edition and a link to an anchor that exists; the empty one says so; the home
+  and the category pages link each category that has items (PDL-92);
+- "Relacionadas" ends a published edition with the expected editions in order,
+  at most three, and is absent when nothing is shared or the edition is
+  withdrawn; no page shows a tag (PDL-92);
 - the calculator page template (PDL-56) on the demo fixture page: the five
   sections in order as static HTML, the example from its cases.json case, the
   reference links with the date consulted, each section closed by default; the
@@ -222,10 +228,97 @@ def check_calculator_page(dist: Path, avisos: dict[str, str]) -> list[str]:
     return out
 
 
+def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) -> list[str]:
+    """Category pages, the home filter and "Relacionadas" (PDL-92)."""
+    out: list[str] = []
+
+    def need(cond: bool, message: str) -> None:
+        if not cond:
+            out.append(message)
+
+    def read(rel: str) -> str:
+        path = dist / rel / "index.html"
+        need(path.is_file(), f"{rel}/index.html missing")
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    # Item links in order: newest edition first. an item that matches no
+    # body section (2026-11-06, 2026-11-16's alert) links to its edition; the withdrawn item is absent.
+    expected = {
+        "artigo": ("Artigo", ["2026-11-16-resumo/#Item-1", "2026-11-13-resumo/#Item-1", "2026-11-11-resumo/#Item-2",
+                              "2026-11-09-resumo/#Item-1", "2026-11-06-resumo/"]),
+        "alerta": ("Alerta", ["2026-11-16-resumo/", "2026-11-11-resumo/#Item-1"]),
+        "diretriz": ("Diretriz", ["2026-11-04-resumo/#Item-1"]),
+        "noticia": ("Notícia", []),
+    }
+    filled = [c for c, (_, links) in expected.items() if links]
+    for cat, (label, links) in expected.items():
+        page = read(f"categorias/{cat}")
+        rows = re.findall(r"<li>(.*?)</li>", region(page, '<ul class="itens-categoria">', "</ul>"), re.S)
+        got = [m.group(1) for r in rows if (m := re.search(r'<h2>\s*<a href="/edicoes/([^"]*)"', r))]
+        need(got == links and len(rows) == len(links), f"categorias/{cat}: items {got}, expected {links}")
+        for row, link in zip(rows, links):
+            edition, _, anchor = link.partition("/")
+            y, m_, d = edition[:10].split("-")
+            need(f'<span class="cat-rotulo">{label}</span>' in row, f"categorias/{cat}: {link} has no badge")
+            need(f"{d}/{m_}/{y}" in row, f"categorias/{cat}: {link} has no edition date")
+            need(re.search(rf'<p class="meta">.*<a href="/edicoes/{edition}/">\s*Edição de teste', row, re.S) is not None,
+                 f"categorias/{cat}: {link} does not name its edition")
+            if anchor:
+                need(f'id="{anchor[1:]}"' in read(f"edicoes/{edition}"), f"categorias/{cat}: anchor {link} missing")
+        need(("Nenhum item nesta categoria ainda." in page) == (not links), f"categorias/{cat}: empty message wrong")
+        need('<meta name="robots" content="noindex, nofollow">' in page, f"categorias/{cat}: noindex missing")
+        for notice in avisos["publico"], avisos["curadoriaIA"], avisos["julgamentoClinico"]:
+            need(notice in page, f"categorias/{cat}: notice missing: {notice!r}")
+        nav = region(page, '<nav class="filtro"', "</nav>")
+        need(sorted(re.findall(r'href="/categorias/(\w+)/"', nav)) == sorted(filled), f"categorias/{cat}: filter links wrong")
+        need("<details" not in nav, f"categorias/{cat}: filter is closed")
+        need(re.findall(r'href="/categorias/(\w+)/" aria-current="page"', nav) == ([cat] if links else []),
+             f"categorias/{cat}: current category not marked")
+    rows_html = region(read("categorias/artigo"), '<ul class="itens-categoria">', "</li>")
+    texts, ok = dose_marks(rows_html, mark)
+    need(texts == ["5 mg/kg", "20 mg/kg/dia"] and ok, f"categorias/artigo: dose marks {texts}")
+
+    home = (dist / "index.html").read_text(encoding="utf-8")
+    nav = region(home, '<nav class="filtro"', "</nav>")
+    need(sorted(re.findall(r'href="/categorias/(\w+)/"', nav)) == sorted(filled), "home: category filter links wrong")
+    need("5 artigos" in nav and "2 alertas" in nav and "1 diretriz" in nav, "home: category filter counts wrong")
+    need("<details" in nav and re.search(r"<details[^>]*\sopen", nav) is None, "home: category filter is not closed")
+    need(home.index('id="edicoes-titulo"') < home.index('<nav class="filtro"') < home.index('<ul class="edicoes">'),
+         "home: category filter is not on the editions line")
+
+    # Related: tags (case and accents ignored) before categories before date.
+    related = {
+        "2026-11-16": ["2026-11-11", "2026-11-13", "2026-11-06"],
+        "2026-11-09": ["2026-11-16", "2026-11-13", "2026-11-11"],
+        "2026-11-04": [],
+        "2026-11-18": [],
+    }
+    for day, expected_days in related.items():
+        page = read(f"edicoes/{day}-resumo")
+        part = region(page, '<section class="relacionadas"', "</section>")
+        got = re.findall(r'href="/edicoes/(\d{4}-\d\d-\d\d)-resumo/"', part)
+        need(got == expected_days, f"edicoes/{day}: related {got}, expected {expected_days}")
+        need(bool(part) == bool(expected_days), f"edicoes/{day}: empty Related section")
+        if part:
+            need(re.match(r"\s*</article>", page[page.find(part) + len(part):]) is not None,
+                 f"edicoes/{day}: Related does not end the edition")
+    texts, ok = dose_marks(region(read("edicoes/2026-11-09-resumo"), '<section class="relacionadas"', "</section>"), mark)
+    need(texts == ["20 mg/kg/dia"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
+
+    for path in sorted(dist.rglob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        for tag in ("marcador-tag-publicada", "Téste"):
+            need(tag not in text, f"{path.relative_to(dist)}: shows the tag {tag!r}")
+    sitemap = dist / "sitemap.xml"
+    need(not sitemap.is_file() or "/categorias/" not in sitemap.read_text(encoding="utf-8"),
+         "sitemap: lists a category page")
+    return out
+
+
 def check(dist: Path) -> list[str]:
     avisos = json.loads((ROOT / "src" / "config" / "avisos.json").read_text(encoding="utf-8"))
     mark = "confira no artigo"
-    out: list[str] = check_calculator_page(dist, avisos)
+    out: list[str] = check_calculator_page(dist, avisos) + check_categories_and_related(dist, avisos, mark)
 
     def need(cond: bool, message: str) -> None:
         if not cond:
@@ -251,7 +344,8 @@ def check(dist: Path) -> list[str]:
     need("http://exemplo.invalid" not in page, "edition: non-https URL rendered")
 
     # Raw HTML escaped.
-    need("<script" not in page, "edition: raw <script> rendered")
+    # The theme script of the layout is the only one (PDL-173).
+    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">'], "edition: raw <script> rendered")
     need("<img" not in page, "edition: raw <img> rendered")
     # A quoted <meta> attribute value is inert text (the og:description holds the
     # resumo, PDL-121), so only markup outside it counts as rendered.
@@ -416,7 +510,7 @@ def check(dist: Path) -> list[str]:
         return out
     feed_src = feed_path.read_text(encoding="utf-8")
     items = ET.fromstring(feed_src).findall("channel/item")
-    need(len(items) == 1, f"feed: {len(items)} items, expected 1")
+    need(len(items) == 6, f"feed: {len(items)} items, expected 6")
     if items:
         it = items[0]
         need(it.findtext("title") == f"Edição de teste de 16/11/2026: 20 mg/kg/dia ({mark}) em 120 crianças",

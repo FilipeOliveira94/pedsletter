@@ -5,7 +5,7 @@ from src/styles/site.css and checks every pair the pages use for text at 4.5:1
 (WCAG 2.2 AA, normal text) and for non-text marks (category glyphs, the focus
 ring, the wordmark's point) at 3:1. The dark tokens under
 `prefers-color-scheme` must equal the `[data-theme="dark"]` ones, so the
-system setting and F3-12's toggle never drift apart.
+system setting and the reader's choice (PDL-173) never drift apart.
 
 Run: make test
 """
@@ -46,6 +46,8 @@ MEDIA_DARK = {**LIGHT, **block(':root:not([data-theme="light"])')}
 TEXT_PAIRS = [
     ("texto", "fundo"), ("texto", "superficie"), ("suave", "fundo"), ("suave", "superficie"),
     ("destaque", "fundo"), ("destaque", "superficie"), ("capa-texto", "capa"), ("capa-suave", "capa"),
+    # Theme switch: the glyphs on the track, and the chosen one on the thumb (PDL-173).
+    ("capa-suave", "capa-fundo"), ("capa-texto", "capa-fundo"),
     *[(c, f"{c}-t") for c in CATEGORIES],
     *[(c, bg) for c in CATEGORIES for bg in ("fundo", "superficie")],  # card labels (PDL-156)
 ]
