@@ -1,17 +1,19 @@
 {
-  "_comment": "Reader feedback form (PDL-158): a Google Form that Filipe owns, opened by plain links; the site sends nothing. formUrl is the public responder address, never the /edit one. campos: the form's entry IDs of the three fields a link may fill in (Assunto, Página, 'Item, fonte ou artigo'). An ID survives an edit of the question and changes when the question is deleted and created again. The message, the publication question and the state are never filled in, so their IDs stay out. assuntos: the topics, word for word as in the form. scripts/site_check.py reads this file too.",
-  "formUrl": "https://docs.google.com/forms/d/e/PLACEHOLDER/viewform",
+  "_comment": "Reader feedback form (PDL-158): a Google Form that Filipe owns, opened by plain links; the site sends nothing. formUrl is the public responder address, never the /edit one. The first question, the topic, sends the reader to that topic's own questions, so the form asks for the page and the item once per topic. campos: the entry IDs a link may fill in. assunto is the topic; paginas is every 'Página' question (erro, comentario, sugestao, retirada); itens is every 'Item da edição' question (erro, comentario); fonte is 'Qual artigo ou fonte?'. An ID survives an edit of the question and changes when the question is deleted and created again. The messages, the publication question and the state are never filled in, so their IDs stay out. assuntos: the topics, word for word as in the form. scripts/site_check.py reads this file too.",
+  "formUrl": "https://docs.google.com/forms/d/e/1FAIpQLScZXzL_UP8ndiE8Q6MBIMrbyJrysB3av_0X7ySYe4Nd53zTQQ/viewform",
   "campos": {
-    "assunto": "entry.1",
-    "pagina": "entry.2",
-    "referencia": "entry.3"
+    "assunto": "entry.883330100",
+    "paginas": ["entry.1719710556", "entry.843935880", "entry.1089600471", "entry.1950324803"],
+    "itens": ["entry.1769805058", "entry.2122960375"],
+    "fonte": "entry.1688253209"
   },
   "assuntos": {
     "erro": "Erro em um resumo",
-    "comentario": "Comentário",
-    "sugestao": "Sugestão para o site",
-    "fonte": "Comentar ou sugerir uma fonte",
+    "comentario": "Comentário sobre um resumo",
     "artigo": "Sugerir artigo",
+    "fonte": "Comentar ou sugerir uma fonte",
+    "sugestao": "Problema ou sugestão sobre o site",
+    "retirada": "Pedir retirada ou exclusão",
     "outro": "Outro assunto"
   }
 }

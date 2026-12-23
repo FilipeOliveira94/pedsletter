@@ -5,18 +5,18 @@
 # scripts/site_check.py fails the build until it does. Branch previews keep
 # Cloudflare's default X-Robots-Tag: noindex. The RSS feed (/rss.xml, F1-08)
 # stays out of the index.
-# No JavaScript outside the calculators (AGENTS.md §5): /* sends
-# script-src 'none'. Cloudflare would join a second policy with it and the
-# browser enforces both, so /calculadoras/* comes after /* and detaches the /*
-# policy before setting its own (PDL-57): scripts from the site only, no
-# inline script, no connection and no form submission, so no typed value
-# leaves the browser. HSTS stays on every path. scripts/site_check.py checks
-# the policy every built page gets.
+# Scripts and connections from the site only, and no inline script, on every
+# page (ADR-0008, PDL-173). Cloudflare would join a second policy with the /*
+# one and the browser enforces both, so /calculadoras/* comes after /* and
+# detaches the /* policy before setting its own (PDL-57), which also allows no
+# connection and no form submission, so no typed value leaves the browser.
+# HSTS stays on every path. scripts/site_check.py checks the policy every
+# built page gets.
 # HSTS on pedsletter.com.br (PDL-81): one year, subdomains included, no
 # preload, so lowering max-age undoes it. Set here, not in the Cloudflare
 # dashboard, so it is versioned and site_check.py checks it.
 /*
-  Content-Security-Policy: script-src 'none'
+  Content-Security-Policy: script-src 'self'; script-src-attr 'none'; connect-src 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
   X-Robots-Tag: noindex, nofollow

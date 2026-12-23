@@ -72,7 +72,7 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
   - `generation`: the generation prompt, the collector, model choice.
   - `gate`: the grounding, number, link, dose and names validators, before the push and on the PR.
   - `clinical-math`: calculator math, reference values, chart data.
-  - `site-security`: CSP, any JavaScript on the site, third-party requests, data leaving the browser.
+  - `site-security`: CSP, calculator scripts, third-party requests, data leaving the browser.
 - **Hi areas:** content-rules, deploy, secrets, spend, personal-data, legal, agent-ci, generation, gate, clinical-math, site-security
 - **Release notes:** CHANGELOG.md, English
 - **Extra labels:** dependencies, github_actions, javascript
@@ -113,7 +113,7 @@ Indexing started on Filipe's decision of 2026-12-21, without review or associati
 ## 5. Architecture principles
 
 - Prefer the simple, static and reproducible solution.
-- Zero JavaScript outside the calculators; up to 30 kB gzip per island.
+- The site is static: no backend, no database, no server-side code and no paid service (ADR-0008). JavaScript is fine for what a reader does on the page (theme, sharing, search, calculators), in a few small scripts served by the site itself; a calculator island stays within 30 kB gzip. The content still reads without it. `make site-check` fails on an inline script or one from another origin.
 - The generation job checks each item before any push (F2-13). Format, link and duplicate validation runs again on the PR, outside the build, as required checks. Only valid files reach `main`.
 - Plain Markdown for editions. No MDX: AI-generated text breaks the build.
 - Indexing has a single site-wide switch (`indexavel`, exported by `src/config/site.ts` from `src/config/indexing.json`), on since PDL-86. A page is indexed only when the switch is on and the page opts in (`indexar` on `Base.astro`); any new page stays `noindex` until it opts in.

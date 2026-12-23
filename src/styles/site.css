@@ -1,8 +1,9 @@
 /* PedsLetter visual identity (F3-10). DESIGN.md records the system.
    Fonts are self-hosted (public/fonts, SIL OFL); nothing loads from another
    origin, and scripts/site_check.py fails a build that does.
-   Light and dark follow the system setting. The [data-theme] selectors are
-   the only hook for F3-12's toggle; nothing sets the attribute yet. */
+   Light and dark follow the system setting until the reader picks one in the
+   header (Tema.astro): public/tema.js sets data-theme on <html> to light,
+   dark or system. Without JavaScript there is no attribute and no control. */
 
 @font-face {
   font-family: "Literata";
@@ -55,6 +56,7 @@
   --capa-texto: #ffffff;
   --capa-suave: #e2d8f6;
   --capa-linha: #7f55cc;
+  --capa-fundo: #46209a;
   --foco: #f0377f;
 
   --artigo: #5b2bb8;
@@ -88,6 +90,7 @@
     --capa-texto: #f1ecfa;
     --capa-suave: #c9bedf;
     --capa-linha: #42306f;
+    --capa-fundo: #1a1131;
     --foco: #ff6fa6;
     --artigo: #c9adff;
     --artigo-t: #35265c;
@@ -102,29 +105,33 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"] {
-  --fundo: #120b20;
-  --superficie: #1a1229;
-  --texto: #f1ecfa;
-  --suave: #b3a8c9;
-  --linha: #2b1e4a;
-  --destaque: #c9adff;
-  --capa: #2b1e4a;
-  --capa-texto: #f1ecfa;
-  --capa-suave: #c9bedf;
-  --capa-linha: #42306f;
-  --foco: #ff6fa6;
-  --artigo: #c9adff;
-  --artigo-t: #35265c;
-  --diretriz: #6fd8c6;
-  --diretriz-t: #0f2e2b;
-  --alerta: #ffb77a;
-  --alerta-t: #3a2410;
-  --noticia: #ff8fba;
-  --noticia-t: #3b1427;
-  --marca-1: #c9adff;
-  --marca-ponto: #ff6fa6;
-  color-scheme: dark;
+/* A page chosen dark still prints in light colours. */
+@media not print {
+  :root[data-theme="dark"] {
+    --fundo: #120b20;
+    --superficie: #1a1229;
+    --texto: #f1ecfa;
+    --suave: #b3a8c9;
+    --linha: #2b1e4a;
+    --destaque: #c9adff;
+    --capa: #2b1e4a;
+    --capa-texto: #f1ecfa;
+    --capa-suave: #c9bedf;
+    --capa-linha: #42306f;
+    --capa-fundo: #1a1131;
+    --foco: #ff6fa6;
+    --artigo: #c9adff;
+    --artigo-t: #35265c;
+    --diretriz: #6fd8c6;
+    --diretriz-t: #0f2e2b;
+    --alerta: #ffb77a;
+    --alerta-t: #3a2410;
+    --noticia: #ff8fba;
+    --noticia-t: #3b1427;
+    --marca-1: #c9adff;
+    --marca-ponto: #ff6fa6;
+    color-scheme: dark;
+  }
 }
 
 .cat-artigo { --c: var(--artigo); --t: var(--artigo-t); }
@@ -238,6 +245,103 @@ main,
   fill: var(--marca-ponto);
   stroke: var(--capa);
   stroke-width: 2.5;
+}
+/* Theme switch (Tema.astro): three 44 px targets on one track, with a thumb
+   under the chosen one. The place of the thumb comes from data-theme, which
+   tema.js sets before the first paint; no attribute, no control. */
+.tema {
+  position: relative;
+  isolation: isolate;
+  display: none;
+  margin-left: auto;
+}
+:root[data-theme] .tema {
+  display: flex;
+}
+.tema::before,
+.tema::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+}
+.tema::before {
+  inset: 4px 0;
+  background: var(--capa-fundo);
+}
+.tema::after {
+  top: 8px;
+  left: 4px;
+  width: 36px;
+  height: 28px;
+  background: var(--capa-suave);
+}
+:root[data-theme="system"] .tema::after {
+  transform: translateX(44px);
+}
+:root[data-theme="dark"] .tema::after {
+  transform: translateX(88px);
+}
+.tema button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--capa-suave);
+  cursor: pointer;
+}
+.tema button:hover {
+  color: var(--capa-texto);
+}
+:root[data-theme="light"] .tema [data-tema="light"],
+:root[data-theme="system"] .tema [data-tema="system"],
+:root[data-theme="dark"] .tema [data-tema="dark"] {
+  color: var(--capa-fundo);
+}
+/* The pink ring reads at 2.2:1 on the light cover; the cover's text colour does not. */
+.tema button:focus-visible {
+  outline: 3px solid var(--capa-texto);
+  outline-offset: -1px;
+}
+.tema svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tema .cheio {
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tema::after {
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .tema button {
+    transition: color 120ms ease-out;
+  }
+}
+@media (forced-colors: active) {
+  .tema::before {
+    border: 1px solid ButtonBorder;
+  }
+  .tema::after {
+    background: Highlight;
+  }
+  :root[data-theme] .tema button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  .tema button:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 .principal ul {
   display: flex;
@@ -716,6 +820,132 @@ a.fontes-titulo {
   color: var(--capa-suave);
 }
 
+/* ---- Category filter, category pages and related editions (PDL-92) --- */
+.filtro {
+  margin: 1.25rem 0;
+}
+.filtro ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filtro a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.95rem 0 0.8rem;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: var(--t);
+  color: var(--c);
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.filtro a:hover {
+  text-decoration: underline;
+}
+.filtro a[aria-current] {
+  border-color: currentColor;
+}
+.filtro svg {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  fill: currentColor;
+}
+/* On the home the filter is closed, a quiet label on the line of "Edições",
+   so the editions lead the first screen. It opens below that line. */
+.edicoes-topo {
+  margin-bottom: 0.5rem;
+}
+.edicoes-topo .secao-titulo,
+.edicoes-topo .filtro {
+  margin: 0;
+}
+.edicoes-topo summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0.6rem 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.edicoes-topo summary:hover,
+.edicoes-topo [open] summary {
+  color: var(--texto);
+}
+.edicoes-topo ul {
+  padding: 0.25rem 0 0.5rem;
+}
+/* Side by side only where both fit, also with a larger browser font. */
+@media (min-width: 20rem) {
+  .edicoes-topo {
+    display: grid;
+  }
+  .edicoes-topo > * {
+    grid-area: 1 / 1;
+  }
+  .edicoes-topo .secao-titulo {
+    align-self: start;
+    line-height: 2.75rem;
+  }
+  .edicoes-topo summary {
+    margin-left: auto;
+  }
+}
+main > .itens-categoria {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.itens-categoria li {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--linha);
+}
+.itens-categoria h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+/* Padding, not a minimum height, gives one-line and longer links the same
+   spacing and at least 44 px. */
+.itens-categoria h2 a {
+  display: block;
+  padding: 0.6rem 0;
+  color: var(--texto);
+  text-decoration: none;
+}
+.itens-categoria h2 a:hover {
+  text-decoration: underline;
+}
+.itens-categoria .meta {
+  margin: 0;
+}
+.itens-categoria .meta a {
+  display: block;
+  padding: 0.6rem 0;
+}
+.relacionadas {
+  margin: 2.5rem 0 0;
+}
+.relacionadas > ul {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* ---- Desktop --------------------------------------------------------- */
 @media (min-width: 40rem) {
   .abertura h1 {
@@ -726,6 +956,11 @@ a.fontes-titulo {
   }
   .edicoes > li:first-child {
     grid-column: 1 / -1;
+  }
+}
+@media (min-width: 60rem) {
+  .relacionadas > ul {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -795,6 +1030,7 @@ a.fontes-titulo {
 
 /* Print shows every item with its source's address, and no list. */
 @media print {
+  :root[data-theme] .tema,
   .indice,
   .voltar-lista,
   .item-feedback,

@@ -42,7 +42,7 @@ export function feedbackLinks(o: OpcoesLinks) {
         const n = itens.findIndex((i) => node.tagName === "section" && node.properties?.["id"] === i.id);
         const item = itens[n];
         if (!item) continue;
-        const href = linkFeedback(o.feedback, { pagina, referencia: `Item ${n + 1}: ${o.marcar(item.titulo)}` });
+        const href = linkFeedback(o.feedback, { pagina, item: `Item ${n + 1}: ${o.marcar(item.titulo)}` });
         const link: HastNode = {
           type: "element",
           tagName: "a",

@@ -4,8 +4,9 @@ import { getCollection, render, type CollectionEntry } from "astro:content";
 import AvisoIA from "../../components/AvisoIA.astro";
 import Categoria from "../../components/Categoria.astro";
 import Contagem from "../../components/Contagem.astro";
+import Relacionadas from "../../components/Relacionadas.astro";
 import Base from "../../layouts/Base.astro";
-import { categoriaValida, type ItemCorpo } from "../../lib/categorias";
+import { lerItensCorpo } from "../../lib/categorias";
 import { LISTA_ID } from "../../markdown/categorize-items";
 import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
 import ComDoses from "../../components/ComDoses.astro";
@@ -38,21 +39,7 @@ const Content = renderizada?.Content;
 // The body's item sections, as src/markdown/categorize-items.ts found them
 // (F3-10): the list shows exactly these, with their anchors. An item that
 // matched a frontmatter entry carries its source (PDL-156).
-const brutos: unknown = renderizada?.remarkPluginFrontmatter["itensCorpo"];
-const itens: ItemCorpo[] = Array.isArray(brutos)
-  ? brutos.flatMap((i: Partial<ItemCorpo>) =>
-      typeof i?.id === "string" && /^Item-\d+$/.test(i.id) && typeof i.titulo === "string"
-        ? [
-            {
-              id: i.id,
-              titulo: i.titulo,
-              categoria: categoriaValida(i.categoria) ?? null,
-              artigo: Number.isInteger(i.artigo) && (i.artigo as number) >= 0 ? (i.artigo as number) : null,
-            },
-          ]
-        : [],
-    )
-  : [];
+const itens = lerItensCorpo(renderizada?.remarkPluginFrontmatter["itensCorpo"]);
 // Sources no item carries: listed after the items, so none is ever lost.
 const comItem = new Set(itens.map((i) => i.artigo));
 const soltas = artigos.filter((a, n) => !comItem.has(n) || !a.fonte.trim());
@@ -154,6 +141,7 @@ const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, e
             </p>
           </div>
         </div>
+        <Relacionadas edicao={edicao} />
       </article>
     </Base>
   )

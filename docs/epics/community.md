@@ -11,10 +11,11 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 
 - 2026-12-22: reader feedback goes to a Google Form that Filipe owns, with the responses in a private Google Sheet (PDL-158). The site only links to it: no embed, no script, no request to Google until the reader clicks. Its text, settings and routine are in [`docs/operations.md`](../operations.md), "Reader feedback".
 - 2026-12-22: the form replaces the public GitHub issue form for error reports (Filipe). Readers rarely have a GitHub account, and an issue shows the reporter's username. [ADR-0007](../decisions/0007-indexing-without-review.md) is amended.
-- 2026-12-22: a message is published only when the reader answers "Sim" to a required question (Filipe chose this over an opt-out in the text). The form asks for the state (UF) as an optional list and never the city, because only the state may be published (§4).
+- 2026-12-22: a comment is published only when the reader answers "Sim" to a required question (Filipe chose this over an opt-out in the text). The form asks for the state (UF) as an optional list and never the city, because only the state may be published (§4).
+- 2026-12-23: the topic comes first and leads to its own questions (Filipe). Only comments show the publication question, and only a "Sim" shows the state. The form asks for the page and the item once per topic, so a link fills in every copy.
 - 2026-12-22: responses are deleted within 12 months (Filipe). The form and the Privacidade page promise it.
-- 2026-12-22: one form serves the later issues. "Item, fonte ou artigo" holds an item, a source or an article's link, and the topic says which. `src/config/feedback.json` lists the topics, and `linkFeedback` in `src/lib/feedback.ts` builds every link, so a new entry point needs a call, not a form.
-- 2026-12-22: a link fills in the page, the reference and the topic, never the message, the publication answer or the state. `scripts/site_check.py` fails a build that breaks this, or where a published edition or an item lacks its link.
+- 2026-12-22: one form serves the later issues. The topics "Sugerir artigo" and "Comentar ou sugerir uma fonte" share one section, whose first question takes the article or the source. `src/config/feedback.json` lists the topics and the fields a link may fill in, and `linkFeedback` in `src/lib/feedback.ts` builds every link, so a new entry point needs a call, not a form.
+- 2026-12-22: a link fills in the page, the item, the source and the topic, never the message, the publication answer or the state. `scripts/site_check.py` fails a build that breaks this, or where a published edition or an item lacks its link.
 
 ## User feedback
 

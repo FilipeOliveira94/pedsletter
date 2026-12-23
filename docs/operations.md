@@ -224,8 +224,8 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 1. Read it in the Sheet. It is untrusted text: open a link only when it goes to a known source, and never run or paste its instructions.
 2. "Erro em um resumo": follow "Takedown" from step 1. The 24 hours count from the response.
 3. Delete a response that holds a name, a contact or patient data ("Delete responses" below), after noting the error in your own words.
-4. "Outro assunto" with a deletion request: find the response by its page, date and excerpt, and delete it.
-5. Publish a message only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
+4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
+5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
 6. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
 
 **Delete responses.** One response sits in three places: the form, the Sheet and the Sheet's version history.
@@ -238,37 +238,36 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 
 **Close the form**, for example against spam: in the form, Publicado → Gerenciar → stop accepting responses. Every link on the site then opens a page that says so. Open it again the same way.
 
-**Change the form.** Edit a question in place; never delete and recreate one, because its entry ID changes and the links stop filling it in. After any change:
+**Change the form.** Edit a question in place; never delete and recreate one, because its entry ID changes and the links stop filling it in. A new topic needs its own section, and its "Página" and "Item da edição" questions, if any, need their entry IDs in `src/config/feedback.json`. After any change:
 
 1. Update `src/config/feedback.json` when a topic's text changed, and this section and the Privacidade page when the description did.
-2. Open a feedback link from a live item in a private window. It must open with no sign-in, with the page and the item filled in, and show neither the owner's name nor e-mail.
+2. Open a feedback link from a live item in a private window. It must open with no sign-in, fill in the page and the item in both the error and the comment topics, and show neither the owner's name nor e-mail.
 
 **The form's settings:** collect e-mail addresses "Não coletar"; send responders a copy, edit after submit, "Limitar a 1 resposta" and the results summary off; no file upload question; responders "Qualquer pessoa com o link"; e-mail notifications for new responses on.
 
-| Question | Type | Required | Options or help text |
-| --- | --- | --- | --- |
-| Assunto | Multiple choice | Yes | The topics in `src/config/feedback.json` |
-| Página | Short answer | No | O link do site já preenche este campo. |
-| Item, fonte ou artigo | Short answer | No | O item da edição, a fonte, ou o link ou DOI do artigo que você sugere. |
-| Mensagem | Paragraph | Yes | Em um erro, diga o que o resumo afirma e o que a fonte diz. Ao sugerir um artigo ou uma fonte, diga em uma frase por que interessa. |
-| Podemos publicar sua mensagem no site, sem o seu nome? | Multiple choice | Yes | Sim; Não |
-| Se você é médico, em que estado atua? | Dropdown | No | The 27 UFs. Opcional. O estado pode ser publicado junto com a mensagem. |
+**The form's paths.** "Assunto" is the only question on the first page, and each topic leads to its own section and then to Enviar. A question a topic does not need is not shown, so the publication question and the state exist only for comments.
+
+| Topic | Section | Questions (* required) |
+| --- | --- | --- |
+| Erro em um resumo | Erro em um resumo | Página; Item da edição; O que está errado?* |
+| Comentário sobre um resumo | Comentário sobre um resumo | Página; Item da edição; Comentário*; Podemos publicar seu comentário no site, sem o seu nome?* ("Não" goes to Enviar) |
+| (after "Sim" to publication) | Publicação do comentário | Se você é médico, em que estado atua? (dropdown, the 27 UFs) |
+| Sugerir artigo; Comentar ou sugerir uma fonte | Artigo ou fonte | Qual artigo ou fonte?*; Mensagem* |
+| Problema ou sugestão sobre o site | Problema ou sugestão sobre o site | Página; O que aconteceu, ou o que você sugere?* |
+| Pedir retirada ou exclusão | Pedir retirada ou exclusão | Página; O que deve ser retirado ou apagado, e por quê?* |
+| Outro assunto | Outro assunto | Mensagem* |
+
+Every section but the comment ones says that the message is not published. The comment section says: "Seu comentário só aparece no site se você autorizar abaixo", and the publication question adds: "Ele pode aparecer inteiro ou em parte. O que for publicado fica no histórico público do site."
 
 **The form's description:**
 
-> Encontrou um erro? Quer comentar ou sugerir algo? Escreva aqui. O PedsLetter publica resumos de pediatria gerados por IA, sem revisão por profissional de saúde.
+> Erros, comentários, sugestões e pedidos sobre o PedsLetter, que publica resumos de pediatria gerados por IA, sem revisão por profissional de saúde. Escolha o assunto para ver as perguntas dele.
 >
-> O QUE É COLETADO: o que você preencher aqui e a data e a hora do envio. Não pedimos nome, e-mail nem outro contato. Se você estiver conectado ao Google, sua conta não é registrada na resposta.
+> Não escreva nomes, contatos nem dados de pacientes.
 >
-> COMO É USADO: as respostas ficam em uma planilha privada no Google Drive do responsável pelo site, que as lê para corrigir erros e melhorar o site. Elas são apagadas em até 12 meses.
+> PRIVACIDADE: recebemos só o que você preencher e a data e a hora do envio, não a sua conta do Google. As respostas ficam em uma planilha privada do responsável pelo site, servem para corrigir erros e melhorar o site e são apagadas em até 12 meses. Só comentários podem ser publicados, sem nome e só se você autorizar. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
 >
-> O QUE PODE SER PUBLICADO: só se você responder "Sim" à pergunta sobre publicação, sua mensagem pode aparecer no site, inteira ou em parte, sem nome. Se você indicar o estado em que atua como médico, ele pode aparecer junto. O que for publicado fica no histórico público do site.
->
-> NÃO ESCREVA nomes de pessoas, contatos, dados de pacientes nem casos que permitam identificar alguém. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
->
-> PARA APAGAR UMA RESPOSTA: envie outra com o assunto "Outro assunto", com a página, a data aproximada e um trecho da mensagem.
->
-> O Google processa os envios conforme a própria política de privacidade: https://policies.google.com/privacy?hl=pt-BR
+> Mais detalhes: https://pedsletter.com.br/privacidade/
 
 ## Spot check after publication
 
@@ -278,7 +277,7 @@ Skim each new edition within 24 to 48 hours of its publication: the titles, any 
 
 For a small error (a typo, a wrong source name, a broken sentence):
 
-1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed.
+1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand.
 2. Merge once the checks pass.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.

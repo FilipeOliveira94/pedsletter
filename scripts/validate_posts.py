@@ -17,9 +17,10 @@ Rules, from ADR-003 and the F2-01 acceptance:
 Reuse (F2-11), against every other edition in the folder with an earlier
 `data`: an item already used by a `publicado` edition is a warning; an item
 from a `retirado` edition is an error. A `retirado` edition is not checked.
-Items match by `url_keys`: the normalised URL, plus the DOI of a doi.org URL
-and the PMID of a PubMed URL. The collector (`pipeline/collect.py`) drops a
-candidate that matches any edition, published or withdrawn.
+Items match by `url_keys`: the normalised URL (an SBP one without its `nonce`),
+plus the DOI of a doi.org URL and the PMID of a PubMed URL. The collector
+(`pipeline/collect.py`) drops a candidate that matches any edition, published
+or withdrawn.
 
 Every error names the file and the field, for example
 `2026-12-01-resumo.md: artigos[2].url: missing`. The generation job (F2-12,
@@ -54,6 +55,7 @@ ITEM_TEXT_FIELDS = ("titulo", "fonte", "url", "tipo", "acesso")
 HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$")
 DOI_HOSTS = ("doi.org", "dx.doi.org")
 PUBMED_HOST = "pubmed.ncbi.nlm.nih.gov"
+SBP_DOMAIN = "sbp.com.br"
 PUBMED_PATH = re.compile(r"/0*(\d+)/?")  # fullmatch; leading zeros dropped
 
 
@@ -120,11 +122,24 @@ def check_url(url: str, sources: dict) -> str | None:
     return None
 
 
+def resolving_url(url: str, sources: dict) -> str:
+    """The URL on a host that resolves: an allowed URL on the bare domain of a `wwwOnly`
+    source moves to its `www.` host (PDL-152). Any other URL, a refused one included,
+    comes back unchanged, so `check_url` still refuses what it refused."""
+    if check_url(url, sources) is not None:
+        return url
+    parts = urlsplit(url)
+    if not any(e.get("wwwOnly") and e["domain"] == parts.hostname for e in sources["tier2"]):
+        return url
+    return url.replace(parts.netloc, f"www.{parts.hostname}", 1)  # the scheme never holds the host
+
+
 def url_keys(url: str) -> set[str]:
     """What identifies an item's source: the URL with a lowercase scheme and host,
     `dx.doi.org` read as `doi.org`, no fragment and no trailing slash (the query
-    stays); plus `doi:<lowercase DOI>` for a doi.org URL and `pmid:<n>` for a
-    PubMed page. Two items are the same source when their keys meet."""
+    stays, but for the `nonce` of an SBP download link, which changes from one
+    search to the next); plus `doi:<lowercase DOI>` for a doi.org URL and
+    `pmid:<n>` for a PubMed page. Two items are the same source when their keys meet."""
     try:
         parts = urlsplit(url.strip())
     except ValueError:
@@ -133,7 +148,10 @@ def url_keys(url: str) -> set[str]:
     if host in DOI_HOSTS:
         host = "doi.org"
     path = parts.path.rstrip("/")
-    keys = {urlunsplit((parts.scheme.lower(), host, path, parts.query, ""))}
+    query = parts.query
+    if host == SBP_DOMAIN or host.endswith("." + SBP_DOMAIN):
+        query = "&".join(p for p in query.split("&") if p.partition("=")[0] != "nonce")
+    keys = {urlunsplit((parts.scheme.lower(), host, path, query, ""))}
     if host == "doi.org" and path.startswith("/10."):
         keys.add("doi:" + unquote(path[1:]).lower())
     pmid = PUBMED_PATH.fullmatch(parts.path) if host == PUBMED_HOST else None

@@ -10,7 +10,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 ## Decisions
 
 - 2026-11-28: Astro with strict TypeScript on Cloudflare Pages, actions pinned by SHA, previews per branch (F1-01, PR #19). Markdown goes through Sätteri, and editions are plain Markdown, never MDX (AGENTS.md §5, §6).
-- 2026-11-28: zero JavaScript outside the calculators, with a CSP of `script-src 'none'` (F1-03, PR #22). A static search island (PDL-93) and a theme switch (PDL-173) each need an ADR amending AGENTS.md §5 first (both were F3-12).
+- 2026-11-28: zero JavaScript outside the calculators, with a CSP of `script-src 'none'` (F1-03, PR #22). Replaced on 2026-12-22 by ADR-0008 (below).
 - 2026-11-30: visual identity chosen with Filipe through `/impeccable`. The product brief is in [`PRODUCT.md`](../../PRODUCT.md) and the design system in [`DESIGN.md`](../../DESIGN.md) (F3-10, PR #96).
 - 2026-11-26 (D13): the domain moves to the public release, unless the main user asks for a stable address sooner.
 - 2026-12-19: Filipe lifted the dependency on PDL-49 and bought `pedsletter.com.br` at registro.br ahead of the public release. The registrant is the repository owner as an individual, not a health professional; the domain is the one allowed cost besides the API ([ADR-006](../decisions/0006-domain-registration.md), PDL-80).
@@ -18,6 +18,12 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-07: every page carries link-preview tags (Open Graph and a Twitter card) with one static image, `public/og.png`, rendered by hand from `scripts/og_image.html`. URLs are absolute under the feed's `siteUrl`, so the domain change moves them too. An edition's description is "Gerado por IA, sem revisão." and then its `resumo` with each dose marked, as Filipe chose; a withdrawn edition keeps the default text. `scripts/site_check.py` checks the tags (PDL-121). Checked on a phone after the merge: on WhatsApp for Android, the production home and the 2026-12-07 edition both show the card, and the edition's description opens with the AI warning ([#121 comment](https://github.com/FilipeOliveira94/pedsletter/issues/121#issuecomment-7500578870)).
 - 2026-12-22, Filipe: each of an item's four parts is a card of equal weight, and each source is linked once, by its name, at the end of its item. The edition-level "Fontes" list shows only a source that no item carries; no published edition has one. The page builds the block from the frontmatter, so the generated file format did not change (PDL-156).
 - 2026-12-22: `npm run build` passes `--force`. Astro keeps rendered Markdown in `node_modules/.astro` and does not notice a change in `src/markdown/`, so a cached build kept the old item bodies (PDL-156).
+- 2026-12-22, Filipe: the site stays static (no backend, database, server-side code or paid service), and JavaScript is fine for what a reader does on the page ([ADR-0008](../decisions/0008-static-site-with-javascript-for-reading.md)). `site_check.py` passes a `<script>` only when it is a file of the build with no inline body. `/*` sends `script-src 'self'; script-src-attr 'none'; connect-src 'self'`; the calculators keep their stricter policy.
+- 2026-12-22: a light, system and dark switch in the header of every page (PDL-173). `public/tema.js` is a plain file loaded in `<head>` without `defer`: Astro turns its own scripts into deferred modules, which would show the wrong theme first. The choice is the localStorage key `tema`; "system" removes it. The control is buttons, not radio inputs, because a calculator page has no input with a `name`.
+- 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
+- 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links those that have items. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
+- 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
+- 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
 
 ## User feedback
 
@@ -30,9 +36,13 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The redirects live in the Cloudflare dashboard, outside the repository; `make domain-check` is the only record that they still hold, and it runs by hand, not in CI. A lapsed domain takes the site down until the `pages.dev` Bulk Redirect is disabled (`docs/operations.md`).
 - The 404 page's canonical and `og:url` name `/404/`, a path that itself answers 404. Harmless while every page is `noindex`; PDL-86 should drop the canonical there before indexing.
 - registro.br publishes the registrant's name and the contact's e-mail on the domain record; `noindex` does not hide it (ADR-006).
+- The theme switch is tested in Chromium only. `make calc-browser` does not run Safari or a screen reader (PDL-173).
+- Cloudflare serves a calculator page at a percent-encoded address such as `/%63alculadoras/imc/` with the `/*` policy, because `_headers` matches the address as typed (read on the PDL-173 preview, 2026-12-22). There the page may connect to the site itself, still to no other host; its script makes no request, so no typed value leaves the browser. A double slash gets the calculator policy.
 - An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
+- A category page has no pagination. "Artigos" had 39 items on 2026-12-22 and grows about 12 a week; revisit at a few hundred (PDL-92).
+- Most editions share the `artigo` category, so an edition with no tag in common still shows three related ones, picked mostly by date (PDL-92).
 
 ## Risks
 
-- Any script or third-party request on the site (`hi:site-security`).
+- A CSP change, a calculator script or a third-party request on the site (`hi:site-security`).
 - The §4 notices must keep their wording and place through any redesign (`hi:content-rules`).

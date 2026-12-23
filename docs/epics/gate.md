@@ -13,14 +13,16 @@ Drops any generated item that is not grounded in its source, with deterministic 
 - 2026-11-29: the gate is deterministic, with no model call (F2-13, PR #33). Each item's URL and title must match one candidate or search result of the same run. A failing item is dropped and named in the run summary. With fewer items left than the minimum (3), no edition is opened.
 - 2026-11-29: the three-window Message Batch check moved from F2-13 to F2-17 (PR #34). A shortened year range in the source (`2000-21`) reads as both full years (F2-18, PR #35).
 - 2026-11-29: every dropped item is triaged as a correct or a wrong block. A wrong block becomes an issue with a fixture from that run (`docs/operations.md`, "Triage after each run").
+- 2026-12-22: a tier 2 `titulo` may carry the source title's numbers (PDL-153, ADR-004), after wrong blocks in #124 and #132. CI has no source title, so it names such a number in a note and does not check it; the job's check is the only automatic one (Filipe's choice, over publishing the source title in the frontmatter).
+- 2026-12-22: the link check follows a page's redirects and judges the page they end at (PDL-176). SBP sends its members-only documents to a login page: 11 of the 13 `/acervo/` pages sampled that day, and without the final slash the login comes only on the second redirect. A redirect that leaves the source list drops the item too, over passing it with a note (Filipe's choice): readers stay within ADR-001, and logins on other hosts are covered. The published URL stays the original one.
 
 ## Checks
 
 - Tier 1: every number in a summary appears in the abstract or the fetched text, whatever its separators (comma, dot, space, middle dot).
-- Tier 2: no numbers except dates.
+- Tier 2: no numbers except dates and, in `titulo` only, the numbers of the source's own title (the raw title of the search result that grounding matched). A date in that title, whatever its separator, gives only its year; a day and month alone ("30/11", "30 de novembro") give nothing.
 - Dose screen on every field, from the pattern list in `src/config/dose-patterns.json`. A dose passes only with an attribution phrase in the same sentence.
 - The F1-06 names check on every field.
-- Links: the DOI is registered at doi.org, the PMID resolves, and a tier 2 page on the allow list responds (one retry).
+- Links: the DOI is registered at doi.org, the PMID resolves, and a tier 2 page on the allow list responds (one retry). A redirect to a login page, off the source list, without a valid address or beyond 5 in a row drops the item, and no refused target is fetched.
 
 ## Reports
 
@@ -31,6 +33,10 @@ Drops any generated item that is not grounded in its source, with deterministic 
 - The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
 - `publications.aap.org` and `cdc.gov` answer 403 to a script (2026-11-29). The gate passes a 401 or 403 on those hosts and names it in the run summary, so a page there that has gone is not caught. In the job its URL must still be one of the run's search results.
 - Rounded counts ("3,6 milhões") and derived bounds ("6 a 11 anos") are correct blocks; F2-20 (PDL-47) asks the prompt to copy numbers as written.
+- A tier 2 `titulo` is compared by number, not meaning: "5 casos" passes when the source's title says "5 anos". The day in "November 30, 2026", the month in "11/2026" and both numbers of "30-11" or "30.11" (a range or a decimal), and a date with an unusual separator ("30|11|2026", "30, novembro 2026") still count as numbers of the source's title, and so does the 19 of "Covid-19" (only the all-capitals "COVID-19" reads as a name). A ratio that could be a day and month ("1/3") does not count, so a `titulo` with it drops. A dose the pattern list does not know ("2 jatos", "1 comprimido") passes there when the source's title has it (ADR-004).
+- A tier 2 title's number repeated in the edition's own `titulo` or `resumo` still stops the edition: those fields read only dates and the placed articles.
+- The login check reads the redirect's path. A login page still passes when it answers 200 with no redirect, sits under a name not on `links.loginSegments` (`/entrar`, `/acesso`, `/auth`), or is on a login subdomain of a source with a neutral path. On `publications.aap.org` and `cdc.gov`, a login that answers 401 or 403 after a redirect passes as refused.
+- The link check keeps no cookies, so a page that needs one to end its redirects drops.
 
 ## Risks
 

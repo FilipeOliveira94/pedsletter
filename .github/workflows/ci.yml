@@ -54,14 +54,14 @@ jobs:
       # PDL-53: each calculator island (runtime + definition) within 30 kB gzip.
       - run: make island-size
       - run: make build
-      # F1-03, PDL-86: indexing by the switch (sitemap, noindex, robots.txt, _headers), notices, no <script>.
+      # F1-03, PDL-86: indexing by the switch (sitemap, noindex, robots.txt, _headers), notices, scripts of the site only (ADR-0008).
       - run: make site-check
       # F1-04: the fixture editions, built apart into dist-fixtures/ (never
       # deployed), pass the same site check plus the edition-page checks.
       - run: make fixture-check
       # PDL-54: the <Calculator> fixture pages in Chromium, keyboard only, with
-      # axe and the calculator CSP; also drives the calculator pages of dist/ and
-      # checks that no other page there has a script (PDL-61).
+      # axe and the calculator CSP; also drives the calculator pages of dist/
+      # (PDL-61) and the theme switch on every kind of page (PDL-173).
       # One retry: a flaky apt or CDN download should not fail the required check.
       - run: npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
       - run: make calc-browser
@@ -80,7 +80,7 @@ jobs:
   # tier 2 numbers; names run in `authorship`). On a PR, the editions it adds or
   # changes also get the link checks and the number check against the abstract
   # fetched again from PubMed (network: doi.org, E-utilities and the ADR-001
-  # hosts only, no redirects followed). The merge commit's first parent is the
+  # hosts only, redirects followed only to ADR-001 hosts). The merge commit's first parent is the
   # base, so fetch-depth 2 is enough to list them. No secret.
   content:
     name: content

@@ -36,9 +36,10 @@ FORM = RULES.feedback
 
 def feedback(edition: str = "e1", item: str = "", *, base: str = FORM.form_url, **extra: str) -> str:
     """A feedback form link as the edition page renders it (PDL-158)."""
-    query = {"usp": "pp_url", FORM.page: f"{RULES.feed.site_url}/edicoes/{edition}/", **extra}
+    query = {"usp": "pp_url", **dict.fromkeys(FORM.pages, f"{RULES.feed.site_url}/edicoes/{edition}/")}
     if item:
-        query[FORM.reference] = item
+        query |= dict.fromkeys(FORM.items, item)
+    query |= extra
     return f'<p><a href="{html.escape(f"{base}?{urlencode(query)}")}">Comente</a></p>'
 
 
@@ -49,10 +50,12 @@ def section(n: int, link: str) -> str:
 # The feedback link of the edition e1.
 REPORT = feedback()
 
-HEADERS = """# comment
+# The policy of every other page, as public/_headers ships it (PDL-173, ADR-0008).
+SITE_POLICY = "script-src 'self'; script-src-attr 'none'; connect-src 'self'"
+HEADERS = f"""# comment
 /*
   X-Robots-Tag: noindex, nofollow
-  Content-Security-Policy: script-src 'none'
+  Content-Security-Policy: {SITE_POLICY}
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 """
 # The calculator rule as public/_headers ships it (PDL-57).
@@ -124,6 +127,7 @@ class SiteCheckTest(unittest.TestCase):
         self.write("robots.txt", ROBOTS)
         self.write(OG.image, "png")
         self.write(FEED, rss(item(1), item(2)))
+        self.write("_astro/a.js", "1")
         self.pages(1, 2)
 
     def pages(self, *ns):
@@ -189,22 +193,50 @@ class SiteCheckTest(unittest.TestCase):
         self.assertNotIn("sobre/index.html", [f.path for f in self.findings()])
 
     def test_ai_notice_path_glob(self):
-        rules = sc.Rules(RULES.avisos, ai_notice_paths=["index.html", "edicoes/*"], script_allowed_paths=[])
+        rules = sc.Rules(RULES.avisos, ai_notice_paths=["index.html", "edicoes/*"])
         self.write("edicoes/2026/x/index.html", page())
         found = sc.check(self.dist, rules)
         self.assertTrue(any(f.path == "edicoes/2026/x/index.html" and "AI notice" in f.message for f in found))
 
-    def test_script_fails(self):
-        self.write("sobre/index.html", page('<script type="module">1</script>'))
-        self.assertFails("sobre/index.html", "<script>")
+    # Scripts (PDL-173, ADR-0008): only a file of the site itself, on any page.
+    def test_own_scripts_pass_on_any_page(self):
+        self.write("tema.js", "1")
+        for tags in ('<script src="/tema.js"></script>', '<script src="/tema.js">\n  </script>',
+                     '<script src="/tema.js"></script><script type="module" src="/_astro/a.js?v=1#x"></script>',
+                     '<script src="../tema.js"></script>'):
+            with self.subTest(tags):
+                self.write("sobre/index.html", page(tags))
+                self.assertEqual(self.findings(), [])
 
-    def test_external_script_fails(self):
-        self.write("sobre/index.html", page(head='<meta name="robots" content="noindex"><script src="/a.js"></script>'))
-        self.assertFails("sobre/index.html", "<script>")
-
-    def test_script_allowed_under_calculator_path(self):
-        self.write("calculadoras/imc/index.html", page('<script type="module" src="/_astro/a.js"></script>'))
-        self.assertEqual(self.findings(), [])
+    def test_bad_scripts_fail_on_any_page(self):
+        cases = {
+            "<script>1</script>": "inline <script>",
+            '<script type="module">1</script>': "inline <script>",
+            '<script type="application/ld+json">{}</script>': "inline <script>",
+            "<script></script>": "inline <script>",
+            '<script src=""></script>': "inline <script>",
+            '<script src="/_astro/a.js">1</script>': "has an inline body too",
+            '<script src="/nope.js"></script>': "/nope.js is not a file in the build",
+            '<script src="/_astro/"></script>': "/_astro/ is not a file in the build",
+            '<script src="/../../etc/hostname"></script>': "is not a file in the build",
+            '<script src="/%2e%2e/%2e%2e/etc/hostname"></script>': "is not a file in the build",
+            '<script src="data:text/javascript,1"></script>': "is not a file in the build",
+            '<script src="https://x.example/a.js"></script>': "third-party request",
+            '<script src="//x.example/a.js"></script>': "third-party request",
+            # A browser keeps the first of two equal attributes.
+            '<script src="https://x.example/a.js" src="/_astro/a.js"></script>': "third-party request",
+            '<script src="/\\x.example/a.js"></script>': "third-party request",
+            '<script src="ht\ntps://x.example/a.js"></script>': "third-party request",
+            # An SVG script loads its href and ignores src.
+            '<svg><script src="/_astro/a.js" href="https://x.example/a.js"></script></svg>': "third-party request",
+            '<svg><script src="/_astro/a.js" xlink:href="data:text/javascript,1"></script></svg>': "has an href",
+        }
+        for rel in ("sobre/index.html", "calculadoras/imc/index.html"):
+            for tag, why in cases.items():
+                with self.subTest(rel=rel, tag=tag):
+                    self.write(rel, page(tag))
+                    self.assertFails(rel, why)
+            self.write(rel, page())
 
     def test_sitemap_file_fails(self):
         self.write("sitemap-index.xml", "<xml/>")
@@ -239,23 +271,41 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_without_robots_tag(self):
-        self.write("_headers", "/*\n  Content-Security-Policy: script-src 'none'\n" + HSTS)
+        self.write("_headers", "/*\n  Content-Security-Policy: " + SITE_POLICY + "\n" + HSTS)
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_robots_tag_on_other_path_only(self):
-        self.write("_headers", "/sobre/*\n  X-Robots-Tag: noindex\n/*\n  Content-Security-Policy: script-src 'none'\n" + HSTS)
+        self.write("_headers", "/sobre/*\n  X-Robots-Tag: noindex\n/*\n  Content-Security-Policy: " + SITE_POLICY + "\n" + HSTS)
         self.assertFails("_headers", "X-Robots-Tag")
 
     def test_headers_without_csp(self):
         self.write("_headers", "/*\n  X-Robots-Tag: noindex\n" + HSTS)
         self.assertFails("_headers", "Content-Security-Policy")
 
-    def test_headers_csp_with_weaker_script_src(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: default-src 'self'; script-src 'self'\n" + HSTS)
-        self.assertFails("_headers", "Content-Security-Policy")
+    def test_site_policy_weakened_fails(self):
+        cases = {
+            "unsafe-inline": (SITE_POLICY.replace("script-src 'self';", "script-src 'self' 'unsafe-inline';"),
+                              "script-src is not exactly 'self'"),
+            "host": (SITE_POLICY.replace("script-src 'self';", "script-src 'self' https://cdn.example;"),
+                     "script-src is not exactly 'self'"),
+            "no script-src": ("default-src 'self'; connect-src 'self'", "script-src is not exactly 'self'"),
+            "blocked": ("script-src 'none'", "script-src is not exactly 'self'"),
+            "script-src-elem": (SITE_POLICY + "; script-src-elem 'self' 'unsafe-inline'", "script-src-elem is not 'self'"),
+            "script-src-attr": (SITE_POLICY.replace("script-src-attr 'none'", "script-src-attr 'unsafe-inline'"),
+                                "script-src-attr is not 'none'"),
+            "no connect-src": (SITE_POLICY.replace("; connect-src 'self'", ""), "connect-src is not 'self'"),
+            "connect-src host": (SITE_POLICY + " https://x.example", "connect-src is not 'self'"),
+            "report-uri": (SITE_POLICY + "; report-uri https://r.example/", "it sends violation reports"),
+            "second policy": (SITE_POLICY + ", script-src 'none'", "script-src is not exactly 'self'"),
+        }
+        for name, (policy, why) in cases.items():
+            with self.subTest(name):
+                self.write("_headers", HEADERS.replace(SITE_POLICY, policy, 1))
+                self.assertFails("sobre/index.html", f"for /sobre/ is not the site policy: {why}")
+                self.assertFails("_headers", f"rule /*: not the site policy: {why}")
 
-    def test_headers_csp_with_more_directives_passes(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  content-security-policy: object-src 'none'; script-src 'none'\n" + HSTS)
+    def test_site_policy_extra_directive_passes(self):
+        self.write("_headers", HEADERS.replace(SITE_POLICY, "object-src 'none'; " + SITE_POLICY, 1))
         self.assertEqual(self.findings(), [])
 
     def test_headers_detach_on_subpath_fails(self):
@@ -267,35 +317,35 @@ class SiteCheckTest(unittest.TestCase):
                                          "rule /calculadoras/* detaches x-robots-tag with !",
                                          "rule /sobre/* detaches content-security-policy with !"])
         # The page under /sobre/ is left with no CSP at all.
-        self.assertFails("sobre/index.html", "no Content-Security-Policy with script-src 'none' for /sobre/")
+        self.assertFails("sobre/index.html", "no Content-Security-Policy for /sobre/")
 
     # The calculator policy, per page as Cloudflare applies _headers (PDL-57).
     def calc_page(self, rel="calculadoras/imc/index.html"):
         self.write(rel, page('<script type="module" src="/_astro/a.js"></script>'))
 
-    def test_pages_without_script_keep_script_none_and_hsts(self):
+    def test_each_page_gets_its_policy_and_hsts(self):
         self.calc_page()
         found = sc.check(self.dist, OFF)
         self.assertEqual(found, [])
         headers = sc.effective_headers(sc.parse_header_rules(HEADERS), "/sobre/")
-        self.assertEqual(headers["content-security-policy"], ["script-src 'none'"])
+        self.assertEqual(headers["content-security-policy"], [SITE_POLICY])
         self.assertEqual(headers["strict-transport-security"], ["max-age=31536000; includeSubDomains"])
         calc = sc.effective_headers(sc.parse_header_rules(HEADERS), "/calculadoras/imc/")
         self.assertEqual(calc["content-security-policy"], [CALC_POLICY])
         self.assertEqual(calc["strict-transport-security"], ["max-age=31536000; includeSubDomains"])
 
     def test_calc_rule_without_detach_fails(self):
-        # Cloudflare joins both policies and the browser enforces script-src 'none' too (PDL-54 finding).
+        # Cloudflare joins both policies (PDL-54 finding); the /* one is not the calculators'.
         self.calc_page()
         self.write("_headers", HEADERS.replace("  ! Content-Security-Policy\n", ""))
-        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: script-src is not exactly 'self'")
+        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: connect-src is not 'none'")
         self.assertFails("_headers", "does not detach the /* Content-Security-Policy first")
 
     def test_calc_rule_before_root_detaches_nothing(self):
         self.calc_page()
         base = HEADERS.replace(CALC_RULE, "")
         self.write("_headers", CALC_RULE + base)
-        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: script-src is not exactly 'self'")
+        self.assertFails("calculadoras/imc/index.html", "not the calculator policy: connect-src is not 'none'")
         self.assertFails("_headers", "comes before /*")
 
     def test_calc_policy_set_before_detach_fails(self):
@@ -342,13 +392,6 @@ class SiteCheckTest(unittest.TestCase):
         self.write("_headers", HEADERS.replace(CALC_RULE, ""))
         self.assertFails("calculadoras/imc/index.html", "not the calculator policy")
 
-    def test_script_page_elsewhere_still_fails(self):
-        # A page outside the calculator paths keeps script-src 'none' and fails with a script.
-        self.calc_page("sobre/index.html")
-        self.assertFails("sobre/index.html", "<script> element(s) outside the calculators")
-        self.assertEqual(sc.effective_headers(sc.parse_header_rules(HEADERS), "/sobre/")["content-security-policy"],
-                         ["script-src 'none'"])
-
     def test_fixture_page_takes_production_headers(self):
         self.calc_page("teste/calculadoras/demo/index.html")
         self.assertEqual(self.findings(), [])
@@ -363,9 +406,9 @@ class SiteCheckTest(unittest.TestCase):
                             for f in found), found)
 
     def test_page_without_any_csp_fails(self):
-        self.write("_headers", HEADERS.replace("  Content-Security-Policy: script-src 'none'\n", ""))
-        self.assertFails("sobre/index.html", "no Content-Security-Policy with script-src 'none' for /sobre/")
-        self.assertFails("index.html", "no Content-Security-Policy with script-src 'none' for /")
+        self.write("_headers", HEADERS.replace(f"  Content-Security-Policy: {SITE_POLICY}\n", ""))
+        self.assertFails("sobre/index.html", "no Content-Security-Policy for /sobre/")
+        self.assertFails("index.html", "no Content-Security-Policy for /")
 
     def test_hsts_detached_from_a_page_fails(self):
         self.write("_headers", HEADERS + "/sobre/*\n  ! Strict-Transport-Security\n")
@@ -394,7 +437,7 @@ class SiteCheckTest(unittest.TestCase):
     def test_csp_for_cli(self):
         headers = self.dist / "_headers"
         for url, want, code in (("/calculadoras/x/", CALC_POLICY, 0), ("/teste/calculadoras/demo/", CALC_POLICY, 0),
-                                ("/", "script-src 'none'", 0), ("/rss.xml", "script-src 'none'", 0)):
+                                ("/", SITE_POLICY, 0), ("/rss.xml", SITE_POLICY, 0)):
             with self.subTest(url):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
@@ -404,9 +447,9 @@ class SiteCheckTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(sc.main(["--csp-for", "/", str(headers)]), 1)
 
-    def test_calc_paths_config_must_cover_script_pages(self):
+    def test_calc_paths_config_must_cover_calculator_pages(self):
         for over, msg in (
-            ({"script_allowed_paths": ["calculadoras/*/index.html", "ferramentas/*/index.html"]}, "is under no calcHeaderPaths"),
+            ({"calc_page_paths": ["calculadoras/*/index.html", "ferramentas/*/index.html"]}, "is under no calcHeaderPaths"),
             ({"fixture_header_alias": {}}, "teste/calculadoras/*/index.html"),
             ({"calc_header_paths": ["/calculadoras/:id"]}, "must be /<path>/*"),
             ({"fixture_header_alias": {"/teste/": "/"}}, "must be relative folders"),
@@ -414,10 +457,6 @@ class SiteCheckTest(unittest.TestCase):
             with self.subTest(over):
                 with self.assertRaisesRegex(sc.SetupError, re.escape(msg)):
                     sc.check_calc_paths(dataclasses.replace(RULES, **over))
-
-    def test_headers_csp_script_src_elem_loosened_fails(self):
-        self.write("_headers", "/*\n  X-Robots-Tag: noindex\n  Content-Security-Policy: script-src 'none'; script-src-elem 'self'\n" + HSTS)
-        self.assertFails("_headers", "Content-Security-Policy")
 
     # HSTS (PDL-81): one year at least, subdomains included, on /*.
     def test_headers_without_hsts(self):
@@ -723,6 +762,18 @@ class SiteCheckTest(unittest.TestCase):
         self.write("sobre/index.html", page(feedback(**{"entry.999": "SP"})))
         self.assertFails("sobre/index.html", "fills in a field it must not")
 
+    def test_feedback_link_filled_in_for_some_topics_only(self):
+        for extra in ({FORM.pages[-1]: f"{RULES.feed.site_url}/edicoes/e2/"}, {FORM.items[-1]: "Item 2: B"}, {FORM.pages[0]: ""}):
+            with self.subTest(extra):
+                self.edition(section(1, feedback(item="Item 1: A", **extra)))
+                self.assertFails("edicoes/e1/index.html", "in some topics only")
+
+    def test_feedback_link_naming_a_source(self):
+        self.write("sobre/index.html", page(feedback(**{FORM.source: "Estudo com 5 mg/kg"})))
+        self.assertFails("sobre/index.html", "names a dose without the mark")
+        self.write("sobre/index.html", page(feedback(**{FORM.source: "Fonte fictícia"})))
+        self.assertEqual(self.findings(), [])
+
     def test_feedback_link_with_unknown_topic_or_no_page(self):
         self.write("sobre/index.html", page(feedback(**{FORM.topic: "Outra coisa"})))
         self.assertFails("sobre/index.html", "a topic the form does not have")
@@ -874,8 +925,8 @@ class SiteCheckTest(unittest.TestCase):
 
 ROBOTS_ON = f'<meta name="robots" content="{RULES.indexing.robots}">'
 ROBOTS_TXT_ON = f"{ROBOTS}\nSitemap: {SITE}/{RULES.indexing.sitemap}\n"
-HEADERS_ON = """/*
-  Content-Security-Policy: script-src 'none'
+HEADERS_ON = f"""/*
+  Content-Security-Policy: {SITE_POLICY}
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
   X-Robots-Tag: noindex, nofollow
@@ -1085,6 +1136,10 @@ class RealConfigTest(unittest.TestCase):
     def test_home_needs_ai_notice(self):
         self.assertIn("index.html", RULES.ai_notice_paths)
 
+    def test_category_pages_need_ai_notice(self):
+        # PDL-92: the walk applies the notice rule to every category page.
+        self.assertTrue(sc.matches("categorias/artigo/index.html", RULES.ai_notice_paths))
+
     def test_feed_config(self):
         # The final domain (PDL-81): RSS, og:url, og:image and canonical all read it.
         self.assertEqual(SITE, "https://pedsletter.com.br")
@@ -1096,7 +1151,7 @@ class RealConfigTest(unittest.TestCase):
 
     def test_shipped_headers_give_the_calculator_policy(self):
         # public/_headers as Cloudflare applies it (PDL-57): the calculator policy alone on a
-        # calculator page, script-src 'none' everywhere else, HSTS on both.
+        # calculator page, the site policy everywhere else (PDL-173), HSTS on both.
         text = (ROOT / "public" / "_headers").read_text(encoding="utf-8")
         rules = sc.parse_header_rules(text)
         calc = sc.effective_headers(rules, "/calculadoras/imc/")
@@ -1104,7 +1159,7 @@ class RealConfigTest(unittest.TestCase):
         for url in ("/", "/sobre/", "/edicoes/2026-12-21/", "/rss.xml", "/calculadoras"):
             with self.subTest(url):
                 h = sc.effective_headers(rules, url)
-                self.assertEqual(h["content-security-policy"], ["script-src 'none'"])
+                self.assertEqual(h["content-security-policy"], [SITE_POLICY])
                 self.assertTrue(sc.hsts_ok(h["strict-transport-security"][0]))
         self.assertTrue(sc.hsts_ok(calc["strict-transport-security"][0]))
         self.assertEqual(sc.check_calc_rules(rules, RULES.calc_header_paths), [])

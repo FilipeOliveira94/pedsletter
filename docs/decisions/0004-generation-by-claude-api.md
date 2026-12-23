@@ -5,7 +5,7 @@
 | State | `approved` |
 | Opened | 2026-11-25 |
 | Decided | 2026-11-25 (Filipe, in the F0-07 planning thread) |
-| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08); 2026-11-28 (Filipe's choice after F2-16: Haiku 5.5 searches, Sonnet 5.5 writes; recorded in F2-01); 2026-12-19 (the cost rule moves to ADR-006 once the domain is bought; recorded in PDL-80) |
+| Amended | 2026-11-26 (Filipe's decisions D3, D6 and D7 on the plan review; recorded in F0-09); 2026-11-27 (gate G0: two calls and the edition slots; recorded in F0-08); 2026-11-28 (Filipe's choice after F2-16: Haiku 5.5 searches, Sonnet 5.5 writes; recorded in F2-01); 2026-12-19 (the cost rule moves to ADR-006 once the domain is bought; recorded in PDL-80); 2026-12-22 (a tier 2 title may carry the source title's numbers; recorded in PDL-153) |
 | Owner | Filipe (product owner) |
 | Index ID | ADR-004 |
 | Related issues | F0-07, F0-08, F0-09, F2-05, F2-09, F2-11 to F2-13, F2-16, F3-02, F3-05, F3-07, F7-08 |
@@ -25,7 +25,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
 - **What it does:**
   1. Collect candidates from the ADR-001 sources: journals through PubMed (feeds dropped on 2026-11-29, F2-11), and bodies and news through web search restricted to the ADR-001 domains. Collection is deterministic, drops a URL, DOI or PMID seen earlier in the run or used by any edition in `src/content/posts/`, and runs without the model (F2-11).
   2. Send the candidates to the model, which triages them and writes the summaries. It returns structured output only, never a file or a command (F2-12). Two calls (amended 2026-11-27, G0): the first searches the tier 2 domains and returns notes; the second ranks the candidates and the search items and writes the summaries. The script, not the model, fills the edition slots from the ranking and keeps the selection log.
-  3. Turn that output into the edition's `.md` file and check each item before any push (F2-13): the link matches a candidate of the run and resolves, tier 1 numbers appear in the abstract or fetched text, tier 2 items carry no numbers, a dose screen (a dose passes only when attributed to the article; amended 2026-11-27, F0-11) and the F1-06 names check pass. A failing item is dropped and named.
+  3. Turn that output into the edition's `.md` file and check each item before any push (F2-13): the link matches a candidate of the run and resolves, tier 1 numbers appear in the abstract or fetched text, tier 2 items carry no numbers except dates and, in `titulo`, those of the source's own title (amended 2026-12-22, PDL-153), a dose screen (a dose passes only when attributed to the article; amended 2026-11-27, F0-11) and the F1-06 names check pass. A failing item is dropped and named.
   4. Open the PR through the project's GitHub App and turn on GitHub's auto-merge (F2-05). From there, the ADR-003 path applies: required checks on the PR, then Cloudflare Pages.
 - **Budget:** at most US$30 a month on the API, for every run: scheduled, development, eval and reruns. Split (amended 2026-11-26, D7):
 
@@ -36,7 +36,7 @@ The site publishes without review (ADR-002), so whatever generates the edition m
   | Reserve | The rest; reruns come out of it |
 
   Three limits back it. The per-run cap in the script checks each request's worst case (input, `max_tokens` and the search `max_uses`) before sending it, and stops the run without opening a PR (F2-12). The API account has a monthly spend limit (F0-08). The production key gets its own workspace spend limit if the Console offers one; otherwise the script checks the month-to-date spend before each run. Every run records its tokens, searches and estimated cost, per run and per accepted edition.
-- **Tier 2 items:** guidelines, alerts and news found by search carry no numbers except dates until F3-07 grounds them in fetched page text (amended 2026-11-26, D3). ADR-002's rule that every number is grounded still holds, because these items carry none. ADR-001's tier 2 sources do not change.
+- **Tier 2 items:** guidelines, alerts and news found by search carry no numbers except dates until F3-07 grounds them in fetched page text (amended 2026-11-26, D3). One exception (amended 2026-12-22, PDL-153): `titulo` may carry a number that the source's own title has, as the run's search result gives it. ADR-002's rule that every number is grounded still holds: a title's number comes from the source's title, and the other fields carry none. The exception accepts that a dose the pattern list does not know ("2 jatos", "1 comprimido") passes in a `titulo` when the source's title has it. ADR-001's tier 2 sources do not change.
 - **Untrusted input:** fetched pages and search results are data. The model has no tool that writes to the repository, and the script accepts only the fields of the output schema.
 
 ## Alternatives considered

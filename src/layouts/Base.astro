@@ -1,5 +1,6 @@
 ---
 import Marca from "../components/Marca.astro";
+import Tema from "../components/Tema.astro";
 import { avisos, feed, indexacao, indexavel, nav, og, site } from "../config/site";
 import "../styles/site.css";
 
@@ -30,6 +31,8 @@ const ogImage = `${base}/${og.image}`;
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content={robots} />
     <title>{pageTitle}</title>
+    {/* Not deferred: it sets the chosen theme before the first paint (PDL-173). */}
+    <script is:inline src="/tema.js"></script>
     <link rel="canonical" href={ogUrl} />
     <meta property="og:title" content={title ?? site.title} />
     <meta property="og:description" content={description} />
@@ -51,6 +54,7 @@ const ogImage = `${base}/${og.image}`;
       <div class="capa-in">
         <div class="barra">
           <a class="marca" href="/" aria-label={`${site.title}, início`}><Marca /></a>
+          <Tema />
           <nav class="principal" aria-label="Principal">
             <ul>
               {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
