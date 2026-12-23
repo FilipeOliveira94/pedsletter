@@ -637,6 +637,13 @@ main > ul {
   font-size: 0.9375rem;
   line-height: 1.6;
 }
+/* The space goes under the last line of subjects, not under the badge. */
+.item-cab .cat:has(+ .assuntos) {
+  margin-bottom: 0;
+}
+.item .assuntos + h2 {
+  margin-top: 0.5rem;
+}
 .assuntos li {
   display: inline;
 }
