@@ -699,7 +699,8 @@ main > ul {
   font-family: var(--sans);
   font-size: 0.9375rem;
 }
-.item-feedback a {
+.item-feedback a,
+.edicao-feedback a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

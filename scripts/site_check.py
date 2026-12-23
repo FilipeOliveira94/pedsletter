@@ -507,6 +507,9 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     if fb is None or feed is None:
         return []
     out: list[Finding] = []
+    edition = EDITION_PAGE.fullmatch(rel)
+    # An edition does not choose the topic for the reader (PDL-158).
+    allowed = {"usp", *fb.pages, *fb.items} | (set() if edition else {fb.topic, fb.source})
     found: list[tuple[str, str, str]] = []  # (item id, page, item named) of each well-formed link
     for href, item in parser.links:
         if not is_google_form(href):
@@ -516,7 +519,7 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
         values = dict(pairs)
         if base != fb.form_url:
             out.append(Finding(rel, "a link goes to another Google Form"))
-        elif len(values) != len(pairs) or set(values) - {"usp", fb.topic, *fb.pages, *fb.items, fb.source}:
+        elif len(values) != len(pairs) or set(values) - allowed:
             out.append(Finding(rel, "feedback link fills in a field it must not"))
         elif values.get(fb.topic, fb.topics[0]) not in fb.topics:
             out.append(Finding(rel, "feedback link names a topic the form does not have"))
@@ -528,7 +531,6 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, "feedback link names a dose without the mark"))
         else:
             found.append((item, at, named))
-    edition = EDITION_PAGE.fullmatch(rel)
     if parser.text_before_body is None:
         if edition and found:
             out.append(Finding(rel, "feedback link on a withdrawn edition"))

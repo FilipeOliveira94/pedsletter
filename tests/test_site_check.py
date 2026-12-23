@@ -768,6 +768,12 @@ class SiteCheckTest(unittest.TestCase):
                 self.edition(section(1, feedback(item="Item 1: A", **extra)))
                 self.assertFails("edicoes/e1/index.html", "in some topics only")
 
+    def test_edition_link_filling_in_the_topic_or_the_source(self):
+        for extra in ({FORM.topic: FORM.topics[0]}, {FORM.source: "Fonte fictícia"}):
+            with self.subTest(extra):
+                self.edition(section(1, feedback(item="Item 1: A", **extra)))
+                self.assertFails("edicoes/e1/index.html", "fills in a field it must not")
+
     def test_feedback_link_naming_a_source(self):
         self.write("sobre/index.html", page(feedback(**{FORM.source: "Estudo com 5 mg/kg"})))
         self.assertFails("sobre/index.html", "names a dose without the mark")

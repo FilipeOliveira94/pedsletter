@@ -241,7 +241,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 **Change the form.** Edit a question in place; never delete and recreate one, because its entry ID changes and the links stop filling it in. A new topic needs its own section, and its "Página" and "Item da edição" questions, if any, need their entry IDs in `src/config/feedback.json`. After any change:
 
 1. Update `src/config/feedback.json` when a topic's text changed, and this section and the Privacidade page when the description did.
-2. Open a feedback link from a live item in a private window. It must open with no sign-in, fill in the page and the item in both the error and the comment topics, and show neither the owner's name nor e-mail.
+2. Open a feedback link from a live item in a private window. It must open with no sign-in, fill in the page and the item in the error and the comment topics and the page in the site and the removal topics, and show neither the owner's name nor e-mail.
 
 **The form's settings:** collect e-mail addresses "Não coletar"; send responders a copy, edit after submit, "Limitar a 1 resposta" and the results summary off; no file upload question; responders "Qualquer pessoa com o link"; e-mail notifications for new responses on.
 
