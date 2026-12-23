@@ -995,11 +995,12 @@ main > .itens-categoria {
 }
 .fonte h3 a {
   display: block;
-  padding: 0.65rem 0 0.5rem;
-  text-decoration: none;
+  min-height: 44px;
+  padding: 0.65rem 0;
+  text-decoration-thickness: 1px;
 }
 .fonte h3 a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 .fonte p {
   margin: 0 0 0.4rem;

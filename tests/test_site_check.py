@@ -767,6 +767,14 @@ class SiteCheckTest(unittest.TestCase):
                 self.sources({0: source_entry(name, scope, domains, other)})
                 self.assertFails("fontes/index.html", f"source {name!r} needs one link to its site")
 
+    def test_source_with_no_site_in_the_config_links_nowhere(self):
+        name, scope, domains, site = ENTRIES[0]
+        rules = dataclasses.replace(OFF, sources=dataclasses.replace(OFF.sources, entries=((name, scope, domains, ""), *ENTRIES[1:])))
+        for shown, want in (("", 0), (site, 1)):
+            with self.subTest(shown):
+                self.sources({0: source_entry(name, scope, domains, shown)})
+                self.assertEqual(len(sc.check(self.dist, rules)), want)
+
     def test_sources_page_without_its_suggestion_link(self):
         for suggest in ("", source_link() * 2, source_link("Nova fonte"), source_link(topic="Outro assunto")):
             with self.subTest(suggest):
