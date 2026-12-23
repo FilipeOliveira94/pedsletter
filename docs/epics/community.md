@@ -29,7 +29,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The form and Privacidade say "o responsável pelo site" and name nobody (§4), so a reader's only contact is the form itself. A named contact for data requests belongs to the public release (PDL-84).
 - A withdrawn edition has no feedback link: its page shows only the date and the reason (F2-07).
 - Instagram takes a link from a page only through the phone's share sheet; it has no share address like `wa.me`. The phone and the app decide whether it is listed. In a browser without a share sheet the reader copies the link (PDL-162).
-- The share sheet is tested with a stub: Chromium on Linux has none. On a Samsung phone (One UI), Filipe saw Instagram contacts first and then a list of apps with Instagram messages in it (2026-12-23). An iPhone is untested (PDL-162).
+- The share sheet is tested with a stub: Chromium on Linux has none. On a Samsung phone (One UI), Filipe saw Instagram contacts first and then a list of apps with Instagram messages in it, and the item's title arrived with the link (2026-12-23). An iPhone is untested (PDL-162).
 - An item's address is its position in the edition (`#Item-2`). A correction that removes or reorders items makes links already shared open another item (PDL-162).
 - A shared address opens on its item, so the reader lands below the AI notice at the top of the page; the link preview carries its own ("Gerado por IA, sem revisão.") (PDL-162).
 
