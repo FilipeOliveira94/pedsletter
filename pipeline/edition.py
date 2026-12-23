@@ -15,6 +15,12 @@ An item that fails is dropped and logged with the reason. After the slots, the
 edition title, summary and tags go through the same content checks; a failure
 there means no edition.
 
+The model writes the edition title and summary before any of this, so they can
+describe an item that is not published. When a ranked item is dropped or left out,
+the script rebuilds both from the published items' topics (`tema`), with no count
+(PDL-174). A topic that breaks a rule is left out of the text and noted in the log;
+its item still publishes.
+
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
 item, placed or dropped, with the reason. The frontmatter is written with
@@ -45,8 +51,10 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 import gate as gt  # noqa: E402
 
 # tituloOriginal: the source's own title as the model copied it, for the grounding check; never published.
+# tema: the item's topic in a few words, published only in a rebuilt title or summary. Last, so the model writes
+# it after the item's text.
 ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "publicadoEm", "acesso",
-               "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato")
+               "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato", "tema")
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
 REQUIRED_TEXT = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "acesso",
@@ -62,6 +70,20 @@ LINK_IN_TEXT = re.compile(r"://|\bwww\.|[\w.+-]+@[\w-]+\.[\w.]+", re.IGNORECASE)
 MD_SPECIAL = re.compile(r"([\\`*_\[\]<>~])")
 LINE_START = re.compile(r"^([#+=|-]|\d+(?=[.)]))")  # a heading, list item, setext rule or table at line start
 TEXT_FIELDS = ("titulo", "fonte", "tipo", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
+# The rebuilt title and summary (PDL-174): each category's label, one item and more.
+OPENING_LABELS = {"artigo": ("artigo", "artigos"), "diretriz": ("diretriz", "diretrizes"),
+                  "alerta": ("alerta", "alertas"), "noticia": ("notícia", "notícias")}
+TITLE_PREFIX = "Pediatria em foco: "
+TITLE_TOPICS, TITLE_MAX = 3, 150  # the first topic always goes in; the next ones only while the title fits
+TOPIC_MAX = 80
+# "três coortes", "seis novos estudos": a count written as words, up to three words before the noun.
+# "dois anos" is not one.
+TOPIC_COUNT = re.compile(
+    r"\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|"
+    r"dezessete|dezoito|dezenove|vinte|trinta|dezenas?|várias|vários)\s+(?:[\w-]+\s+){0,3}"
+    r"(?:estudo|artigo|ensaio|coorte|met(?:a-?)?an[áa]lise|revis|relato|ite[mn]|documento|recomenda|diretriz|alerta|notícia|"
+    r"trabalho|pesquisa|publicaç)",
+    re.IGNORECASE)
 
 
 class InvalidEdition(ValueError):
@@ -256,6 +278,57 @@ def select(eligible: list[tuple], slots: list[dict], max_items: int, categorias:
     return [items[i] for i in order]
 
 
+def topic(item: dict) -> str:
+    return one_line(item["tema"]).rstrip(" .;,")
+
+
+def topic_reason(tema: str, gate: gt.Gate) -> str | None:
+    """Why a topic cannot go in the edition's title and summary, or None."""
+    if not tema:
+        return "empty"
+    if len(tema) > TOPIC_MAX:
+        return f"over {TOPIC_MAX} characters"
+    if LINK_IN_TEXT.search(tema):
+        return "a link"
+    if gt.numbers(tema):
+        return "a number"
+    if TOPIC_COUNT.search(tema):
+        return "a count"
+    why = gate.edition_reason({"titulo": tema, "resumo": ""}, None)
+    return why.replace("titulo", "tema") if why else None
+
+
+def _join(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} e {parts[-1]}"
+
+
+def rebuild_opening(items: list[dict], gate: gt.Gate) -> tuple[dict[str, str], dict[int, str]]:
+    """(titulo and resumo that name only these items, {index of an item whose topic is not used: why})."""
+    notes: dict[int, str] = {}
+    topics: dict[str, list[str]] = {}  # category -> its usable topics, in the edition's order
+    placed: dict[str, int] = {}
+    seen: set[str] = set()
+    for i, it in enumerate(items):
+        cat, tema = it["categoria"], topic(it)
+        topics.setdefault(cat, [])
+        placed[cat] = placed.get(cat, 0) + 1
+        if why := topic_reason(tema, gate):
+            notes[i] = f"not used: {why}"
+        elif tema.casefold() not in seen:
+            seen.add(tema.casefold())
+            topics[cat].append(tema)
+    groups = []
+    for cat, temas in topics.items():
+        label = OPENING_LABELS[cat][placed[cat] > 1]
+        groups.append(f"{label} sobre {_join(temas)}" if temas else label)
+    every = [t for temas in topics.values() for t in temas]
+    n = min(TITLE_TOPICS, len(every))
+    while n > 1 and len(TITLE_PREFIX + _join(every[:n])) > TITLE_MAX:
+        n -= 1
+    return {"titulo": TITLE_PREFIX + _join(every[:n] or groups),
+            "resumo": f"Edição com {'; '.join(groups) if every else _join(groups)}."}, notes
+
+
 def render(resp: dict, items: list[dict], today: dt.date) -> str:
     front = {
         "titulo": one_line(resp["titulo"]),
@@ -329,6 +402,12 @@ def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: di
         err = InvalidEdition(f"{len(items)} valid item(s) placed, below the {ed['minItems']}-item minimum")
         err.log = log  # type: ignore[attr-defined]
         raise err
+    if len(items) < len(log):  # a ranked item is not in the edition: the model's title and summary may name it
+        opening, notes = rebuild_opening(items, gate)
+        resp = {**resp, **opening}
+        rows = {r["url"]: r for r in log if "dropped" not in r}  # one row per URL: a repeated one is dropped
+        for i, note in notes.items():
+            rows[items[i]["url"]]["tema"] = note
     by_pmid = {c["pmid"]: c for c in candidates}
     placed = [gt.article_source(by_pmid[it["candidato"]]) for it in items if it["categoria"] == "artigo"]
     if why := gate.edition_reason(resp, placed):

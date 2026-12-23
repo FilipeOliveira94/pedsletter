@@ -57,7 +57,8 @@ def item(categoria: str = "artigo", n: int = 1, **kw) -> dict:
             "tituloOriginal": f"Title {n}" if categoria == "artigo" else f"Source {categoria} {n}", "fonte": "Fonte",
             "url": f"https://doi.org/10.1000/test.{n}", "publicadoEm": "", "acesso": "apenas resumo",
             "porqueImporta": f"Importa {MARKER}.", "oQueFoiFeito": "Feito.", "resultado": "Resultado.",
-            "limitacoes": "Limitações.", "candidato": str(40000000 + n) if categoria == "artigo" else ""}
+            "limitacoes": "Limitações.", "candidato": str(40000000 + n) if categoria == "artigo" else "",
+            "tema": f"tema {'abcdefghij'[n % 10]}"}
     if categoria != "artigo":
         base.update(url=tier2_url(categoria, n), fonte="OMS", acesso="texto completo",
                     publicadoEm=(TODAY - dt.timedelta(days=3)).isoformat())

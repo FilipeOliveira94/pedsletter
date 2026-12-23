@@ -1,0 +1,164 @@
+{
+ "_comment": "The 2026-12-21 edition (PDL-174): the opening the model wrote for six articles, the real titles, and the fifth item, whose DOI failed the link check. Abstracts, the four text parts and `tema` are written by hand.",
+ "today": "2026-12-21",
+ "dropped": "https://doi.org/10.1016/j.jped.2026.101663",
+ "opening": {
+  "titulo": "Pediatria em foco: endotipos de asma na emergência, normotermia em muito baixo peso e prematuridade extrema",
+  "resumo": "Edição com seis estudos recentes, entre eles endotipos de asma em exacerbações pediátricas, melhoria de qualidade em normotermia neonatal, saúde cerebral de prematuros extremos, fibrose cística, pneumonia por Mycoplasma e suplementação de micronutrientes na gestação; não houve diretriz, alerta ou notícia verificada na janela de datas.",
+  "tags": [
+   "asma",
+   "neonatologia",
+   "prematuridade",
+   "fibrose cística",
+   "pneumonia"
+  ]
+ },
+ "candidates": [
+  {
+   "pmid": "43185202",
+   "url": "https://doi.org/10.1001/jamapediatrics.2026.6027",
+   "title": "Airway Endotypes and Treatment Responses in Pediatric Emergency Department Asthma Exacerbations.",
+   "date": "2026-12-14",
+   "journal": "JAMA Pediatrics",
+   "abstract": "Fictional abstract."
+  },
+  {
+   "pmid": "43209665",
+   "url": "https://doi.org/10.1590/1984-0462/2026/44/2026100",
+   "title": "Impact of a Brazilian quality improvement project to promote admission normothermia in very low birth weight infants.",
+   "date": "2026-12-18",
+   "journal": "Revista Paulista de Pediatria",
+   "abstract": "Fictional abstract."
+  },
+  {
+   "pmid": "43025433",
+   "url": "https://doi.org/10.1016/S2352-4642(26)00245-2",
+   "title": "Brain health in children born extremely preterm: a multidimensional perspective.",
+   "date": "2026-11-13",
+   "journal": "The Lancet Child & Adolescent Health",
+   "abstract": "Fictional abstract."
+  },
+  {
+   "pmid": "43209666",
+   "url": "https://doi.org/10.1590/1984-0462/2026/44/2026135",
+   "title": "Real-life experience in pediatric patients with Elexacaftor/Tezacaftor/Ivacaftor at a Brazilian Cystic Fibrosis referral center.",
+   "date": "2026-12-18",
+   "journal": "Revista Paulista de Pediatria",
+   "abstract": "Fictional abstract."
+  },
+  {
+   "pmid": "43187038",
+   "url": "https://doi.org/10.1016/j.jped.2026.101663",
+   "title": "Multimodal prediction models for severe pediatric Mycoplasma pneumoniae pneumonia and plastic bronchitis.",
+   "date": "2026-12-14",
+   "journal": "Jornal de Pediatria",
+   "abstract": "Fictional abstract."
+  },
+  {
+   "pmid": "43205459",
+   "url": "https://doi.org/10.1002/14651858.CD004905.pub7",
+   "title": "Multiple micronutrient supplementation for women during pregnancy in low- and middle-income countries.",
+   "date": "2026-12-17",
+   "journal": "Cochrane Database of Systematic Reviews",
+   "abstract": "Fictional abstract."
+  }
+ ],
+ "artigos": [
+  {
+   "categoria": "artigo",
+   "tipo": "estudo de coorte prospectivo",
+   "titulo": "Endotipos de vias aéreas e resposta ao tratamento em exacerbações de asma na emergência pediátrica",
+   "tituloOriginal": "Airway Endotypes and Treatment Responses in Pediatric Emergency Department Asthma Exacerbations.",
+   "fonte": "JAMA Pediatrics",
+   "url": "https://doi.org/10.1001/jamapediatrics.2026.6027",
+   "publicadoEm": "2026-12-14",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43185202",
+   "tema": "endotipos de asma na emergência"
+  },
+  {
+   "categoria": "artigo",
+   "tipo": "estudo multicêntrico de melhoria de qualidade (antes e depois)",
+   "titulo": "Projeto brasileiro de melhoria de qualidade para promover normotermia na admissão de recém-nascidos de muito baixo peso",
+   "tituloOriginal": "Impact of a Brazilian quality improvement project to promote admission normothermia in very low birth weight infants.",
+   "fonte": "Revista Paulista de Pediatria",
+   "url": "https://doi.org/10.1590/1984-0462/2026/44/2026100",
+   "publicadoEm": "2026-12-18",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43209665",
+   "tema": "normotermia em recém-nascidos de muito baixo peso"
+  },
+  {
+   "categoria": "artigo",
+   "tipo": "revisão narrativa",
+   "titulo": "Saúde cerebral em crianças nascidas extremamente prematuras: uma perspectiva multidimensional",
+   "tituloOriginal": "Brain health in children born extremely preterm: a multidimensional perspective.",
+   "fonte": "The Lancet Child & Adolescent Health",
+   "url": "https://doi.org/10.1016/S2352-4642(26)00245-2",
+   "publicadoEm": "2026-11-13",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43025433",
+   "tema": "saúde cerebral de prematuros extremos"
+  },
+  {
+   "categoria": "artigo",
+   "tipo": "estudo observacional retrospectivo",
+   "titulo": "Experiência de vida real com elexacaftor/tezacaftor/ivacaftor em pacientes pediátricos de um centro brasileiro de referência em fibrose cística",
+   "tituloOriginal": "Real-life experience in pediatric patients with Elexacaftor/Tezacaftor/Ivacaftor at a Brazilian Cystic Fibrosis referral center.",
+   "fonte": "Revista Paulista de Pediatria",
+   "url": "https://doi.org/10.1590/1984-0462/2026/44/2026135",
+   "publicadoEm": "2026-12-18",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43209666",
+   "tema": "terapia tripla na fibrose cística"
+  },
+  {
+   "categoria": "artigo",
+   "tipo": "estudo de modelo preditivo",
+   "titulo": "Modelos preditivos multimodais para pneumonia grave por Mycoplasma pneumoniae e bronquite plástica em crianças",
+   "tituloOriginal": "Multimodal prediction models for severe pediatric Mycoplasma pneumoniae pneumonia and plastic bronchitis.",
+   "fonte": "Jornal de Pediatria",
+   "url": "https://doi.org/10.1016/j.jped.2026.101663",
+   "publicadoEm": "2026-12-14",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43187038",
+   "tema": "modelos preditivos na pneumonia por Mycoplasma"
+  },
+  {
+   "categoria": "artigo",
+   "tipo": "revisão sistemática com metanálise (Cochrane)",
+   "titulo": "Suplementação de múltiplos micronutrientes na gestação em países de baixa e média renda",
+   "tituloOriginal": "Multiple micronutrient supplementation for women during pregnancy in low- and middle-income countries.",
+   "fonte": "Cochrane Database of Systematic Reviews",
+   "url": "https://doi.org/10.1002/14651858.CD004905.pub7",
+   "publicadoEm": "2026-12-17",
+   "acesso": "apenas resumo",
+   "porqueImporta": "Texto fictício.",
+   "oQueFoiFeito": "Texto fictício.",
+   "resultado": "Texto fictício.",
+   "limitacoes": "Texto fictício.",
+   "candidato": "43205459",
+   "tema": "micronutrientes na gestação"
+  }
+ ]
+}

@@ -283,6 +283,8 @@ For a small error (a typo, a wrong source name, a broken sentence):
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
 
+The exception is the edition's own `titulo` or `resumo` naming an item that is not in it, or a wrong item count, while every item is right: correct it, and the body's first paragraph with it (Filipe, 2026-12-23, PDL-174).
+
 ## Roll back the deploy
 
 Cloudflare dashboard → Workers & Pages → `pedsletter` → Deployments. On the last good production deployment, open the "⋯" menu → "Rollback to this deployment". The site serves it in seconds. Production deployments are kept 30 days (`docs/accounts.md`, "Free-plan limits").
