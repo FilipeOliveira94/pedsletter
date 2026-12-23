@@ -28,7 +28,8 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 ## Known limits
 
 - A failed scheduled run is not retried; Filipe dispatches by hand ([publishing](docs/epics/publishing.md)).
-- Two gaps in the gate ([gate](docs/epics/gate.md)):
+- Three gaps in the gate ([gate](docs/epics/gate.md)):
   - It passes a 403 from `publications.aap.org` and `cdc.gov`.
   - Its title check is tested offline only.
+  - It passes a login page that answers without a redirect, or that has a path name it does not know.
 - Until F3-03 (PDL-49), only Filipe's read catches an error that got past the checks ([validation](docs/epics/validation.md)).
