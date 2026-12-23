@@ -16,6 +16,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-22: responses are deleted within 12 months (Filipe). The form and the Privacidade page promise it.
 - 2026-12-22: one form serves the later issues. The topics "Sugerir artigo" and "Comentar ou sugerir uma fonte" share one section, whose first question takes the article or the source. `src/config/feedback.json` lists the topics and the fields a link may fill in, and `linkFeedback` in `src/lib/feedback.ts` builds every link, so a new entry point needs a call, not a form.
 - 2026-12-22: a link fills in the page, the item, the source and the topic, never the message, the publication answer or the state. `scripts/site_check.py` fails a build that breaks this, or where a published edition or an item lacks its link.
+- 2026-12-23: each published edition has a share row (PDL-162, Filipe): the phone's share sheet, a WhatsApp link and "Copiar link". It shares the title, its doses marked, and the canonical address, never the address bar, so no tracking parameter is passed on. `public/compartilhar.js` follows ADR-0008, so no ADR entry or CSP change was needed.
 
 ## User feedback
 
@@ -27,6 +28,8 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The form page is Google's and needs JavaScript; only the site's links work without it.
 - The form and Privacidade say "o responsável pelo site" and name nobody (§4), so a reader's only contact is the form itself. A named contact for data requests belongs to the public release (PDL-84).
 - A withdrawn edition has no feedback link: its page shows only the date and the reason (F2-07).
+- Instagram takes a link from a page only through the phone's share sheet; it has no share address like `wa.me`. The phone and the app decide whether it is listed. In a browser without a share sheet the reader copies the link (PDL-162).
+- The share sheet is tested with a stub: Chromium on Linux has none (PDL-162).
 
 ## Risks
 

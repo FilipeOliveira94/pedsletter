@@ -94,7 +94,7 @@ The source of truth is `src/styles/site.css`; this file explains it. Product fac
 - One palette, light and dark, following the system setting until the reader picks a theme in the header. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, which `public/tema.js` sets; a test keeps the two identical. Print is always light.
 - Four item categories, each with a shape, a label and a colour. Shape and label carry the meaning; colour only reinforces it.
 - Reading first: running text at 17 px in Literata, lines of at most 68 characters, sizes in rem so the browser's font size and zoom scale everything.
-- No third-party request: fonts are self-hosted. Reading an edition is HTML and CSS (anchors and `:target`) and works without JavaScript; the site's own small scripts add the theme switch and the calculators (ADR-0008).
+- No third-party request: fonts are self-hosted. Reading an edition is HTML and CSS (anchors and `:target`) and works without JavaScript; the site's own small scripts add the theme switch, the share buttons and the calculators (ADR-0008).
 
 ## Colors
 
@@ -154,6 +154,10 @@ Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 p
 ### Theme switch (`Tema.astro`)
 
 Three buttons on one pill track, at the right of the wordmark: light, system, dark. The glyphs are one disc drawn three ways (with rays, half filled, as a crescent), so the middle one reads as "both". A thumb in the cover's muted colour sits under the chosen one and slides on a change (220 ms, off under reduced motion). Each target is 44 px and has a name and a tooltip ("Tema claro", "Tema do sistema", "Tema escuro"). It is hidden without JavaScript and in print.
+
+### Share row (`Compartilhar.astro`)
+
+"Compartilhar esta edição", between the reading area and "Relacionadas": outlined pills in the accent colour with text labels and no app logo (`Compartilhar`, `WhatsApp`, `Copiar link`), then the address as text that one tap selects, and a status line. `Compartilhar` shows only where the browser has a share sheet. Without JavaScript the WhatsApp link and the address remain. Not printed.
 
 ### Category badge (`Categoria.astro`) and counts (`Contagem.astro`)
 

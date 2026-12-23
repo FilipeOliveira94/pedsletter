@@ -1,0 +1,38 @@
+---
+// Share row of a published edition (PDL-162): the phone's own share sheet
+// (Instagram, WhatsApp and any other app that takes a link; no other way
+// reaches Instagram from a page), a plain WhatsApp link and "Copiar link".
+// public/compartilhar.js unhides the buttons the browser supports. Without it,
+// the WhatsApp link and the written address remain.
+import { DOSE, doseAviso } from "../config/site";
+import { linkWhatsApp } from "../lib/compartilhar";
+import { marcarDoses } from "../lib/feed";
+
+interface Props {
+  // AI text: every dose is marked here before it is shared (§4).
+  titulo: string;
+  // The edition's canonical address, with no parameter.
+  endereco: string;
+}
+
+const { endereco } = Astro.props;
+const titulo = marcarDoses(Astro.props.titulo, DOSE, doseAviso);
+---
+
+<section
+  class="compartilhar"
+  aria-labelledby="compartilhar-titulo"
+  data-compartilhar
+  data-titulo={titulo}
+  data-endereco={endereco}
+>
+  <h2 class="secao-titulo" id="compartilhar-titulo">Compartilhar esta edição</h2>
+  <div class="compartilhar-acoes">
+    <button type="button" data-acao="compartilhar" hidden>Compartilhar</button>
+    <a href={linkWhatsApp(titulo, endereco)} aria-label="Compartilhar no WhatsApp">WhatsApp</a>
+    <button type="button" data-acao="copiar" hidden>Copiar link</button>
+  </div>
+  <p class="compartilhar-endereco">{endereco}</p>
+  <p class="compartilhar-aviso" role="status"></p>
+</section>
+<script is:inline defer src="/compartilhar.js"></script>
