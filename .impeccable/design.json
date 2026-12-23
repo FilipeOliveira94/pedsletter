@@ -41,7 +41,7 @@
       }
     },
     "themes": {
-      "dark": "prefers-color-scheme: dark, and :root[data-theme=\"dark\"] (F3-12 hook)"
+      "dark": "prefers-color-scheme: dark, and :root[data-theme=\"dark\"] (set by public/tema.js)"
     },
     "breakpoints": {
       "tablet": "40rem",
