@@ -42,6 +42,8 @@ Value: Readers find editions by category, tag and search, and choose the theme. 
 | [PDL-164](https://github.com/FilipeOliveira94/pedsletter/issues/164) | Feature requests and polls form | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-165](https://github.com/FilipeOliveira94/pedsletter/issues/165) | Discussion question per edition | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-173](https://github.com/FilipeOliveira94/pedsletter/issues/173) | Light and dark theme switch | site | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-174](https://github.com/FilipeOliveira94/pedsletter/issues/174) | Edition summary still describes dropped items | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-176](https://github.com/FilipeOliveira94/pedsletter/issues/176) | Link check: drop a link that redirects to a login page | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-180](https://github.com/FilipeOliveira94/pedsletter/issues/180) | Item subjects from a fixed list | generation | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
 | [PDL-181](https://github.com/FilipeOliveira94/pedsletter/issues/181) | Subject pages and the home subject filter | site | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
 
@@ -69,8 +71,6 @@ Unscheduled work, no milestone, by type.
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
 | [PDL-166](https://github.com/FilipeOliveira94/pedsletter/issues/166) | Item usefulness rating with a backend | community | user-requested | - | Hi/- | Md/- | Planned |
 | [PDL-167](https://github.com/FilipeOliveira94/pedsletter/issues/167) | Real-time comments with a backend | community | user-requested | - | Hi/- | Lg/- | Planned |
-| [PDL-174](https://github.com/FilipeOliveira94/pedsletter/issues/174) | Edition summary still describes dropped items | generation | fix | - | Hi/- | Sm/- | Planned |
-| [PDL-176](https://github.com/FilipeOliveira94/pedsletter/issues/176) | Link check: drop a link that redirects to a login page | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### Planned Features
 
