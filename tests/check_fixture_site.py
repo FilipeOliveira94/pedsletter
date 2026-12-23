@@ -310,7 +310,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
             need(re.match(r"\s*</article>", page[page.find(part) + len(part):]) is not None,
                  f"edicoes/{day}: Related does not end the edition")
     texts, ok = dose_marks(region(read("edicoes/2026-11-09-resumo"), '<section class="relacionadas"', "</section>"), mark)
-    need(texts == ["20 mg/kg/dia"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
+    need(texts == ["20 mg/kg/dia", ".5 mg/kg"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
 
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
@@ -442,16 +442,16 @@ def check(dist: Path) -> list[str]:
         need(f'href="{anchor}"' in page, f"edition: contents pane does not link {anchor}")
     need('aria-label="Itens por categoria"' in page, "edition: category count missing")
 
-    # Dose marks in the body: exactly the heading's and the two in the text,
+    # Dose marks in the body: exactly the heading's and the four in the text,
     # each titled and followed by the mark.
     texts, ok = dose_marks(corpo, mark)
-    need(sorted(texts) == sorted(["5 mg/kg", "50 mg/kg/dia", "10–15 mg/kg/dose"]), f"edition: body dose marks {texts}")
+    need(sorted(texts) == sorted(["5 mg/kg", "50 mg/kg/dia", "10–15 mg/kg/dose", ".5 mg/kg", ".5-.8 mg"]), f"edition: body dose marks {texts}")
     need(ok, "edition: a body dose lacks the hover text or the visible mark")
-    for plain in ("120 crianças", "95%", "10 g/dL"):
+    for plain in ("120 crianças", "95%", "10 g/dL", ".5 g/dL no fim.5 mg</p>"):
         need(plain in corpo, f"edition: plain text {plain!r} missing or altered")
     # Every dose span on the page sits in a region checked here (PDL-107).
     all_doses, _ = dose_marks(page, mark)
-    need(len(all_doses) == 6, f"edition: {len(all_doses)} dose marks on the page, expected 6 {all_doses}")
+    need(len(all_doses) == 9, f"edition: {len(all_doses)} dose marks on the page, expected 9 {all_doses}")
 
     # Edition title and item titles (PDL-107): the dose marked as in the body;
     # the date and the plain count beside it left alone.
@@ -516,12 +516,23 @@ def check(dist: Path) -> list[str]:
     need(texts == ["20 mg/kg/dia"] and ok, f"home: title dose marks {texts}")
     resumo = region(card, '<p class="resumo">', "</p>")
     texts, ok = dose_marks(resumo, mark)
-    need(texts == ["50 mg/kg/dia"] and ok, f"home: summary dose marks {texts}")
+    need(texts == [".5 mg/kg", ".5-.8 mg", "50 mg/kg/dia"] and ok, f"home: summary dose marks {texts}")
     need("&amp; &lt;b&gt;HTML&lt;/b&gt;, e 10 g/dL.</p>" in resumo and "<b>" not in home,
          "home: summary markup not escaped or lab value altered")
     need("1 artigo</li>" in home and "1 alerta</li>" in home, "home: category count of the edition missing")
     need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
          "home: no feed autodiscovery link")
+
+    # A title's dose with no leading zero (PDL-193): the page, its <title> and link preview, the home card and the feed.
+    bare = (dist / "edicoes" / "2026-11-13-resumo" / "index.html").read_text(encoding="utf-8")
+    plain_title = f"Edição de teste D: .5 mg/kg ({mark})"
+    texts, ok = dose_marks(region(bare, "<h1>", "</h1>"), mark)
+    need(texts == [".5 mg/kg"] and ok, f"edicoes/2026-11-13: <h1> dose marks {texts}")
+    need(f"<title>{plain_title} · PedsLetter</title>" in bare and f'<meta property="og:title" content="{plain_title}">' in bare,
+         "edicoes/2026-11-13: dose in the <title> or og:title not marked once")
+    cards = [c for c in home.split('<li class="cartao">') if 'href="/edicoes/2026-11-13-resumo/"' in c]
+    texts, ok = dose_marks(cards[0] if cards else "", mark)
+    need(texts == [".5 mg/kg"] and ok, f"home: 2026-11-13 dose marks {texts}")
 
     # Link previews (PDL-121): edition title, AI prefix, dose marked, markup
     # escaped; the withdrawn page keeps the default text.
@@ -537,7 +548,7 @@ def check(dist: Path) -> list[str]:
     og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', page)
     desc = og_desc.group(1) if og_desc else ""
     need(desc.startswith(og["aiPrefix"] + " "), "og: edition description lacks the AI prefix")
-    need(f"50 mg/kg/dia ({mark})" in desc, "og: dose in the description not marked")
+    need(f"cita .5 mg/kg ({mark}), .5-.8 mg ({mark}), 50 mg/kg/dia ({mark})" in desc, "og: dose in the description not marked")
     need(f"10 g/dL ({mark})" not in desc, "og: lab value marked as a dose")
     # & is escaped and the quoted value runs to the end of the resumo, so its
     # markup stays text inside the attribute.
@@ -567,7 +578,8 @@ def check(dist: Path) -> list[str]:
         need(it.findtext("link") == f"{site}/edicoes/{PUBLISHED}/", "feed: link wrong")
         need(it.findtext("pubDate") == "Mon, 16 Nov 2026 00:00:00 GMT", "feed: pubDate wrong (day shift?)")
         desc = it.findtext("description") or ""
-        need(f"50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")
+        need(f"cita .5 mg/kg ({mark}), .5-.8 mg ({mark}), 50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")
+        need(plain_title in [i.findtext("title") for i in items], "feed: title dose with no leading zero not marked once")
         need("e 10 g/dL. " in desc and f"10 g/dL ({mark})" not in desc, "feed: lab value marked as a dose")
         need(desc.endswith(avisos["curadoriaIA"]), "feed: AI notice not at the end of the description")
     need("&amp; &lt;b&gt;HTML&lt;/b&gt;" in feed_src and "<b>" not in feed_src, "feed: summary markup not escaped")
