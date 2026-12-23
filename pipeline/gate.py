@@ -69,7 +69,7 @@ _DASH = r"\-‐‑‒–—−"
 # A decimal with no leading zero (".18", "·18"): the mark starts the text or follows a space, a sign, an opening
 # bracket or quote, or a digit and a slash (".04/.18"). After anything else (a letter, ")", "%", a digit) it is a
 # full stop, and ".18.2" is a version.
-BARE_DECIMAL = re.compile(rf"(?:(?<![^\s=<>≤≥≦≧≈~±×+(\[“‘«,;:{_DASH}])|(?<=[0-9]/))"
+BARE_DECIMAL = re.compile(rf"(?:(?<![^\s=<>≤≥≦≧⩽⩾≲≈≃∼~±×+(\[“‘«,;:{_DASH}])|(?<=[0-9]/))"
                           r"([.·])(?=[0-9]+(?![0-9]|[.·][0-9]))")
 # Numbers written with nothing but a comma between them: "0.75,0.97", "1,0.75" and, with decimal commas, "0,75,0,97".
 _DOT_LIST = re.compile(r"(?=[0-9,]+[.·])[0-9]+(?:[.·][0-9]+)?(?:,[0-9]+(?:[.·][0-9]+)?)+")

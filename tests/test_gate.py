@@ -79,7 +79,8 @@ P_VALUE_CASES = (("Estimated effectiveness against medically attended RSV infect
                  ("[95% CI, -18.6% to 2.1%]; P = .12).", "0,12", "12", "0,21"))
 # What can sit right before a decimal with no leading zero, and what makes the same mark a full stop.
 BEFORE_DECIMAL = ("", "P ", "P = ", "P=", "P<", "P < ", "P>", "P≤", "P≥", "P≈", "~", "±", "+", "(", "[", "d −", "d -", "d=−",
-                  "(–", ".12-", ".12–", ".12,", ".12;", ".12, ", "P:", ".12/", "3,", "2×", "“", "‘", "«", "≦", "≧")
+                  "(–", ".12-", ".12–", ".12,", ".12;", ".12, ", "P:", ".12/", "3,", "2×", "“", "‘", "«",
+                  "≦", "≧", "⩽", "⩾", "≲", "≃", "∼")
 BEFORE_FULL_STOP = ("ended", "(RSV)", "[1]", "12%", '"x"', "..", "v", "version 2.0", "10.1001/jama", "https://a.org/c")
 
 

@@ -31,7 +31,8 @@ Drops any generated item that is not grounded in its source, with deterministic 
 
 ## Limitations
 
-- " .18 infants", with a space before the full stop and none after it, reads as 0.18: it looks the same as "P .18" (accepted by Filipe, PDL-188). A ".18" right after a letter, a closing bracket, a straight quote, "*" or "%" is still read as a full stop and 18.
+- " .18 infants", with a space before the full stop and none after it, reads as 0.18: it looks the same as "P .18" (accepted by Filipe, PDL-188). A ".18" right after a letter, a closing bracket, a straight quote, "*" or "%" is still read as a full stop and 18, and the dose screen misses `**.5** mg/kg` for the same reason.
+- An interval with decimal commas, no space and an upper bound of 1 or more ("(0,75,1,10)") cannot be told from a list of whole numbers, so it still blocks. "0,75 a 1,10", "0,75-1,10" and "0,75; 1,10" pass.
 - "0,1,0,2" with no spaces reads as 0.1 and 0.2, so that "(0,75,0,97)" passes. An abstract that lists the whole numbers 0, 1, 0 and 2 that way grounds "0,1" and not "1".
 - Any other number between 1 and 999 that is followed by a mark and three digits still has two readings: "1.500" is both 1500 and 1.500.
 - The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
