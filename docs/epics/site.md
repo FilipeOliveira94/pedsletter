@@ -33,6 +33,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The 404 page's canonical and `og:url` name `/404/`, a path that itself answers 404. Harmless while every page is `noindex`; PDL-86 should drop the canonical there before indexing.
 - registro.br publishes the registrant's name and the contact's e-mail on the domain record; `noindex` does not hide it (ADR-006).
 - The theme switch is tested in Chromium only. `make calc-browser` does not run Safari or a screen reader (PDL-173).
+- Cloudflare serves a calculator page at a percent-encoded address such as `/%63alculadoras/imc/` with the `/*` policy, because `_headers` matches the address as typed (read on the PDL-173 preview, 2026-12-22). There the page may connect to the site itself, still to no other host; its script makes no request, so no typed value leaves the browser. A double slash gets the calculator policy.
 - An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
 
 ## Risks
