@@ -1,0 +1,111 @@
+---
+titulo: 'Pediatria em foco: endotipos de asma na emergência, normotermia em muito baixo peso e prematuridade extrema'
+data: 2026-12-21
+resumo: Edição com seis estudos recentes, entre eles endotipos de asma em exacerbações pediátricas, melhoria de qualidade em normotermia neonatal, saúde cerebral de prematuros extremos, fibrose cística, pneumonia por Mycoplasma e suplementação de micronutrientes na gestação; não houve diretriz, alerta ou notícia verificada na janela de datas.
+tags:
+- asma
+- neonatologia
+- prematuridade
+- fibrose cística
+- pneumonia
+status: publicado
+artigos:
+- titulo: Endotipos de vias aéreas e resposta ao tratamento em exacerbações de asma na emergência pediátrica
+  fonte: JAMA Pediatrics
+  url: https://doi.org/10.1001/jamapediatrics.2026.6027
+  publicadoEm: 2026-12-14
+  tipo: estudo de coorte prospectivo
+  categoria: artigo
+  acesso: apenas resumo
+- titulo: Projeto brasileiro de melhoria de qualidade para promover normotermia na admissão de recém-nascidos de muito baixo peso
+  fonte: Revista Paulista de Pediatria
+  url: https://doi.org/10.1590/1984-0462/2026/44/2026100
+  publicadoEm: 2026-12-18
+  tipo: estudo multicêntrico de melhoria de qualidade (antes e depois)
+  categoria: artigo
+  acesso: apenas resumo
+- titulo: 'Saúde cerebral em crianças nascidas extremamente prematuras: uma perspectiva multidimensional'
+  fonte: The Lancet Child & Adolescent Health
+  url: https://doi.org/10.1016/S2352-4642(26)00245-2
+  publicadoEm: 2026-11-13
+  tipo: revisão narrativa
+  categoria: artigo
+  acesso: apenas resumo
+- titulo: Experiência de vida real com elexacaftor/tezacaftor/ivacaftor em pacientes pediátricos de um centro brasileiro de referência em fibrose cística
+  fonte: Revista Paulista de Pediatria
+  url: https://doi.org/10.1590/1984-0462/2026/44/2026135
+  publicadoEm: 2026-12-18
+  tipo: estudo observacional retrospectivo
+  categoria: artigo
+  acesso: apenas resumo
+- titulo: Modelos preditivos multimodais para pneumonia grave por Mycoplasma pneumoniae e bronquite plástica em crianças
+  fonte: Jornal de Pediatria
+  url: https://doi.org/10.1016/j.jped.2026.101663
+  publicadoEm: 2026-12-14
+  tipo: estudo de modelo preditivo
+  categoria: artigo
+  acesso: apenas resumo
+- titulo: Suplementação de múltiplos micronutrientes na gestação em países de baixa e média renda
+  fonte: Cochrane Database of Systematic Reviews
+  url: https://doi.org/10.1002/14651858.CD004905.pub7
+  publicadoEm: 2026-12-17
+  tipo: revisão sistemática com metanálise (Cochrane)
+  categoria: artigo
+  acesso: apenas resumo
+---
+
+Edição com seis estudos recentes, entre eles endotipos de asma em exacerbações pediátricas, melhoria de qualidade em normotermia neonatal, saúde cerebral de prematuros extremos, fibrose cística, pneumonia por Mycoplasma e suplementação de micronutrientes na gestação; não houve diretriz, alerta ou notícia verificada na janela de datas.
+
+## Endotipos de vias aéreas e resposta ao tratamento em exacerbações de asma na emergência pediátrica
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1001/jamapediatrics.2026.6027>
+
+## Projeto brasileiro de melhoria de qualidade para promover normotermia na admissão de recém-nascidos de muito baixo peso
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1590/1984-0462/2026/44/2026100>
+
+## Saúde cerebral em crianças nascidas extremamente prematuras: uma perspectiva multidimensional
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1016/S2352-4642(26)00245-2>
+
+## Experiência de vida real com elexacaftor/tezacaftor/ivacaftor em pacientes pediátricos de um centro brasileiro de referência em fibrose cística
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1590/1984-0462/2026/44/2026135>
+
+## Modelos preditivos multimodais para pneumonia grave por Mycoplasma pneumoniae e bronquite plástica em crianças
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1016/j.jped.2026.101663>
+
+## Suplementação de múltiplos micronutrientes na gestação em países de baixa e média renda
+
+**Por que importa:** Texto fictício.
+**O que foi feito:** Texto fictício.
+**Resultado:** Texto fictício.
+**Limitações:** Texto fictício.
+
+Fonte: <https://doi.org/10.1002/14651858.CD004905.pub7>

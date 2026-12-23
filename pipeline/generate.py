@@ -13,7 +13,8 @@ Reviewed from the F0-08 trial (`spikes/F0-08/trial.py`). One run:
    only call A caches its prompt, since its search loop re-reads it;
 4. `pipeline/edition.py` checks every item, runs the pre-push gate on it
    (F2-13: grounding against this run's candidates and search results, numbers,
-   doses, names, raw HTML, then links), applies the slots and writes the edition
+   doses, names, raw HTML, then links), applies the slots, rebuilds the title and
+   summary when a ranked item is not published (PDL-174) and writes the edition
    only if it passes `validate_posts.validate_post`. The names come from
    `AUTHORSHIP_BLOCKED_NAMES`; without them the run stops before any paid call.
 
@@ -273,12 +274,19 @@ def report(metrics: dict) -> str:
               f"| Possibly billed, not recorded (failed requests, up to) | {_money(metrics['unrecorded_up_to_usd'])} |",
               f"| Candidates | {metrics['candidates']} |", f"| Search results | {metrics['search_results']} |",
               f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |"]
+    if metrics["edition_accepted"]:
+        lines.append("| Title and summary | "
+                     + ("rebuilt by the script from the published items" if metrics["opening_rebuilt"]
+                        else "written by the model") + " |")
     if metrics.get("dropped"):
         lines += ["", "| Dropped rank | Category | URL | Reason |", "| --- | --- | --- | --- |"]
         lines += [f"| {d['rank']} | {d.get('categoria') or '—'} | {d.get('url') or '—'} | {d['reason']} |"
                   for d in metrics["dropped"]]
     if metrics.get("link_notes"):
         lines += ["", "Link notes:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["link_notes"]]
+    if metrics.get("topic_notes"):
+        lines += ["", "Topics left out of the title and summary:"]
+        lines += [f"- rank {n['rank']}: {n['note']}" for n in metrics["topic_notes"]]
     if metrics["warnings"]:
         lines += ["", "Warnings:"] + [f"- {w}" for w in metrics["warnings"]]
     lines += ["", f"Prices checked on {metrics['prices_checked']}; message IDs in `metrics.json`."]
@@ -318,11 +326,12 @@ def load_candidates(args, today: dt.date | None, sources: dict, used: set[str]) 
 
 
 def selection_metrics(log: list[dict]) -> dict:
-    """The dropped items and link notes of the selection log, for the report: rank, category, the
+    """The dropped items, link notes and topic notes of the selection log, for the report: rank, category, the
     URL only when it passed the allow list (as in the log), and the reason; never model text."""
     return {"dropped": [{"rank": r["rank"], "categoria": r.get("categoria"), "url": r.get("url"),
                          "reason": r["dropped"]} for r in log if "dropped" in r],
-            "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r]}
+            "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r],
+            "topic_notes": [{"rank": r["rank"], "note": r["tema"]} for r in log if "tema" in r]}
 
 
 def lower_cap(value: str, config_cap: float) -> float:
@@ -353,6 +362,7 @@ def run(args, client=None, links=None) -> int:
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
                      "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
+                     "topic_notes": [], "opening_rebuilt": False,
                      "edition_dropped": None}
     code = EXIT_OK
     started = time.monotonic()
@@ -419,6 +429,7 @@ def run(args, client=None, links=None) -> int:
         metrics.update(selection_metrics(log))
         metrics.update(ranked=len(log), placed=sum(1 for r in log if r.get("placed") and not r["placed"].startswith("not placed")),
                        outcome=f"edition {edition.file_name(today)} written")
+        metrics["opening_rebuilt"] = metrics["placed"] < metrics["ranked"]
     except RunStopped as e:
         code, metrics["outcome"] = e.code, f"stopped: {e.reason}"
     except bd.BudgetExceeded as e:
