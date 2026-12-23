@@ -1,15 +1,14 @@
-// Unit tests for the sitemap, robots.txt and error-report builders (PDL-86),
+// Unit tests for the sitemap and robots.txt builders (PDL-86),
 // run by `make test` with Node's built-in runner; Node strips the types from
 // src/lib/indexacao.ts. scripts/site_check.py checks the built files again.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { linkReporte, montarRobots, montarSitemap } from "../src/lib/indexacao.ts";
+import { montarRobots, montarSitemap } from "../src/lib/indexacao.ts";
 
 const config = (name) => JSON.parse(readFileSync(new URL(`../src/config/${name}`, import.meta.url), "utf8"));
 const feed = config("feed.json");
 const indexing = config("indexing.json");
-const report = config("report.json");
 const SITE = feed.siteUrl;
 
 const edicao = (dia, status = "publicado") => ({
@@ -63,13 +62,4 @@ test("robots.txt points to the sitemap when indexing is on, and never disallows"
   const off = montarRobots({ siteUrl: SITE, indexavel: false, sitemap: indexing.sitemap });
   assert.equal(off, "User-agent: *\nAllow: /\n");
   for (const text of [on, off]) assert.doesNotMatch(text, /disallow/i);
-});
-
-test("the report link opens the issue form with the edition's address prefilled", () => {
-  const href = linkReporte(report, `${SITE}/edicoes/2026-12-04-resumo/`);
-  const url = new URL(href);
-  assert.equal(`${url.origin}${url.pathname}`, report.issueUrl);
-  assert.ok(href.startsWith(`${report.issueUrl}?template=${report.template}&`));
-  assert.equal(url.searchParams.get(report.campo), `${SITE}/edicoes/2026-12-04-resumo/`);
-  assert.equal(url.searchParams.get("title"), "Erro na edição 2026-12-04-resumo");
 });

@@ -1,11 +1,15 @@
 ---
 import Base from "../layouts/Base.astro";
+import { TEXTO_FEEDBACK } from "../lib/feedback";
+
+// The feedback form's own description (docs/operations.md, "Reader feedback")
+// makes the same promises: change both together (PDL-158).
 ---
 
 <Base title="Privacidade" indexar>
   <h1>Privacidade</h1>
   <p>
-    Este site não coleta dados pessoais. Não há cadastro, cookies, contagem de visitas nem anúncios. Todas
+    As páginas deste site não coletam dados pessoais. Não há cadastro, cookies, contagem de visitas nem anúncios. Todas
     as páginas carregam um script do próprio site, que aplica o tema claro ou escuro. Se você escolher um tema, a
     escolha fica guardada só no seu navegador e não é enviada; voltar ao tema do sistema apaga o que foi guardado. As
     calculadoras carregam outro script, também do próprio site, que faz a conta no seu navegador; os valores digitados
@@ -14,8 +18,19 @@ import Base from "../layouts/Base.astro";
   <p>A Cloudflare, que hospeda o site, processa as requisições conforme a própria política de privacidade.</p>
   <p>Os links para as fontes levam a sites de terceiros, com políticas próprias.</p>
   <p>
-    O link "Reportar um erro nesta edição" abre um formulário no GitHub. A issue criada é pública e mostra o usuário
-    do GitHub de quem a enviou; o GitHub trata esses dados conforme a própria política. Não inclua dados de pacientes
-    nem dados pessoais.
+    Os links "{TEXTO_FEEDBACK}" abrem um formulário do Google, fora deste site. Ao abrir o link, o Google recebe os
+    dados usuais de acesso (como o endereço IP), o endereço da edição e, no link de um item, o título dele; o que você
+    escrever só chega ao responsável pelo site quando você envia o formulário. O formulário não pede nome, e-mail nem
+    outro contato. Se você autorizar a publicação de um comentário, ele pergunta em que estado você atua como médico, e
+    responder é opcional. Não inclua nomes, contatos nem dados de pacientes. O link do próprio Google "Entre em contato
+    com o proprietário do formulário" envia seu nome e e-mail; prefira o formulário. O Google trata os dados conforme a
+    própria política de privacidade.
+  </p>
+  <p>
+    As respostas ficam em uma planilha privada do responsável pelo site, são usadas para corrigir erros e melhorar o
+    site e são apagadas em até 12 meses. Só comentários podem ser publicados, inteiros ou em parte, e só se você responder
+    "Sim" à pergunta sobre publicação, sempre sem nome; o estado, se informado, pode aparecer junto. O que for publicado
+    fica no histórico público do site. Para apagar uma resposta, envie outra com o assunto "Pedir retirada ou exclusão",
+    com o assunto e a data aproximada da primeira e um trecho da mensagem.
   </p>
 </Base>

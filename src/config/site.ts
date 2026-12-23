@@ -2,10 +2,10 @@ import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
+import feedbackJson from "./feedback.json";
 import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
-import reportJson from "./report.json";
 
 // Site configuration. The single indexing switch is exported here (AGENTS.md §5);
 // its value lives in indexing.json so that scripts/site_check.py and
@@ -20,8 +20,9 @@ export const indexacao = {
   robots: indexingJson.robots,
 } as const;
 
-// Error-report link on each published edition (PDL-86): the GitHub issue form.
-export const reporte = reportJson;
+// Reader feedback form (PDL-158): a Google Form, linked from each published
+// edition and each of its items.
+export const feedback = feedbackJson;
 
 export const site = {
   title: "PedsLetter",

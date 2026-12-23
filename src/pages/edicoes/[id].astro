@@ -10,8 +10,8 @@ import { lerItensCorpo } from "../../lib/categorias";
 import { LISTA_ID } from "../../markdown/categorize-items";
 import { formatarData, formatarDiaSemana, linkSeguro } from "../../lib/format";
 import ComDoses from "../../components/ComDoses.astro";
-import { DOSE, doseAviso, feed, og, reporte } from "../../config/site";
-import { linkReporte } from "../../lib/indexacao";
+import { DOSE, doseAviso, feed, feedback, og } from "../../config/site";
+import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK } from "../../lib/feedback";
 import { marcarDoses } from "../../lib/feed";
 
 // Every edition gets a page. A withdrawn one (status: retirado) shows only
@@ -58,9 +58,10 @@ const total = artigos.length;
 // dose marked as in the feed (§4). Only the published branch below uses it; a
 // withdrawn edition keeps Base's default text (F2-07).
 const previa = `${og.aiPrefix} ${marcarDoses(edicao.data.resumo, DOSE, doseAviso)}`;
-// Error report (PDL-86): a plain link to the public GitHub issue form, with
-// this edition's address filled in. Only the published branch shows it.
-const reportar = linkReporte(reporte, `${feed.siteUrl.replace(/\/+$/, "")}/edicoes/${edicao.id}/`);
+// Feedback (PDL-158): a plain link to the Google Form with this edition's
+// address filled in. Only the published branch shows it. Each item has its own,
+// from src/markdown/feedback-links.ts.
+const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, edicao.id) });
 ---
 
 {
@@ -134,9 +135,9 @@ const reportar = linkReporte(reporte, `${feed.siteUrl.replace(/\/+$/, "")}/edico
                 </ul>
               </section>
             )}
-            <p class="reportar">
-              Viu um erro? <a href={reportar}>Reportar um erro nesta edição</a> (formulário público no GitHub; não
-              inclua dados de pacientes).
+            <p class="edicao-feedback">
+              <a href={comentar} aria-label={`${TEXTO_FEEDBACK} sobre esta edição`}>{TEXTO_FEEDBACK}</a> (formulário do
+              Google; não inclua dados de pacientes).
             </p>
           </div>
         </div>

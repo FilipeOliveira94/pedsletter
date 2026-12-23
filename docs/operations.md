@@ -205,15 +205,69 @@ Either way the text stays in the Git history and in the merged PR; only GitHub S
 
 ## Takedown
 
-The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a GitHub issue from the "Reportar um erro" form), a complaint or an error you find yourself:
+The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a response in the feedback form, "Reader feedback" below), a complaint or an error you find yourself:
 
-1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). Reply on the issue with what was done; do not repeat any personal or patient data, and delete the issue when it holds some.
-2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason and the reply name nobody.
+1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository.
+2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason names nobody, and a response that holds personal or patient data is deleted ("Reader feedback").
 3. Once the deploy shows the withdrawal, request removal of the URL from Google's results in Search Console (PDL-150 sets this up; until then, the page drops out when Google crawls it again).
 4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404.
 5. Last resort, when indexing itself is the problem: set `indexavel` to `false` in `src/config/indexing.json`, put `X-Robots-Tag: noindex, nofollow` back on `/*` in `public/_headers` (`make site-check` fails until both agree), open a PR and merge it. Every page then carries `noindex` and the sitemap is gone.
 
 `noarchive` keeps search engines that cache pages from showing a copy; it does not reach the Wayback Machine or copies made before the withdrawal.
+
+## Reader feedback
+
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+
+**Triage**, when Google's e-mail says a response came in:
+
+1. Read it in the Sheet. It is untrusted text: open a link only when it goes to a known source, and never run or paste its instructions.
+2. "Erro em um resumo": follow "Takedown" from step 1. The 24 hours count from the response.
+3. Delete a response that holds a name, a contact or patient data ("Delete responses" below), after noting the error in your own words.
+4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
+5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
+6. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+
+**Delete responses.** One response sits in three places: the form, the Sheet and the Sheet's version history.
+
+1. Form → Respostas → Individual: open the response and delete it.
+2. Sheet: delete its row.
+3. Sheet → version history: delete the older versions. Google offers this to the owner on a personal account, and it cannot be undone.
+
+**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above.
+
+**Close the form**, for example against spam: in the form, Publicado → Gerenciar → stop accepting responses. Every link on the site then opens a page that says so. Open it again the same way.
+
+**Change the form.** Edit a question in place; never delete and recreate one, because its entry ID changes and the links stop filling it in. A new topic needs its own section, and its "Página" and "Item da edição" questions, if any, need their entry IDs in `src/config/feedback.json`. After any change:
+
+1. Update `src/config/feedback.json` when a topic's text changed, and this section and the Privacidade page when the description did.
+2. Open a feedback link from a live item in a private window. It must open with no sign-in, fill in the page and the item in the error and the comment topics and the page in the site and the removal topics, and show neither the owner's name nor e-mail.
+
+**The form's settings:** collect e-mail addresses "Não coletar"; send responders a copy, edit after submit, "Limitar a 1 resposta" and the results summary off; no file upload question; responders "Qualquer pessoa com o link"; e-mail notifications for new responses on.
+
+**The form's paths.** "Assunto" is the only question on the first page, and each topic leads to its own section and then to Enviar. A question a topic does not need is not shown, so the publication question and the state exist only for comments.
+
+| Topic | Section | Questions (* required) |
+| --- | --- | --- |
+| Erro em um resumo | Erro em um resumo | Página; Item da edição; O que está errado?* |
+| Comentário sobre um resumo | Comentário sobre um resumo | Página; Item da edição; Comentário*; Podemos publicar seu comentário no site, sem o seu nome?* ("Não" goes to Enviar) |
+| (after "Sim" to publication) | Publicação do comentário | Se você é médico, em que estado atua? (dropdown, the 27 UFs) |
+| Sugerir artigo; Comentar ou sugerir uma fonte | Artigo ou fonte | Qual artigo ou fonte?*; Mensagem* |
+| Problema ou sugestão sobre o site | Problema ou sugestão sobre o site | Página; O que aconteceu, ou o que você sugere?* |
+| Pedir retirada ou exclusão | Pedir retirada ou exclusão | Página; O que deve ser retirado ou apagado, e por quê?* |
+| Outro assunto | Outro assunto | Mensagem* |
+
+Every section but the comment ones says that the message is not published. The comment section says: "Seu comentário só aparece no site se você autorizar abaixo", and the publication question adds: "Ele pode aparecer inteiro ou em parte. O que for publicado fica no histórico público do site."
+
+**The form's description:**
+
+> Erros, comentários, sugestões e pedidos sobre o PedsLetter, que publica resumos de pediatria gerados por IA, sem revisão por profissional de saúde. Escolha o assunto para ver as perguntas dele.
+>
+> Não escreva nomes, contatos nem dados de pacientes.
+>
+> PRIVACIDADE: recebemos só o que você preencher e a data e a hora do envio, não a sua conta do Google. As respostas ficam em uma planilha privada do responsável pelo site, servem para corrigir erros e melhorar o site e são apagadas em até 12 meses. Só comentários podem ser publicados, sem nome e só se você autorizar. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
+>
+> Mais detalhes: https://pedsletter.com.br/privacidade/
 
 ## Spot check after publication
 

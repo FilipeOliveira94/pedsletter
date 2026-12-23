@@ -23,6 +23,8 @@ output that:
   badge of the frontmatter item whose title it carries, the list links each
   one, and each source is tied to its item; a section that matches no item
   has no badge (F3-10);
+- each item ends with a feedback form link that names it, its dose marked, and
+  the withdrawn page has none (PDL-158);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition, with its items per category (F3-10);
@@ -54,12 +56,14 @@ CLI (exit 0 clean, 1 findings, 2 setup error):
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sys
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = "2026-11-16-resumo"
@@ -318,6 +322,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
 def check(dist: Path) -> list[str]:
     avisos = json.loads((ROOT / "src" / "config" / "avisos.json").read_text(encoding="utf-8"))
     mark = "confira no artigo"
+    item_field = json.loads((ROOT / "src" / "config" / "feedback.json").read_text(encoding="utf-8"))["campos"]["itens"][0]
     out: list[str] = check_calculator_page(dist, avisos) + check_categories_and_related(dist, avisos, mark)
 
     def need(cond: bool, message: str) -> None:
@@ -386,8 +391,14 @@ def check(dist: Path) -> list[str]:
     fontes = region(page, '<ul class="fontes">', "</ul>")
     need(fontes.count("<li") == 1 and "ficticio-a" not in fontes, "edition: Fontes lists a source its item carries")
     need("exemplo.invalid" not in fontes, "edition: Fontes links an address that is not https")
-    need(-1 < page.find('id="Item-2"') < page.find('<ul class="fontes">') < page.find('<p class="reportar">'),
-         "edition: the report line does not follow the items and Fontes")
+    need(-1 < page.find('id="Item-2"') < page.find('<ul class="fontes">') < page.find('<p class="edicao-feedback">'),
+         "edition: the feedback line does not follow the items and Fontes")
+    # Feedback links (PDL-158): where each goes is site_check's job; here, the
+    # item titles they carry, one of them with a dose and its mark (§4).
+    refs = [r for h in re.findall(r'<p class="item-feedback"><a href="([^"]*)"', page)
+            for r in parse_qs(urlsplit(html.unescape(h)).query).get(item_field, [])]
+    need(refs == [f"Item 1: Artigo fictício A: 5 mg/kg ({mark}) em dose única", "Item 2: Fontes"],
+         f"edition: feedback links name {refs}")
     need('<span class="cat-rotulo">Artigo</span>' in page and '<span class="cat-rotulo">Alerta</span>' in page,
          "edition: category labels missing")
     for anchor in ("#Item-1", "#Item-2"):
@@ -435,7 +446,7 @@ def check(dist: Path) -> list[str]:
         need("Fixture de teste &lt;b&gt;retirada&lt;/b&gt;." in gone, "withdrawn page: escaped reason missing")
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
-        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item"):
+        for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com"):
             need(marker not in gone, f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")

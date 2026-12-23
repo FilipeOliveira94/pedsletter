@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import { doseAviso, site } from "../config/site";
+import { TEXTO_FEEDBACK } from "../lib/feedback";
 
 // Sobre / Como funciona (PDL-86, ADR-0007): what the site is and is not, its
 // sources, the correction and withdrawal policy and copyright. It names no
@@ -36,8 +37,8 @@ import { doseAviso, site } from "../config/site";
 
   <h2>Correções e retirada</h2>
   <p>
-    Para reportar um erro, use o link "Reportar um erro nesta edição", no fim de cada edição. Ele abre um formulário
-    público no GitHub; o site não coleta nenhum dado.
+    Para reportar um erro, comentar ou sugerir, use o link "{TEXTO_FEEDBACK}", em cada item e no fim de cada edição. Ele
+    abre um formulário do Google, que não pede nome nem contato.
   </p>
   <p>
     Um erro de digitação ou de nome de fonte é corrigido no próprio texto. Um erro em número, dose ou afirmação que a

@@ -23,7 +23,7 @@ The site is indexed. The switch `indexavel` (`src/config/indexing.json`, exporte
 
 - **Notices.** Both mandatory notices stay word for word. Each edition and the home add "Não substitui o julgamento clínico." (`avisos.json`, `julgamentoClinico`). Every edition page shows its date.
 - **Withdrawal and takedown.** A withdrawn edition (`status: retirado`, F2-07) leaves the sitemap and carries `noindex`; a deleted one answers 404. `docs/operations.md` "Takedown" sets the target times. No 410: Cloudflare Pages sends one only through Pages Functions, a new runtime the site does not otherwise need.
-- **Error reports.** Each published edition links to a public GitHub issue form with its address filled in. The site sends nothing; the reporter's GitHub account is public on the issue. The form asks for no patient or personal data.
+- **Error reports.** Each published edition and each of its items links to a Google Form with its address, and the item, filled in. The site sends nothing, the form asks for no name or contact, and the responses are private to Filipe (`docs/operations.md`, "Reader feedback"). Amended on 2026-12-22 (PDL-158, Filipe's decision): until then the link opened a public GitHub issue form, which showed the reporter's username.
 - **Sobre / Como funciona.** The page says the content is AI-generated with no professional review, what the site is not, where it reads, how corrections and withdrawals work, and that summaries are in their own words with no figures, tables or full text.
 - **Editions only.** The opt-in keeps calculators and any reference page out of the index until their own review.
 - **No dose recommendation.** The §4 rule, the dose marks and the gate's dose screen stay as they are.
@@ -44,7 +44,7 @@ The site is indexed. The switch `indexavel` (`src/config/indexing.json`, exporte
 
 - Unreviewed AI summaries reach search results. An edition is crawlable as soon as auto-merge publishes it, before the spot check.
 - A withdrawn edition stays in search results until the engine recrawls it; the removal request in Search Console (PDL-150) speeds that up. `noarchive` does not reach the Wayback Machine or other archives, and copies made before a withdrawal stay where they are.
-- Error reports are public GitHub issues: a reporter may paste a name or patient data, which Filipe deletes.
+- Error reports are private form responses since PDL-158, so no public record of them exists. A reporter may still type a name or patient data, which Filipe deletes.
 - ANVISA restricts drug advertising aimed at the public. The site names drugs as the articles do; a check against brand-name promotion is an option, not part of this decision.
 - `scripts/site_check.py` checks both modes; `scripts/domain_check.py` checks the live site in the mode the switch says.
 
