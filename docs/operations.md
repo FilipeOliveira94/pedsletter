@@ -217,7 +217,7 @@ The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in
 
 ## Reader feedback
 
-Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
 
 **Triage**, when Google's e-mail says a response came in:
 
@@ -226,7 +226,8 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 3. Delete a response that holds a name, a contact or patient data ("Delete responses" below), after noting the error in your own words.
 4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
 5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
-6. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+6. "Comentar ou sugerir uma fonte": check the source against the inclusion criteria of [ADR-001](decisions/0001-curation-sources.md). To add, change or remove one, open an issue in your own words; its PR edits ADR-001 and `src/config/sources.json`, and the Fontes page follows.
+7. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
 
 **Delete responses.** One response sits in three places: the form, the Sheet and the Sheet's version history.
 
