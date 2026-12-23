@@ -72,6 +72,18 @@ TITULO_2026 = "Náuseas e vômitos em pediatria: atualização 2026"
 TITULO_5_ANOS = "A consulta da criança menor de 5 anos"
 
 
+# PDL-188: the P-value sentences of 10.1001/jamapediatrics.2026.5859 and 10.1001/jama.2026.25561, whose correct
+# "P = 0,18" and "P = 0,12" the gate blocked in the PDL-155 measurement.
+P_VALUE_CASES = (("Estimated effectiveness against medically attended RSV infection was 75.3% in 2023-2024, 64.3% in "
+                  "2024-2025, and 52.8% in 2025-2026 (P = .18).", "0,18", "18", "0,19"),
+                 ("[95% CI, -18.6% to 2.1%]; P = .12).", "0,12", "12", "0,21"))
+# What can sit right before a decimal with no leading zero, and what makes the same mark a full stop.
+BEFORE_DECIMAL = ("", "P ", "P = ", "P=", "P<", "P < ", "P>", "P≤", "P≥", "P≈", "~", "±", "+", "(", "[", "d −", "d -", "d=−",
+                  "(–", ".12-", ".12–", ".12,", ".12;", ".12, ", "P:", ".12/", "3,", "2×", "“", "‘", "«",
+                  "≦", "≧", "⩽", "⩾", "≲", "≃", "∼")
+BEFORE_FULL_STOP = ("ended", "(RSV)", "[1]", "12%", '"x"', "..", "v", "version 2.0", "10.1001/jama", "https://a.org/c")
+
+
 def gate(rules: ac.Rules | None = None) -> gt.Gate:
     return gt.Gate.load(MAX_YEAR, rules=rules, environ=tg.NAMES_ENV)
 
@@ -142,6 +154,110 @@ class NumbersTest(unittest.TestCase):
                                        ("2021", "on 15/2000-21", MAX_YEAR)):
             with self.subTest(source=source):
                 self.assertEqual(ungrounded(text, source, max_year), 1)
+
+    def test_a_decimal_with_no_leading_zero(self):
+        """PDL-188: ".18" is 0.18 and never 18, after everything that can precede a decimal, in the source or the text."""
+        for before in BEFORE_DECIMAL:
+            for mark in (".", "·", "．"):
+                for digits in ("18", "05", "001", "5", "1234"):
+                    text = f"{before}{mark}{digits} in all"
+                    with self.subTest(text=text):
+                        self.assertEqual(gt.numbers(text)[-1], {f"0.{digits}"})
+                        self.assertEqual(ungrounded(f"0,{digits}", text), 0)
+                        self.assertEqual(ungrounded(text, f"0.{digits} e 0,12; 3; 2"), 0)
+                        self.assertEqual(ungrounded(digits, text), 1)
+        self.assertEqual(ungrounded("0,19", "P = .18"), 1)
+        self.assertEqual(ungrounded("0,18", "P = .\u200b18"), 0)  # a hidden character between the mark and the digits
+        self.assertEqual(gt.numbers("P = .18 300 infants"), [{"0.18"}, {"300"}])
+
+    def test_the_two_articles_blocked_in_the_measurement(self):
+        g = gate()
+        for source, right, whole, wrong in P_VALUE_CASES:
+            with self.subTest(source=source):
+                for text in (f"Sem diferença entre as temporadas (P = {right}).", f"Valor de P {right.replace(',', '.')}."):
+                    self.assertIsNone(g.content_reason(tg.item(resultado=text), source, None))
+                for n in (wrong, whole):
+                    self.assertEqual(g.content_reason(tg.item(resultado=f"P = {n}."), source, None),
+                                     "1 number(s) in resultado not in the abstract")
+
+    def test_a_full_stop_is_not_a_decimal_mark(self):
+        """PDL-188: after a word, a bracket, a version, a DOI or a URL the number keeps its reading, dates included."""
+        after = {"18 infants": [{"18"}], "2026-11-30": [{"2026"}, {"11"}, {"30"}],
+                 "30/11/2026": [{"30"}, {"11"}, {"2026"}], "2026/11/30": [{"2026"}, {"11"}, {"30"}]}
+        for text, want in after.items():
+            for before in BEFORE_FULL_STOP:
+                if before[-1].isdigit():
+                    continue  # one token with the number before it: below
+                for mark in (".", "·"):
+                    with self.subTest(text=before + mark + text):
+                        self.assertEqual(gt.numbers(before + mark + text)[-len(want):], want)
+            for before in ("", "(", "=", "ended. "):
+                with self.subTest(text=before + text):
+                    self.assertEqual(gt.numbers(before + text), want)
+        for text, want in (("version 2.0.18", [{"2"}, {"0"}, {"18"}]), ("v .18.2", [{"18.2"}]),
+                           ("version 0.18.2", [{"0"}, {"18"}, {"2"}]),
+                           ("doi:10.1001/jamapediatrics.2026.5859", [{"10.1001"}, {"2026.5859"}])):
+            with self.subTest(text=text):
+                self.assertEqual(gt.numbers(text), want)
+
+    def test_a_full_stop_glued_to_a_date_stays_a_full_stop(self):
+        """PDL-188: taking the date out must not leave " .18", which would read as 0.18."""
+        for date in ("Em 2026", "Em 2026-11-30", "Em 30/11/2026", "Em 30 de novembro de 2026", "Em novembro de 2026"):
+            for mark in (".", "·"):
+                text = f"{date}{mark}18 casos"
+                with self.subTest(text=text):
+                    self.assertEqual(gt.numbers(gt.without_dates(text, MAX_YEAR)), [{"18"}])
+                    fields = {"titulo": text, "resumo": "Sem número.", "tags": []}
+                    self.assertIsNone(gate().edition_reason(fields, ["18 children"]))
+                    self.assertIn("1 number(s) in titulo", gate().edition_reason(fields, ["P = .18"]))
+        self.assertEqual(gt.title_numbers("Boletim 30/11/2026.18 casos"), {"2026", "18"})
+
+    def test_a_number_that_starts_with_zero_is_never_thousands(self):
+        for text, source, left in (("180", "0.180", 1), ("0,180", "0.180", 0), ("0,180", "180", 1), ("0,001", "1 month", 1),
+                                   ("0,001", "P<.001", 0), ("0,001", "P<0·001", 0), ("1", "P<.001", 1),
+                                   ("1.500", "1,500", 0), ("10.500", "10 500", 0)):
+            with self.subTest(text=text, source=source):
+                self.assertEqual(ungrounded(text, source), left)
+
+    def test_intervals_pass_in_either_language(self):
+        """PDL-188: every way to write a decimal pair, against every other; a wrong bound is still blocked."""
+        def pairs(low: str, high: str) -> list[str]:
+            out = []
+            for mark, bare in ((".", False), (",", False), ("·", False), (".", True), ("·", True)):
+                a, b = ((n[1:] if bare and n[0] == "0" else n).replace(".", mark) for n in (low, high))
+                out += [f"95% CI, {a}{sep}{b}" for sep in ("-", "–", " to ", " a ", ", ", "; ", ";", " - ", "%-")]
+                out += [f"95% CI ({a},{b})"] if mark != "," or low[0] == high[0] == "0" else []
+                out += [f"(IC 95% [{a}; {b}])", f"95% CI={a} to {b}).", f"{a} 300 e {b} 300; 95%"]
+            return out
+        for low, high in (("0.75", "0.97"), ("0.750", "0.970"), ("0.05", "0.5"), ("0.75", "1.56"), ("1.10", "1.56")):
+            forms = pairs(low, high)
+            for source in forms:
+                for text in forms:
+                    extra = " 300" if "300" in text else ""
+                    self.assertEqual(ungrounded(text, source + extra), 0, (text, source))
+                self.assertEqual(ungrounded(f"{low.replace('.', ',')} a 0,98", source), 1, source)
+                self.assertEqual(ungrounded("75 a 97", source), 2, source)
+        self.assertEqual(gt.numbers("(0.75,1)"), [{"0.75"}, {"1"}])
+        self.assertEqual(gt.numbers("(1,.75)"), [{"1"}, {"0.75"}])
+        self.assertEqual(gt.title_numbers("Dia .5/10"), {"0.5", "10"})  # a source title's decimal, not a date
+        self.assertEqual(gt.numbers("1.5 300 children"), [{"1.5"}, {"300"}])
+        self.assertEqual(gt.numbers("3 643 376.5 e 1.234.567,8"), [{"3643376.5"}, {"1234567.8"}])
+
+    def test_a_date_never_starts_inside_a_decimal(self):
+        for text, want in (("queda de 0,5/10/20", [{"0.5"}, {"10"}, {"20"}]), ("razão .5/10/20", [{"0.5"}, {"10"}, {"20"}]),
+                           ("queda de 0,12 em 30/11/2026", [{"0.12"}]), ("eram 10.30/11/2026", [{"10"}])):
+            with self.subTest(text=text):
+                self.assertEqual(gt.numbers(gt.without_dates(text, MAX_YEAR)), want)
+
+    def test_a_decimal_dose_is_a_dose_in_every_form(self):
+        g = gate()
+        for n in ("0,5", "0.5", "0·5", ".5", "·5", "0,5-0,8", ".5-.8", "0.5 to 0.8"):
+            for text in (f"Receberam {n} mg/kg.", f"Receberam ({n} mg)."):
+                with self.subTest(text=text):
+                    self.assertTrue(g.has_dose(text))
+                    self.assertTrue(g.unattributed_dose(text))
+                    self.assertFalse(g.unattributed_dose(f"Segundo o artigo, {text}"))
+        self.assertFalse(g.has_dose("Hemoglobina de .5 g/dL"))  # a concentration
 
     def test_rounded_counts_and_derived_bounds_still_fail(self):
         self.assertEqual(ungrounded(BMJ_ROUNDED, BMJ_SOURCE), 1)  # the 3,6 of F0-08 run 3
