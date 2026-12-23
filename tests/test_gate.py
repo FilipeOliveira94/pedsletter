@@ -79,7 +79,7 @@ P_VALUE_CASES = (("Estimated effectiveness against medically attended RSV infect
                  ("[95% CI, -18.6% to 2.1%]; P = .12).", "0,12", "12", "0,21"))
 # What can sit right before a decimal with no leading zero, and what makes the same mark a full stop.
 BEFORE_DECIMAL = ("", "P ", "P = ", "P=", "P<", "P < ", "P>", "P≤", "P≥", "P≈", "~", "±", "+", "(", "[", "d −", "d -", "d=−",
-                  "(–", ".12-", ".12–", ".12,", ".12;", ".12, ", "P:")
+                  "(–", ".12-", ".12–", ".12,", ".12;", ".12, ", "P:", ".12/", "3,", "2×", "“", "‘", "«", "≦", "≧")
 BEFORE_FULL_STOP = ("ended", "(RSV)", "[1]", "12%", '"x"', "..", "v", "version 2.0", "10.1001/jama", "https://a.org/c")
 
 
@@ -163,7 +163,7 @@ class NumbersTest(unittest.TestCase):
                     with self.subTest(text=text):
                         self.assertEqual(gt.numbers(text)[-1], {f"0.{digits}"})
                         self.assertEqual(ungrounded(f"0,{digits}", text), 0)
-                        self.assertEqual(ungrounded(text, f"0.{digits} e 0,12"), 0)
+                        self.assertEqual(ungrounded(text, f"0.{digits} e 0,12; 3; 2"), 0)
                         self.assertEqual(ungrounded(digits, text), 1)
         self.assertEqual(ungrounded("0,19", "P = .18"), 1)
         self.assertEqual(ungrounded("0,18", "P = .\u200b18"), 0)  # a hidden character between the mark and the digits
@@ -237,6 +237,8 @@ class NumbersTest(unittest.TestCase):
                 self.assertEqual(ungrounded(f"{low.replace('.', ',')} a 0,98", source), 1, source)
                 self.assertEqual(ungrounded("75 a 97", source), 2, source)
         self.assertEqual(gt.numbers("(0.75,1)"), [{"0.75"}, {"1"}])
+        self.assertEqual(gt.numbers("(1,.75)"), [{"1"}, {"0.75"}])
+        self.assertEqual(gt.title_numbers("Dia .5/10"), {"0.5", "10"})  # a source title's decimal, not a date
         self.assertEqual(gt.numbers("1.5 300 children"), [{"1.5"}, {"300"}])
         self.assertEqual(gt.numbers("3 643 376.5 e 1.234.567,8"), [{"3643376.5"}, {"1234567.8"}])
 

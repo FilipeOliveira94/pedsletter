@@ -66,11 +66,13 @@ _SEP = rf"(?:[.,·]|[{SPACES}](?=[0-9]{{3}}(?![0-9])))"
 NUMBER = re.compile(rf"(?<![^\W_])(?<![A-ZÀ-ÖØ-Þ][-‐‑])[0-9]+(?:{_SEP}[0-9]+)*")
 _SPLIT = re.compile(rf"[.,·{SPACES}]")
 _DASH = r"\-‐‑‒–—−"
-# A decimal with no leading zero (".18", "·18"): the mark starts the text or follows a space, a sign or an opening
-# bracket. After anything else (a letter, ")", "%", a digit) it is a full stop, and ".18.2" is a version.
-BARE_DECIMAL = re.compile(rf"(?<![^\s=<>≤≥≈~±+(\[,;:{_DASH}])([.·])(?=[0-9]+(?![0-9]|[.·][0-9]))")
-# Numbers written with nothing but a comma between them: "0.75,0.97" and, with decimal commas, "0,75,0,97".
-_DOT_LIST = re.compile(r"[0-9]+[.·][0-9]+(?:,[0-9]+(?:[.·][0-9]+)?)+")
+# A decimal with no leading zero (".18", "·18"): the mark starts the text or follows a space, a sign, an opening
+# bracket or quote, or a digit and a slash (".04/.18"). After anything else (a letter, ")", "%", a digit) it is a
+# full stop, and ".18.2" is a version.
+BARE_DECIMAL = re.compile(rf"(?:(?<![^\s=<>≤≥≦≧≈~±×+(\[“‘«,;:{_DASH}])|(?<=[0-9]/))"
+                          r"([.·])(?=[0-9]+(?![0-9]|[.·][0-9]))")
+# Numbers written with nothing but a comma between them: "0.75,0.97", "1,0.75" and, with decimal commas, "0,75,0,97".
+_DOT_LIST = re.compile(r"(?=[0-9,]+[.·])[0-9]+(?:[.·][0-9]+)?(?:,[0-9]+(?:[.·][0-9]+)?)+")
 _COMMA_LIST = re.compile(r"0,[0-9]+(?:,0,[0-9]+)+")
 MONTHS = "janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
 # A full stop glued to a date goes with it: alone before the next number it would read as a decimal mark.
