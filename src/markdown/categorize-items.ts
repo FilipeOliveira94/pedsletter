@@ -22,7 +22,7 @@
 import { CATEGORIAS, categoriaValida, itemId, normalizarTitulo, type ItemCorpo } from "../lib/categorias.ts";
 import { formatarData, linkSeguro } from "../lib/format.ts";
 
-interface HastNode {
+export interface HastNode {
   type: string;
   tagName?: string;
   value?: string;
@@ -43,13 +43,13 @@ interface Astro {
 // The id of the edition page's contents list; a capital letter keeps it apart from heading slugs.
 export const LISTA_ID = "Lista";
 
-const el = (tagName: string, properties: Record<string, unknown>, children: HastNode[] = []): HastNode => ({
+export const el = (tagName: string, properties: Record<string, unknown>, children: HastNode[] = []): HastNode => ({
   type: "element",
   tagName,
   properties,
   children,
 });
-const text = (value: string): HastNode => ({ type: "text", value });
+export const text = (value: string): HastNode => ({ type: "text", value });
 
 function badge(categoria: keyof typeof CATEGORIAS): HastNode {
   const m = CATEGORIAS[categoria];

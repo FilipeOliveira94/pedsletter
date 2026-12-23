@@ -7,6 +7,7 @@ import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
 import { feedbackLinks } from "./src/markdown/feedback-links.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
+import { shareButtons } from "./src/markdown/share-buttons.ts";
 
 // `astro build --mode fixtures` (make fixture-check). The config has no other
 // way to see the mode, so it reads the CLI arguments.
@@ -49,18 +50,17 @@ const sitemap = {
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
 // an item with its category badge (F3-10); it runs before markDoses, which
 // would otherwise change the heading text it matches against the frontmatter. Each
-// item then ends with a link to the feedback form (PDL-158). Sätteri is Astro 7's default
+// item then gets its share icons (PDL-162) and ends with a link to the feedback form (PDL-158). Sätteri is Astro 7's default
 // processor; raw HTML stays off (rawHtml: false is its default). Footnotes are
 // off: editions have none, and their labels would render in English.
 // Scripts are never inlined (PDL-54): Astro inlines a script under Vite's
 // assetsInlineLimit (4 096 B) into the HTML, which a calculator page's
 // `script-src 'self'` policy would block. Returning undefined for other files
 // keeps Vite's default for them.
-const linksDeFeedback = feedbackLinks({
-  feedback,
-  siteUrl: feed.siteUrl,
-  marcar: (texto) => marcarDoses(texto, DOSE, doseAviso),
-});
+/** @param {string} texto */
+const marcar = (texto) => marcarDoses(texto, DOSE, doseAviso);
+const linksDeFeedback = feedbackLinks({ feedback, siteUrl: feed.siteUrl, marcar });
+const compartilhar = shareButtons({ siteUrl: feed.siteUrl, marcar });
 
 export default defineConfig({
   output: "static",
@@ -68,7 +68,7 @@ export default defineConfig({
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],
-      hastPlugins: [categorizeItems, linksDeFeedback, markDoses],
+      hastPlugins: [categorizeItems, compartilhar, linksDeFeedback, markDoses],
       features: { gfm: { footnotes: false } },
     }),
   },

@@ -142,6 +142,8 @@ const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, e
         </div>
         <Relacionadas edicao={edicao} />
       </article>
+      {/* The share icons of each item, from src/markdown/share-buttons.ts (PDL-162). */}
+      <script is:inline defer src="/compartilhar.js"></script>
     </Base>
   )
 }
