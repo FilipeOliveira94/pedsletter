@@ -5,7 +5,7 @@
 // dose marked by `marcar`. The config comes in as an argument, so
 // tests/feedback.test.mjs runs it under plain Node. Local types only.
 import type { ItemCorpo } from "../lib/categorias.ts";
-import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK, type OpcoesFeedback } from "../lib/feedback.ts";
+import { enderecoEdicao, linkFeedback, TEXTO_FEEDBACK_ITEM, type OpcoesFeedback } from "../lib/feedback.ts";
 
 interface HastNode {
   type: string;
@@ -46,8 +46,8 @@ export function feedbackLinks(o: OpcoesLinks) {
         const link: HastNode = {
           type: "element",
           tagName: "a",
-          properties: { href, ariaLabel: `${TEXTO_FEEDBACK} sobre o item ${n + 1}` },
-          children: [{ type: "text", value: TEXTO_FEEDBACK }],
+          properties: { href, ariaLabel: `${TEXTO_FEEDBACK_ITEM} (item ${n + 1})` },
+          children: [{ type: "text", value: TEXTO_FEEDBACK_ITEM }],
         };
         const p: HastNode = { type: "element", tagName: "p", properties: { className: ["item-feedback"] }, children: [link] };
         ctx.setField(node, "children", [...(node.children ?? []), p]);
