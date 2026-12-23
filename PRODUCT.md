@@ -31,13 +31,13 @@ A short, scheduled digest in Brazilian Portuguese, written by AI from a fixed so
 ## Capabilities and Constraints
 
 - Static Astro site on Cloudflare Pages; no server, no sign-up, no e-mail, no ads, no analytics.
-- No JavaScript outside the future calculators (§5). The CSP is `script-src 'none'`. Anything interactive (search, a theme toggle, reader-adjustable type) needs an ADR first and belongs to F3-12.
+- JavaScript only for what a reader does on the page, served by the site itself, and the content reads without it (§5, ADR-0008). The CSP allows no inline script and no other host.
 - No third-party requests: fonts self-hosted or system.
 - Indexed since PDL-86, without review (ADR-0007): the home, published editions and the Sobre, Aviso and Privacidade pages are in the sitemap; everything else carries `noindex`.
 - Content is in Brazilian Portuguese; edition bodies are plain Markdown written by AI and rendered through Sätteri with raw HTML off.
 - Item categories, fixed in `src/config/posts.json`: `artigo` (article), `diretriz` (guideline), `alerta` (alert), `noticia` (news). Each item also carries a free-text `tipo` (study design or notice type), a source name and an access level.
-- Light and dark themes follow the system setting; a manual toggle is F3-12.
-- Reading comfort comes from defaults that scale with the browser's own font size and zoom; reader controls for size or width are F3-12.
+- Light and dark themes follow the system setting until the reader picks one in the header; the choice stays in their browser (PDL-173).
+- Reading comfort comes from defaults that scale with the browser's own font size and zoom.
 - Out of scope until later issues: search, filters, tag and category pages, a Related section (F3-11, F3-12); calculators and growth charts (phase 5).
 
 ## Brand Commitments

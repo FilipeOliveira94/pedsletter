@@ -56,10 +56,10 @@
     "narrative": {
       "northStar": "the journal issue in your pocket",
       "keyCharacteristics": [
-        "One palette, light and dark, following the system setting",
+        "One palette, light and dark, following the system setting until the reader picks one",
         "Four categories told apart by shape and label; colour reinforces",
         "Reading first: Literata 17 px, 68ch measure, rem sizes",
-        "No JavaScript and no third-party request"
+        "No third-party request; the content reads without JavaScript"
       ]
     }
   }
