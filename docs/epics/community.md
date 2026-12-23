@@ -38,7 +38,8 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - An item's address is its position in the edition (`#Item-2`). A correction that removes or reorders items makes links already shared open another item (PDL-162).
 - A shared address opens on its item, so the reader lands below the AI notice at the top of the page; the link preview carries its own ("Gerado por IA, sem revisão.") (PDL-162).
 - The corrections log shows a withdrawn edition's own date, not the day it was withdrawn: the frontmatter does not record that day (PDL-163).
-- No check notices a correction made without a `correcoes` entry; the log is as complete as the operator's habit (PDL-163).
+- No check notices a correction made without a `correcoes` entry, or with the field's name misspelled (PDL-163).
+- A deleted edition file leaves no trace in the corrections log, such as the 2026-12-12 edition, deleted in PR #131 (PDL-163).
 
 ## Risks
 

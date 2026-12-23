@@ -200,7 +200,7 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
 
-**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
+**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked, and the corrections log does not list it.
 
 Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
 
@@ -289,7 +289,7 @@ For a small error (a typo, a wrong source name, a broken sentence):
    ```
 
    The corrections log (`/correcoes/`, linked in the footer) shows the date and the reason. Follow the same wording rules as a withdrawal reason (above). `data` is the day of the correction, without quotes. Keep earlier entries and add a new one for each correction. The build fails on an entry without a date or a reason.
-3. Merge once the checks pass.
+3. Merge once the checks pass. After the deploy, check that the log lists the correction: no check notices a misspelled field name.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
 
