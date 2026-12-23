@@ -80,7 +80,7 @@ jobs:
   # tier 2 numbers; names run in `authorship`). On a PR, the editions it adds or
   # changes also get the link checks and the number check against the abstract
   # fetched again from PubMed (network: doi.org, E-utilities and the ADR-001
-  # hosts only, no redirects followed). The merge commit's first parent is the
+  # hosts only, redirects followed only to ADR-001 hosts). The merge commit's first parent is the
   # base, so fetch-depth 2 is enough to list them. No secret.
   content:
     name: content

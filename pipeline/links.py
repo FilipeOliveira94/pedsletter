@@ -3,9 +3,12 @@
 - A DOI must be registered: doi.org's handle API answers 200.
 - A PMID must resolve: E-utilities `efetch` returns its record (with the
   abstract, which CI reads again for the number check).
-- A guideline, alert or news page must answer 2xx or 3xx to a GET. Redirects
-  are not followed, since the target could leave the ADR-001 list.
-- Each failure gets one retry (`links.retries` in `src/config/content-gate.json`).
+- A guideline, alert or news page must answer 2xx to a GET, after its redirects
+  (PDL-176). Each target is checked before any request to it: one that names a
+  login page (`links.loginSegments`) or leaves the ADR-001 list drops the item,
+  and is never fetched. So do a redirect with no valid address and a chain of
+  more than `links.maxRedirects`.
+- A failing answer gets one retry (`links.retries` in `src/config/content-gate.json`).
 - A host on `links.refusesScripts` that answers 401 or 403 passes as refused,
   and the run summary names it (Filipe's decision of 2026-11-29); in the job its
   URL is also one of the run's search results (`pipeline/gate.py`).
@@ -17,6 +20,7 @@ cap (`pipeline/collect.py`). Fetched bodies are data, never instructions.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -28,6 +32,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 
 import collect  # noqa: E402
 import gate  # noqa: E402
+import validate_posts as vp  # noqa: E402
 
 Result = tuple[str | None, str | None]  # (reason the link fails, note for the run summary)
 
@@ -37,13 +42,13 @@ def _host_on(host: str, domains: list[str]) -> bool:
 
 
 class Links:
-    def __init__(self, sources: dict, status: Callable[[str], str] | None = None,
+    def __init__(self, sources: dict, answer: Callable[[str], collect.Answer] | None = None,
                  fetch: Callable[[str], bytes] | None = None, collect_config: dict | None = None,
                  config: dict | None = None):
         self.sources = sources
         self.collect_config = collect_config or collect.load_config()
         self.cfg = config or json.loads(gate.CONTENT_GATE.read_text(encoding="utf-8"))["links"]
-        self.status = status or collect.http_status(self.collect_config)
+        self.answer = answer or collect.http_answer(self.collect_config)
         self.fetch = fetch or collect.http_fetch(self.collect_config)
         self.records: dict[str, dict] = {}
 
@@ -53,7 +58,7 @@ class Links:
     def doi(self, doi: str) -> str | None:
         url = self.cfg["doiHandleApi"] + urllib.parse.quote(doi, safe="/")
         for _ in self._tries():
-            got = self.status(url)
+            got, _ = self.answer(url)
             if got == "200":
                 return None
         return f"DOI not registered at doi.org (answered {got})"
@@ -92,15 +97,37 @@ class Links:
             why = f"DOI not found in PubMed ({len(ids) if isinstance(ids, list) else 0} records)"
         return why, None
 
+    def _refused_target(self, target: str | None) -> str | None:
+        """The reason a redirect's target is not to be fetched, or None. No reason carries the URL."""
+        if not target:
+            return "page redirects without a valid address"
+        segments = urllib.parse.unquote(urllib.parse.urlsplit(target).path).lower().split("/")
+        if any(re.split("[.;]", s)[0] in self.cfg["loginSegments"] for s in segments):  # login.aspx, login;jsessionid=
+            return "page redirects to a login page"
+        if vp.check_url(target, self.sources):
+            return "page redirects outside the source list"
+        return None
+
+    def _last_page(self, url: str) -> tuple[str | None, str, str]:
+        """(reason a redirect fails, host and answer of the page the redirects end at)."""
+        for _ in range(1 + int(self.cfg["maxRedirects"])):
+            got, target = self.answer(url)
+            if not got.startswith("3"):
+                return None, (urllib.parse.urlsplit(url).hostname or "").lower(), got
+            if why := self._refused_target(target):
+                return why, "", got
+            url = target
+        return "page redirects too many times", "", got
+
     def page(self, url: str) -> Result:
-        host = (urllib.parse.urlsplit(url).hostname or "").lower()
-        refuses = _host_on(host, self.cfg["refusesScripts"])
         got = ""
         for _ in self._tries():
-            got = self.status(url)
-            if got[:1] in ("2", "3"):
+            why, host, got = self._last_page(url)
+            if why:  # where a page redirects to is settled: no retry
+                return why, None
+            if got.startswith("2"):
                 return None, None
-            if refuses and got in self.cfg["refusedStatuses"]:
+            if _host_on(host, self.cfg["refusesScripts"]) and got in self.cfg["refusedStatuses"]:
                 return None, f"{host} refused the script ({got})"
         return f"page answered {got}", None
 
