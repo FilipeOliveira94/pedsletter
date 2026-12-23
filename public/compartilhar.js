@@ -1,12 +1,10 @@
 // @ts-check
-// "Compartilhar" and "Copiar link" on a published edition (PDL-162, ADR-0008).
-// The title and the address come from the page's markup, never from the address
-// bar, so a parameter or an anchor there is not passed on.
-(() => {
-  const row = document.querySelector("[data-compartilhar]");
-  if (!(row instanceof HTMLElement)) return;
-  const title = row.dataset["titulo"] ?? "";
-  const url = row.dataset["endereco"] ?? "";
+// "Compartilhar" and "Copiar link" on each item of a published edition
+// (PDL-162, ADR-0008). The title and the address come from the page's markup,
+// never from the address bar, so a parameter there is not passed on.
+for (const row of document.querySelectorAll(".compartilhar")) {
+  const title = row.getAttribute("data-titulo") ?? "";
+  const url = row.getAttribute("data-endereco") ?? "";
   const status = row.querySelector("[role=status]");
 
   /** @param {string} text */
@@ -37,7 +35,7 @@
       } catch (e) {
         // The reader closed the sheet, or it is still open.
         if (e instanceof DOMException && /^(Abort|InvalidState)Error$/.test(e.name)) return;
-        say("Não foi possível abrir o compartilhamento. Copie o endereço.");
+        say("Não foi possível abrir o compartilhamento. Copie o link.");
       }
     });
   }
@@ -46,7 +44,7 @@
       await navigator.clipboard.writeText(url);
       say("Link copiado.");
     } catch {
-      say("Não foi possível copiar. Selecione o endereço.");
+      say(`Não foi possível copiar. O endereço é ${url}`);
     }
   });
-})();
+}

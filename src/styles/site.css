@@ -657,6 +657,63 @@ main > ul {
   margin-bottom: 0.2rem;
   color: var(--c, var(--destaque));
 }
+/* Share icons of each item (PDL-162), between its text and its source: quiet
+   glyphs in 44 px targets, the first one aligned with the text. */
+.compartilhar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.5rem 0 0 -13px;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.compartilhar a,
+.compartilhar button:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.compartilhar a:hover,
+.compartilhar button:hover {
+  color: var(--destaque);
+}
+.compartilhar :is(a, button):focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+.compartilhar svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.compartilhar .glifo-whatsapp {
+  fill: currentColor;
+  stroke: none;
+}
+.compartilhar [role="status"] {
+  min-width: 0;
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+}
+.compartilhar-endereco {
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
 /* Each item's source: a bordered, underlined link with an arrow. */
 .item-fonte {
   margin: 1.25rem 0 0;
@@ -819,53 +876,6 @@ a.fontes-titulo {
    header's muted colour: --suave on --capa fails contrast. */
 .capa .dose-aviso {
   color: var(--capa-suave);
-}
-
-/* ---- Share row (PDL-162) ---------------------------------------------- */
-.compartilhar {
-  margin: 2.5rem 0 0;
-  font-family: var(--sans);
-}
-.compartilhar-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.compartilhar-acoes a,
-.compartilhar-acoes button:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 0.75rem;
-  border: 1.5px solid var(--destaque);
-  border-radius: 999px;
-  background: none;
-  color: var(--destaque);
-  font: 600 1rem var(--sans);
-  text-decoration: none;
-  cursor: pointer;
-}
-.compartilhar-acoes a:hover,
-.compartilhar-acoes button:hover {
-  text-decoration: underline;
-}
-.compartilhar-acoes button:focus-visible {
-  outline: 3px solid var(--foco);
-  outline-offset: 2px;
-}
-.compartilhar p {
-  margin: 0.6rem 0 0;
-  font-size: 0.9375rem;
-}
-.compartilhar .compartilhar-endereco {
-  color: var(--suave);
-  overflow-wrap: anywhere;
-  -webkit-user-select: all;
-  user-select: all;
-}
-.compartilhar-aviso:empty {
-  margin: 0;
 }
 
 /* ---- Category filter, category pages and related editions (PDL-92) --- */

@@ -1,4 +1,4 @@
-// Browser test of the share row (PDL-162), run by `make calc-browser` after
+// Browser test of each item's share icons (PDL-162), run by `make calc-browser` after
 // `make build` and `make fixture-check`. It drives published editions in
 // Chromium under the shipped CSP. Chromium on Linux has no share sheet, so
 // navigator.share is a stub; the real sheet is checked by hand on a phone.
@@ -10,12 +10,12 @@ import { chromium } from "playwright";
 import { axe, cspFor, pagesOf, prod, serve, site } from "./browser-site.mjs";
 
 const EDITION = "/edicoes/2026-11-16-resumo/";
-const ADDRESS = `https://pedsletter.com.br${EDITION}`;
-const TITLE = "Edição de teste de 16/11/2026: 20 mg/kg/dia (confira no artigo) em 120 crianças";
-// What a reader may arrive with: neither part may be passed on.
-const ARRIVAL = `${EDITION}?utm_source=x&fbclid=y#Item-2`;
-const SHEET_ERROR = "Não foi possível abrir o compartilhamento. Copie o endereço.";
-const COPY_ERROR = "Não foi possível copiar. Selecione o endereço.";
+const ADDRESS = `https://pedsletter.com.br${EDITION}#Item-1`;
+const TITLE = "Artigo fictício A: 5 mg/kg (confira no artigo) em dose única";
+// What a reader may arrive with: the parameters may not be passed on.
+const ARRIVAL = `${EDITION}?utm_source=x&fbclid=y#Item-1`;
+const SHEET_ERROR = "Não foi possível abrir o compartilhamento. Copie o link.";
+const COPY_ERROR = `Não foi possível copiar. O endereço é ${ADDRESS}`;
 
 let server;
 let origin;
@@ -59,11 +59,11 @@ async function open(path = ARRIVAL, { share, base = origin, ...options } = {}) {
   return { context, page, errors, requests };
 }
 
-const row = (page) => page.getByRole("region", { name: "Compartilhar esta edição" });
+const row = (page, n = 1) => page.getByRole("group", { name: `Compartilhar o item ${n}`, exact: true });
 const button = (page, name) => row(page).getByRole("button", { name, exact: true });
 const status = (page) => row(page).getByRole("status");
 const shared = (page) => page.evaluate(() => window.__shared);
-const says = (page, text) => page.waitForFunction((t) => document.querySelector(".compartilhar [role=status]").textContent === t, text);
+const says = (page, text) => page.waitForFunction((t) => document.querySelector("#Item-1 .compartilhar [role=status]").textContent === t, text);
 const CLIPBOARD = ["clipboard-read", "clipboard-write"];
 
 /** Tab until the focused element is `locator`. */
@@ -76,15 +76,17 @@ async function tabTo(page, locator) {
   throw new Error("Tab never reached the control");
 }
 
-describe("share row", () => {
-  test("every published edition has the row, and no other page does", () => {
+describe("share icons", () => {
+  test("every item of every published edition has the icons, and no other page does", () => {
     for (const dir of [prod, site]) {
       let withRow = 0;
       for (const f of pagesOf(dir)) {
         const html = readFileSync(join(dir, f), "utf8");
         const published = f.startsWith("edicoes/") && !html.includes("<h1>Edição retirada</h1>");
-        assert.equal(html.includes("data-compartilhar"), published, f);
-        assert.equal(html.includes("wa.me"), published, f);
+        assert.equal(html.includes('src="/compartilhar.js"'), published, f);
+        const items = html.split('<section class="item').length - 1;
+        assert.equal(html.split('class="compartilhar"').length - 1, published ? items : 0, f);
+        assert.equal(html.includes("wa.me"), published && items > 0, f);
         if (published) withRow += 1;
       }
       assert.ok(withRow > 0, dir);
@@ -105,6 +107,27 @@ describe("share row", () => {
     });
   }
 
+  test("the second item shares itself, not the first", async () => {
+    const { context, page } = await open(`${EDITION}#Item-2`, { share: { canShare: true }, permissions: CLIPBOARD });
+    await row(page, 2).getByRole("button", { name: "Compartilhar", exact: true }).click();
+    const address = `https://pedsletter.com.br${EDITION}#Item-2`;
+    assert.deepEqual(await shared(page), [{ title: "Fontes", url: address }]);
+    await row(page, 2).getByRole("button", { name: "Copiar link" }).click();
+    await row(page, 2).getByText("Link copiado.").waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), address);
+    assert.equal(await page.locator("#Item-1 [role=status]").textContent(), "");
+    await context.close();
+  });
+
+  test("a shared address opens on its item, on a phone and on a desktop", async () => {
+    for (const width of [390, 1440]) {
+      const { context, page } = await open(`${EDITION}#Item-2`, { viewport: { width, height: 800 } });
+      assert.equal(await page.locator("#Item-2").isVisible(), true);
+      assert.equal(await page.locator("#Item-1").isVisible(), false);
+      await context.close();
+    }
+  });
+
   // InvalidStateError: a second tap while the sheet is still open.
   for (const [error, message] of [["AbortError", ""], ["InvalidStateError", ""], ["NotAllowedError", SHEET_ERROR], ["DataError", SHEET_ERROR]]) {
     test(`share() rejects with ${error}: ${message || "silent"}`, async () => {
@@ -122,7 +145,7 @@ describe("share row", () => {
       const { context, page } = await open(ARRIVAL, { share });
       assert.equal(await page.evaluate(() => "share" in navigator), share !== undefined);
       assert.equal(await button(page, "Copiar link").isVisible(), true);
-      assert.equal(await page.locator("[data-acao=compartilhar]").isVisible(), false);
+      assert.equal(await page.locator("#Item-1 [data-acao=compartilhar]").isVisible(), false);
       assert.equal(await row(page).getByRole("link", { name: "Compartilhar no WhatsApp" }).isVisible(), true);
       assert.doesNotMatch(await row(page).innerText(), /Instagram/i);
       await context.close();
@@ -153,7 +176,7 @@ describe("share row", () => {
       await button(page, "Copiar link").click();
       await says(page, COPY_ERROR);
       assert.equal(await page.evaluate(() => window.__refused), missing ? 0 : 1);
-      assert.equal(await row(page).getByText(ADDRESS, { exact: true }).isVisible(), true);
+      assert.equal(await status(page).isVisible(), true);
       assert.deepEqual(errors, []);
       await context.close();
     }
@@ -174,7 +197,7 @@ describe("share row", () => {
   for (const colorScheme of ["light", "dark"]) {
     test(`axe, 44 px targets and no overflow at 320, 390 and 1440 px (${colorScheme})`, async () => {
       for (const width of [320, 390, 1440]) {
-        const { context, page } = await open(EDITION, { share: { canShare: true }, colorScheme, viewport: { width, height: 800 } });
+        const { context, page } = await open(`${EDITION}#Item-1`, { share: { canShare: true }, colorScheme, viewport: { width, height: 800 } });
         assert.deepEqual(await axe(page), [], `${width}`);
         const boxes = await row(page).locator("a, button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
         assert.equal(boxes.length, 3);
@@ -187,7 +210,7 @@ describe("share row", () => {
   }
 
   test("each control shows the site's focus ring", async () => {
-    const { context, page } = await open(EDITION, { share: { canShare: true } });
+    const { context, page } = await open(`${EDITION}#Item-1`, { share: { canShare: true } });
     for (const control of await row(page).locator("a, button").all()) {
       await tabTo(page, control);
       const ring = await control.evaluate((el) => {
@@ -200,10 +223,10 @@ describe("share row", () => {
   });
 
   test("print leaves the row out", async () => {
-    const { context, page } = await open(EDITION);
-    assert.equal(await page.locator(".compartilhar").isVisible(), true);
+    const { context, page } = await open(`${EDITION}#Item-1`);
+    assert.equal(await page.locator("#Item-1 .compartilhar").isVisible(), true);
     await page.emulateMedia({ media: "print" });
-    assert.equal(await page.locator(".compartilhar").isVisible(), false);
+    assert.equal(await page.locator("#Item-1 .compartilhar").isVisible(), false);
     await context.close();
   });
 });

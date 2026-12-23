@@ -3,7 +3,6 @@ import type { GetStaticPaths } from "astro";
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import AvisoIA from "../../components/AvisoIA.astro";
 import Categoria from "../../components/Categoria.astro";
-import Compartilhar from "../../components/Compartilhar.astro";
 import Contagem from "../../components/Contagem.astro";
 import Relacionadas from "../../components/Relacionadas.astro";
 import Base from "../../layouts/Base.astro";
@@ -141,9 +140,10 @@ const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, e
             </p>
           </div>
         </div>
-        <Compartilhar titulo={titulo} endereco={enderecoEdicao(feed.siteUrl, edicao.id)} />
         <Relacionadas edicao={edicao} />
       </article>
+      {/* The share icons of each item, from src/markdown/share-buttons.ts (PDL-162). */}
+      <script is:inline defer src="/compartilhar.js"></script>
     </Base>
   )
 }
