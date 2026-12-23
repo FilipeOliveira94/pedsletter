@@ -438,7 +438,11 @@ class ConfigTest(unittest.TestCase):
         p = generate.write_prompt(GEN)
         for rule in ("in every field of every item and in the edition's \"titulo\" and \"resumo\"",
                      "copied as the source writes them", "never round", "never calculate", "stays a word",
-                     "the group, outcome and time point", "in g, mg, mcg, mL or UI, a birth weight included"):
+                     "the group, outcome and time point", "in g, mg, mcg, mL or UI, a birth weight included",
+                     # Round one of the measurement: ".18" copied as "0,18" is blocked, one bound was
+                     # mistyped, and a radiation dose lost its unit.
+                     "No P values", "digit by digit", "Every figure keeps its unit",
+                     "A radiation dose in mGy is not one of these"):
             self.assertIn(rule, p)
 
     def test_write_prompt_asks_for_full_article_results(self):
@@ -447,6 +451,8 @@ class ConfigTest(unittest.TestCase):
         for rule in ("two to six sentences for a journal article", "the primary outcome first", "its confidence interval",
                      "secondary outcomes, safety, each follow-up period", "no difference is a finding",
                      "gives no figures", "one to three sentences for a guideline, alert or news item",
+                     "No other finding carries an interval, even when the abstract gives one",
+                     "how common it was and every outcome it was tied to", "Never comment on the abstract itself",
                      "one to three sentences each"):
             self.assertIn(rule, p)
 
