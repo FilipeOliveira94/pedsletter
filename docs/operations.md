@@ -195,6 +195,7 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 3. Once Cloudflare deploys `main`, check the site:
    - the home page and `/rss.xml` no longer list the edition, so nothing links to it any more;
    - type its URL in the browser, `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources;
+   - `https://pedsletter.com.br/correcoes/`, linked in the footer, lists the edition's date and the reason, without a link to it;
    - its page source has `<meta name="robots" content="noindex, nofollow">`, and `https://pedsletter.com.br/sitemap.xml` no longer lists it.
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
@@ -279,7 +280,16 @@ Skim each new edition within 24 to 48 hours of its publication: the titles, any 
 For a small error (a typo, a wrong source name, a broken sentence):
 
 1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand.
-2. Merge once the checks pass.
+2. Unless it is only a typo, record the correction in the same edit, in the edition's frontmatter:
+
+   ```yaml
+   correcoes:
+     - data: 2026-12-23
+       motivo: "O nome de uma fonte estava errado."
+   ```
+
+   The corrections log (`/correcoes/`, linked in the footer) shows the date and the reason. Follow the same wording rules as a withdrawal reason (above). `data` is the day of the correction, without quotes. Keep earlier entries and add a new one for each correction. The build fails on an entry without a date or a reason.
+3. Merge once the checks pass.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
 

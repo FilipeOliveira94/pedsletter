@@ -29,6 +29,9 @@ output that:
   marked, and its own address, and the withdrawn page has none (PDL-162);
 - no item's feedback link reads like the edition's, right below it (PDL-190);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
+- the corrections log lists the withdrawn edition's date and reason and each
+  correction of a published one, latest first, and only the footer of each page
+  links it (PDL-163);
 - `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition, with its items per category (F3-10);
 - the RSS feed lists the published edition with its link, the summary's dose
@@ -489,11 +492,37 @@ def check(dist: Path) -> list[str]:
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
-                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c")
+                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c", "MARCADOR-CORRECAO-RETIRADA")
     for path in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")):
         text = path.read_text(encoding="utf-8")
         for marker in withdrawn_content:
             need(marker not in text, f"{path.relative_to(dist)}: withdrawn content {marker!r} present")
+
+    # Corrections log (PDL-163): built from the frontmatter, linked once per page
+    # and only from the footer. It names the withdrawn edition by its date and
+    # does not link it.
+    log_path = dist / "correcoes" / "index.html"
+    need(log_path.is_file(), "correcoes/index.html missing")
+    if log_path.is_file():
+        log = re.sub(r"\s+", " ", log_path.read_text(encoding="utf-8"))
+        main_html = log[log.index("<main"):log.index("</main>")]
+        entries = [" ".join(html.unescape(re.sub(r"<[^>]*>", "", li)).split())
+                   for li in re.findall(r"<li[^>]*>(.*?)</li>", main_html)]
+        want = ["Edição de 18/11/2026. Motivo: Fixture de teste <b>retirada</b>.",
+                "Edição de 16/11/2026, corrigida em 20/11/2026. Motivo: Nome de fonte errado.",
+                f"Edição de 16/11/2026, corrigida em 17/11/2026. Motivo: O <b>título</b> citava 5 mg/kg {mark}."]
+        need(entries == want, f"corrections log: entries are {entries!r}")
+        need(main_html.count('href="/edicoes/2026-11-16-resumo/"') == 2, "corrections log: corrected edition not linked")
+        need("noindex" in log, "corrections log: noindex missing")
+    for path in sorted(dist.rglob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        rel = path.relative_to(dist)
+        need(text.count('href="/correcoes/"') == 1, f"{rel}: corrections log not linked exactly once")
+        need('href="/correcoes/"' in text[text.find("<footer"):], f"{rel}: corrections log linked outside the footer")
+        if path not in (withdrawn_path, log_path):
+            need("18/11/2026" not in text, f"{rel}: names the withdrawn edition's date")
+        if path != withdrawn_path:
+            need(f"/edicoes/{WITHDRAWN}/" not in text, f"{rel}: links the withdrawn edition")
 
     # 404 page (F2-07): Cloudflare Pages serves the home page with 200 for an
     # unknown path unless the build has a top-level 404.html.

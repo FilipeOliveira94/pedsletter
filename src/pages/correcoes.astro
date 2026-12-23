@@ -1,0 +1,52 @@
+---
+import { getCollection } from "astro:content";
+import AvisoIA from "../components/AvisoIA.astro";
+import ComDoses from "../components/ComDoses.astro";
+import Base from "../layouts/Base.astro";
+import { correcoes, retiradas } from "../lib/correcoes";
+import { formatarData } from "../lib/format";
+
+// The corrections log (PDL-163), from the editions' frontmatter: `correcoes`
+// and, for a withdrawn edition, `motivoRetirada`. Editions are named by date,
+// so nothing of a withdrawn one shows but its date and reason (F2-07). Linked
+// only from the footer; not indexed: it does not pass `indexar`.
+const edicoes = await getCollection("posts");
+const listaRetiradas = retiradas(edicoes);
+const listaCorrecoes = correcoes(edicoes);
+---
+
+<Base title="Correções e retiradas">
+  <h1>Correções e retiradas</h1>
+  <AvisoIA />
+  <div class="texto">
+    <h2>Edições retiradas</h2>
+    {
+      listaRetiradas.length === 0 ? (
+        <p>Nenhuma edição foi retirada.</p>
+      ) : (
+        <ul>
+          {listaRetiradas.map((r) => (
+            <li>
+              Edição de {formatarData(r.edicao)}. Motivo: <ComDoses texto={r.motivo} />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <h2>Correções</h2>
+    {
+      listaCorrecoes.length === 0 ? (
+        <p>Nenhuma correção registrada.</p>
+      ) : (
+        <ul>
+          {listaCorrecoes.map((c) => (
+            <li>
+              <a href={`/edicoes/${c.id}/`}>Edição de {formatarData(c.edicao)}</a>, corrigida em {formatarData(c.data)}.
+              Motivo: <ComDoses texto={c.motivo} />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</Base>

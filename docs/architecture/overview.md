@@ -80,6 +80,9 @@ resumo: "Uma frase sobre a edição."
 tags: [neonatologia, infectologia]
 status: publicado         # publicado | retirado
 motivoRetirada:           # required when retirado
+correcoes:                # optional, by hand: corrections after publication, for /correcoes/
+  - data: 2026-11-30
+    motivo: "..."
 artigos:
   - titulo: "Título original do artigo"
     fonte: "Nome do periódico ou entidade"

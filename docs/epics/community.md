@@ -20,6 +20,8 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-23: "Sugerir nova fonte" fills in the topic and the page, and no source (Filipe). The form requires the source, so the reader has to name it.
 - 2026-12-23: the Fontes page stays `noindex` and is in the header navigation (Filipe).
 - 2026-12-23: each item of a published edition has three small share icons under its text and above its source: the phone's share sheet, WhatsApp and "Copiar link" (PDL-162). Filipe chose this place and look over a row at the end of the edition, and chose that the icons share the item, not the edition. They pass on the item's title, its doses marked, and the canonical address with the item's anchor, never the address bar, so no tracking parameter goes along. `public/compartilhar.js` follows ADR-0008, so no ADR entry or CSP change was needed.
+- 2026-12-23: the corrections log (`/correcoes/`, PDL-163) is built from the editions' frontmatter: `motivoRetirada`, and `correcoes`, an optional list of `data` and `motivo` added for it. It is `noindex`, linked only by a small footer link (Filipe, 2026-12-21). A withdrawn edition appears by date and reason with no link, because nothing on the site links a withdrawn page (F2-07), and its earlier corrections are not shown.
+- 2026-12-23: a typo is corrected without a log entry; any other correction gets one (`docs/operations.md`, "Correct an edition"). The eight editions corrected in PDL-174 were entered when the log was created.
 
 ## User feedback
 
@@ -35,6 +37,8 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The share sheet is tested with a stub: Chromium on Linux has none. On a Samsung phone (One UI), Filipe saw Instagram contacts first and then a list of apps with Instagram messages in it, and the item's title arrived with the link (2026-12-23). An iPhone is untested (PDL-162).
 - An item's address is its position in the edition (`#Item-2`). A correction that removes or reorders items makes links already shared open another item (PDL-162).
 - A shared address opens on its item, so the reader lands below the AI notice at the top of the page; the link preview carries its own ("Gerado por IA, sem revisão.") (PDL-162).
+- The corrections log shows a withdrawn edition's own date, not the day it was withdrawn: the frontmatter does not record that day (PDL-163).
+- No check notices a correction made without a `correcoes` entry; the log is as complete as the operator's habit (PDL-163).
 
 ## Risks
 

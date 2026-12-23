@@ -25,6 +25,9 @@ const posts = defineCollection({
     tags: z.array(z.string()).default([]),
     status: z.enum(["publicado", "retirado"]),
     motivoRetirada: z.string().nullish(),
+    // Corrections made after publication, for the log (PDL-163). Written by hand
+    // (docs/operations.md, "Correct an edition"); a bad entry stops the build.
+    correcoes: z.array(z.strictObject({ data: z.date(), motivo: z.string().trim().min(1) })).default([]),
     artigos: z.array(artigo),
   }),
 });
