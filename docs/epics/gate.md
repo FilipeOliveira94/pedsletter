@@ -30,6 +30,7 @@ Drops any generated item that is not grounded in its source, with deterministic 
 
 ## Limitations
 
+- The number check reads a decimal with no leading zero as a whole number: a source's ".18" counts as 18, so a correct "0,18" is blocked and a wrong "18" passes (PDL-188). JAMA and Pediatrics print P values this way.
 - The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
 - `publications.aap.org` and `cdc.gov` answer 403 to a script (2026-11-29). The gate passes a 401 or 403 on those hosts and names it in the run summary, so a page there that has gone is not caught. In the job its URL must still be one of the run's search results.
 - Rounded counts ("3,6 milhões") and derived bounds ("6 a 11 anos") are correct blocks; F2-20 (PDL-47) asks the prompt to copy numbers as written.

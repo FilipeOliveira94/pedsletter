@@ -56,6 +56,18 @@ BMJ_ROUNDED = ("Coorte com registros nacionais da Dinamarca, Noruega e Suécia, 
 SBP_2026 = "Novo Documento Náuseas e Vômitos em Pediatria – Atualização 2026 – - Sociedade Brasileira de Pediatria"
 SBP_5_ANOS = ("A consulta da criança menor de 5 anos de idade: Vigilância e triagem do neurodesenvolvimento na "
               "primeira infância - Sociedade Brasileira de Pediatria")
+# PDL-47: what the write prompt shows: the source's number, how to write it, and the form the gate blocks.
+PROMPT_NUMBERS = (("3 643 376", "3.643.376", "3,6 milhões"), ("6 to <12 years", "6 a menos de 12 anos", "6 a 11 anos"),
+                  ("seven", "sete", "7"), ("95·5% CI", "IC 95,5%", "IC 95%"), ("RR 0·45", "RR 0,45", "redução de 55%"))
+# PDL-155: an abstract with several findings, and a six-sentence result with their figures.
+FULL_ABSTRACT = ("553 children aged 5 to <18 years. Primary outcome: 16.3% (271/1667) vs 15.7% (280/1781) (adjusted odds "
+                 "ratio, 1.10; 95% CI, 0.77-1.56). Mean score 3·66 vs 6·28 (relative difference -42%; p<0·0001). Risk was "
+                 "higher at ≥150 mGy (HR, 3.85). Adverse events: 30% vs 11% in year 1, and 12% vs seven patients in "
+                 "year 2. Mean birth weight, 2641 g. Intensive care: 13 (<1%).")
+FULL_RESULT = ("O desfecho primário ocorreu em 16,3% (271/1.667) e em 15,7% (280/1.781), sem diferença significativa (razão de "
+               "chances ajustada 1,10; IC 95% [0,77-1,56]). O escore médio foi de 3,66 contra 6,28 (diferença relativa de "
+               "-42%). O risco foi maior com ≥150 mGy (HR 3,85). Os eventos adversos ocorreram em 30% contra 11% "
+               "no ano 1. No ano 2, foram 12% contra sete participantes. Houve 13 (<1%) internações em UTI.")
 TITULO_2026 = "Náuseas e vômitos em pediatria: atualização 2026"
 TITULO_5_ANOS = "A consulta da criança menor de 5 anos"
 
@@ -134,6 +146,18 @@ class NumbersTest(unittest.TestCase):
     def test_rounded_counts_and_derived_bounds_still_fail(self):
         self.assertEqual(ungrounded(BMJ_ROUNDED, BMJ_SOURCE), 1)  # the 3,6 of F0-08 run 3
         self.assertEqual(ungrounded("6 a 11 anos", "children aged 6 to <12 years"), 1)
+
+    def test_the_write_prompts_number_examples(self):
+        """Each example the write prompt gives (PDL-47): the form it asks for passes, the one it forbids fails."""
+        prompt = generate.write_prompt(tg.GEN)
+        for source, right, wrong in PROMPT_NUMBERS:
+            with self.subTest(source=source):
+                self.assertIn(f'"{source}" is "{right}", not "{wrong}"', prompt)
+                self.assertEqual(ungrounded(right, source), 0)
+                self.assertGreater(ungrounded(wrong, source), 0)
+        self.assertIn('"0.75 to 0.97" is "0,75 a 0,97"', prompt)
+        self.assertEqual(ungrounded("0,75 a 0,97", "0.75 to 0.97"), 0)
+        self.assertEqual(ungrounded("0,75 a 1,97", "0.75 to 0.97"), 1)  # the bound mistyped in the first round
 
     def test_tier2_keeps_dates_only(self):
         for text in ("Publicado em 2026-11-27.", "Em 27/11/2026.", "Desde 1º de março de 2026.",
@@ -420,6 +444,44 @@ class RunGateTest(tg.RunCase):
         self.assertEqual(code, 0)
         self.assertNotIn("dropped", log[3])
         self.assertIn("50 mg/kg/dia", (self.out / "2026-11-30-resumo.md").read_text())
+
+    def run_full(self, resultado: str) -> tuple[int, dict, str]:
+        self.cands[0]["abstract"] = FULL_ABSTRACT
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+        code, log, _ = self.run_items(self.base() + [tg.item("artigo", 1, resultado=resultado)])
+        return code, log[3], (self.out / "2026-11-30-resumo.md").read_text()
+
+    def test_a_fuller_result_is_placed_on_one_escaped_line(self):
+        code, row, text = self.run_full(FULL_RESULT)
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", row)
+        self.assertIn("placed", row)
+        line = next(x for x in text.splitlines() if x.startswith("**Resultado:** O desfecho primário"))
+        self.assertTrue(line.endswith("internações em UTI."))
+        self.assertIn("IC 95% \\[0,77-1,56\\]", line)
+        self.assertIn("13 (\\<1%)", line)
+        self.assertIn("≥150 mGy", line)
+
+    def test_one_figure_outside_the_abstract_still_drops_a_fuller_result(self):
+        _, row, text = self.run_full(FULL_RESULT.replace("15,7%", "15,8%"))
+        self.assertEqual(row["dropped"], "content: 1 number(s) in resultado not in the abstract")
+        self.assertNotIn("271/1.667", text)
+
+    def test_a_birth_weight_needs_the_attribution_of_a_dose(self):
+        _, row, _ = self.run_full("O peso médio ao nascer foi de 2.641 g.")
+        self.assertEqual(row["dropped"], "content: unattributed dose in resultado")
+        _, row, _ = self.run_full("Segundo o artigo, o peso médio ao nascer foi de 2.641 g.")
+        self.assertNotIn("dropped", row)
+
+    def test_a_derived_bound_in_the_edition_summary_stops_the_edition(self):
+        self.cands[0]["abstract"] = "Children aged 6 to <12 years."
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+        for resumo, want in (("Estudo com crianças de 6 a 11 anos.", generate.EXIT_NO_EDITION),
+                             ("Estudo com crianças de 6 a menos de 12 anos.", 0)):
+            with self.subTest(resumo=resumo):
+                code, _, summary = self.run_items(self.base() + [tg.item("artigo", 1)], resumo=resumo)
+                self.assertEqual(code, want)
+                self.assertEqual("number(s) in resumo" in summary, want != 0)
 
     def test_fewer_than_the_minimum_left_gives_no_edition(self):
         bad = [tg.item("artigo", 1, resultado="Recebeu 50 mg/kg."), tg.item("noticia", 5, resultado="12 casos.")]
