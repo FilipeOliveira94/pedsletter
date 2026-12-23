@@ -682,9 +682,11 @@ main > ul {
   color: inherit;
   cursor: pointer;
 }
-.compartilhar a:hover,
-.compartilhar button:hover {
-  color: var(--destaque);
+/* Only where a pointer hovers: on a phone the colour would stay after a tap. */
+@media (hover: hover) {
+  .compartilhar :is(a, button):hover {
+    color: var(--destaque);
+  }
 }
 .compartilhar :is(a, button):focus-visible {
   outline: 3px solid var(--foco);
@@ -699,7 +701,10 @@ main > ul {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Filled to its edges, so drawn smaller to look the same size as the others. */
 .compartilhar .glifo-whatsapp {
+  width: 1rem;
+  height: 1rem;
   fill: currentColor;
   stroke: none;
 }
@@ -709,6 +714,7 @@ main > ul {
   overflow-wrap: anywhere;
 }
 .compartilhar-endereco {
+  display: block;
   padding-left: 13px;
   overflow-wrap: anywhere;
   -webkit-user-select: all;

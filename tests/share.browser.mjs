@@ -191,6 +191,15 @@ describe("share icons", () => {
     assert.deepEqual([...href.searchParams], [["text", `${TITLE}\n${ADDRESS}`]]);
     assert.equal(await row(page).getByText(ADDRESS, { exact: true }).isVisible(), true);
     assert.equal(await row(page).getByRole("button").count(), 0);
+    // On a phone the address wraps; each of its lines starts at the text's edge.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const lines = await row(page).locator(".compartilhar-endereco").evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const edge = el.closest(".item").getBoundingClientRect().left;
+      return [...range.getClientRects()].map((r) => Math.round(r.left - edge));
+    });
+    assert.ok(lines.length > 1 && lines.every((x) => x === 0), `${lines}`);
     await context.close();
   });
 
