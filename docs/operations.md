@@ -217,7 +217,7 @@ The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in
 
 ## Reader feedback
 
-Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
 
 **Triage**, when Google's e-mail says a response came in:
 
