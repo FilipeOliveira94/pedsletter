@@ -936,6 +936,45 @@ main > .itens-categoria {
   display: block;
   padding: 0.6rem 0;
 }
+/* ---- Fontes (PDL-159) ------------------------------------------------ */
+.lista-fontes {
+  max-width: 44rem;
+}
+.lista-fontes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fonte {
+  padding: 0.9rem 0 0.4rem;
+  border-top: 1px solid var(--linha);
+}
+.fonte h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+.fonte p {
+  margin: 0.2rem 0 0;
+}
+.fonte .dominios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.fonte > a,
+.sugerir-fonte a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--sans);
+}
+.fonte > a {
+  font-size: 0.9375rem;
+}
 .relacionadas {
   margin: 2.5rem 0 0;
 }
@@ -1035,7 +1074,9 @@ main > .itens-categoria {
   .indice,
   .voltar-lista,
   .item-feedback,
-  .edicao-feedback {
+  .edicao-feedback,
+  .fonte > a,
+  .sugerir-fonte {
     display: none !important;
   }
   .corpo > *,

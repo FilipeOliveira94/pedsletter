@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import budget as bd  # noqa: E402
+import collect  # noqa: E402
 import edition  # noqa: E402
 import gate as gt  # noqa: E402
 import generate  # noqa: E402
@@ -419,6 +420,17 @@ class ConfigTest(unittest.TestCase):
         tool = generate.build_search_request(GEN, SOURCES, TODAY)["tools"][0]
         self.assertEqual(tool["allowed_domains"], [e["domain"] for e in SOURCES["tier2"]])
         self.assertIn("gov.br/saude", tool["allowed_domains"])
+
+    def test_page_text_of_the_sources_never_reaches_the_generator(self):
+        """`escopo` and `nome` are for the Fontes page (PDL-159): without them, every request is the same."""
+        bare = copy.deepcopy(SOURCES)
+        entries = [*bare["tier1"]["journals"], *bare["tier2"]]
+        self.assertTrue(all(e.pop("escopo") for e in entries))
+        self.assertTrue(all(e.pop("nome") for e in bare["tier2"]))
+        self.assertEqual(generate.build_search_request(GEN, SOURCES, TODAY), generate.build_search_request(GEN, bare, TODAY))
+        config = collect.load_config()
+        self.assertEqual([collect.pubmed_term(j, config) for j in SOURCES["tier1"]["journals"]],
+                         [collect.pubmed_term(j, config) for j in bare["tier1"]["journals"]])
 
     def test_prompt_caching_on_the_search_loop_only(self):
         self.assertEqual(generate.build_search_request(GEN, SOURCES, TODAY)["cache_control"], {"type": "ephemeral"})

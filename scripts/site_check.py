@@ -27,6 +27,9 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   in, and each of its items has one that also names the item; a withdrawn
   edition has none; on any page, a link to a Google Form goes to that form and
   fills in only the page, the reference and one of the form's topics (PDL-158);
+- the sources page (`sourcesPage`) shows every source of `sources.json` once,
+  with its scope, its domains and one feedback link that names it, shows no
+  other source, and has one link to suggest a source (PDL-159);
 - no third-party request from the site's own templates and styles (F3-10):
   no resource attribute (`<link href>`, `<script src>`, `<iframe src>`,
   `<object data>`, `<embed src>`, `<video src|poster>`, `<audio src>`,
@@ -85,8 +88,8 @@ The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
 from `src/config/feed.json` and `src/config/dose-patterns.json`, the
 link-preview rules from `src/config/og.json`, the switch and its rules from
-`src/config/indexing.json` and the feedback form from
-`src/config/feedback.json`.
+`src/config/indexing.json`, the feedback form from `src/config/feedback.json`
+and the sources from `src/config/sources.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
@@ -191,6 +194,16 @@ class FeedbackRules:
     items: tuple[str, ...]
     source: str
     topics: tuple[str, ...]
+    # The topic of the Fontes page's links (PDL-159).
+    source_topic: str = ""
+
+
+@dataclass(frozen=True)
+class SourceRules:
+    """The page that lists the sources (PDL-159) and what it must show."""
+    page: str
+    # (name, scope, domains) of each source; a journal has no domain.
+    entries: tuple[tuple[str, str, tuple[str, ...]], ...]
 
 
 @dataclass(frozen=True)
@@ -208,6 +221,8 @@ class Rules:
     indexing: IndexingRules | None = None
     # The feedback form (PDL-158); None skips that check.
     feedback: FeedbackRules | None = None
+    # The sources page (PDL-159); None skips that check.
+    sources: SourceRules | None = None
     # `_headers` patterns that may detach the /* CSP for the calculator policy (PDL-57).
     calc_header_paths: list[str] = field(default_factory=list)
     # dist-relative prefix of a fixture page -> the production prefix whose headers it gets.
@@ -225,6 +240,15 @@ OG_TAGS = (
 )
 
 
+def source_entries(sources: dict) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+    """The journals, then the organizations; tier 2 entries with the same name are one source."""
+    orgs: dict[tuple[str, str], list[str]] = {}
+    for e in sources["tier2"]:
+        orgs.setdefault((e["nome"], e["escopo"]), []).append(e["domain"])
+    return (*((j["name"], j["escopo"], ()) for j in sources["tier1"]["journals"]),
+            *((name, scope, tuple(domains)) for (name, scope), domains in orgs.items()))
+
+
 def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
     try:
         avisos = json.loads((config_dir / "avisos.json").read_text(encoding="utf-8"))
@@ -234,6 +258,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
         indexing = json.loads((config_dir / "indexing.json").read_text(encoding="utf-8"))
         feedback = json.loads((config_dir / "feedback.json").read_text(encoding="utf-8"))
+        sources = json.loads((config_dir / "sources.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         if not isinstance(indexing["indexavel"], bool):
@@ -254,7 +279,9 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
             feedback=FeedbackRules(str(feedback["formUrl"]), str(feedback["campos"]["assunto"]),
                                    tuple(str(f) for f in feedback["campos"]["paginas"]),
                                    tuple(str(f) for f in feedback["campos"]["itens"]), str(feedback["campos"]["fonte"]),
-                                   tuple(str(t) for t in feedback["assuntos"].values())),
+                                   tuple(str(t) for t in feedback["assuntos"].values()),
+                                   str(feedback["assuntos"]["fonte"])),
+            sources=SourceRules(str(paths["sourcesPage"]), source_entries(sources)),
             calc_header_paths=[str(p) for p in paths["calcHeaderPaths"]],
             fixture_header_alias={str(k): str(v) for k, v in paths["fixtureHeaderAlias"].items()},
         )
@@ -339,6 +366,9 @@ class PageParser(HTMLParser):
         self.items: list[str] = []
         self._item = ""
         self._item_depth = 0
+        # The texts and the link addresses of each <li class="fonte"> (PDL-159).
+        self.sources: list[tuple[list[str], list[str]]] = []
+        self._source_depth: int | None = None
         # Text of the first <title> outside <template> and <noscript>, the one a
         # browser shows in the tab (PDL-107); None when there is none.
         self.title: str | None = None
@@ -379,6 +409,11 @@ class PageParser(HTMLParser):
             self.canonical.append(a.get("href", "").strip())
         if tag == "a" and not self._inert():
             self.links.append((a.get("href", "").strip(), self._item))
+            if self._source_depth is not None:
+                self.sources[-1][1].append(a.get("href", "").strip())
+        if tag == "li" and "fonte" in a.get("class", "").split() and not self._inert():
+            self.sources.append(([], []))
+            self._source_depth = len(self._stack)
         if tag == "section" and "item" in a.get("class", "").split() and not self._inert():
             self._item, self._item_depth = a.get("id", ""), len(self._stack)
             self.items.append(self._item)
@@ -414,6 +449,8 @@ class PageParser(HTMLParser):
                 del self._stack[i:]
                 if self._item and i <= self._item_depth:
                     self._item = ""
+                if self._source_depth is not None and i <= self._source_depth:
+                    self._source_depth = None
                 break
 
     def handle_data(self, data: str) -> None:
@@ -425,6 +462,8 @@ class PageParser(HTMLParser):
             self.title += data
         if not self._hidden():
             self.text.append(data)
+            if self._source_depth is not None and data.strip():
+                self.sources[-1][0].append(normalize(data))
 
 
 def matches(rel: str, patterns: list[str]) -> bool:
@@ -545,6 +584,43 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     return out
 
 
+def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
+    """The sources page (PDL-159): each source of sources.json once, with its scope, its domains and
+    a feedback link that names it; then one link to suggest a source, which names none."""
+    src, fb, feed = rules.sources, rules.feedback, rules.feed
+    if src is None or fb is None or feed is None or rel != src.page:
+        return []
+    here = f"{feed.site_url}/{rel.removesuffix('index.html')}"
+
+    def named(hrefs: list[str]) -> list[str | None]:
+        """The source each form link fills in (None: no source); a link with another topic or page is ""."""
+        forms = [dict(parse_qsl(h.partition("?")[2], keep_blank_values=True)) for h in hrefs if is_google_form(h)]
+        return [v.get(fb.source) if v.get(fb.topic) == fb.source_topic and v.get(fb.pages[0]) == here else ""
+                for v in forms]
+
+    out: list[Finding] = []
+    for name, scope, domains in src.entries:
+        # The first text of an entry is its name: "JAMA" is also part of other names.
+        shown = [(texts, hrefs) for texts, hrefs in parser.sources if texts[:1] == [normalize(name)]]
+        if len(shown) != 1:
+            out.append(Finding(rel, f"source {name!r} of sources.json shown {len(shown)} times, expected once"))
+            continue
+        texts, hrefs = shown[0]
+        out.extend(Finding(rel, f"source {name!r} without {t!r}") for t in (scope, *domains) if normalize(t) not in texts)
+        if named(hrefs) != [name]:
+            out.append(Finding(rel, f"source {name!r} needs one feedback link, naming it"))
+    known = {normalize(name) for name, _, _ in src.entries}
+    out.extend(Finding(rel, f"source {(texts or [''])[0]!r} is not in sources.json")
+               for texts, _ in parser.sources if not texts or texts[0] not in known)
+    inside = [h for _, hrefs in parser.sources for h in hrefs]
+    outside = [h for h, _ in parser.links]
+    for h in inside:
+        outside.remove(h)
+    if named(outside) != [None]:
+        out.append(Finding(rel, "needs one link to suggest a source, with the topic and no source filled in"))
+    return out
+
+
 def check_scripts(rel: str, scripts: list[list], dist: Path | None) -> list[Finding]:
     """Each <script> is a file of the site itself (PDL-173, ADR-0008). Another origin is a third-party finding already."""
     out = []
@@ -593,6 +669,7 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, lo
     if judgement and matches(rel, rules.ai_notice_paths) and judgement not in text:
         out.append(Finding(rel, "clinical-judgement line missing"))
     out.extend(check_feedback(rel, parser, rules))
+    out.extend(check_sources(rel, parser, rules))
     for url in parser.external:
         out.append(Finding(rel, f"third-party request: {url}"))
     out.extend(check_scripts(rel, parser.scripts, dist))
@@ -950,6 +1027,8 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
                 findings.extend(check_page_headers(rel, header_rules, rules))
         elif path.suffix.lower() == ".css":
             findings.extend(Finding(rel, f"third-party request: {u}") for u in css_external(path.read_text(encoding="utf-8")))
+    if rules.sources is not None and not (dist / rules.sources.page).is_file():
+        findings.append(Finding(rules.sources.page, "sources page missing"))
     if not pages:
         findings.append(Finding(".", "no HTML page in the build"))
     findings.extend(check_robots(dist, rules))

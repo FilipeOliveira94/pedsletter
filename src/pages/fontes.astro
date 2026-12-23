@@ -1,0 +1,60 @@
+---
+import Base from "../layouts/Base.astro";
+import AvisoIA from "../components/AvisoIA.astro";
+import sources from "../config/sources.json";
+import { feed, feedback } from "../config/site";
+import { linkFeedback } from "../lib/feedback";
+import { organizacoes, periodicos } from "../lib/fontes";
+
+// The sources the generator reads (PDL-159), from the file it reads them from:
+// no source is written here. scripts/site_check.py fails when one is missing.
+// Not indexed: it does not pass `indexar`.
+const pagina = `${feed.siteUrl.replace(/\/+$/, "")}/fontes/`;
+const pedido = { pagina, assunto: "fonte" };
+const comentar = (fonte: string) => linkFeedback(feedback, { ...pedido, fonte });
+const sugerir = linkFeedback(feedback, pedido);
+const grupos = [
+  { titulo: "Periódicos", texto: "Artigos, consultados pelo PubMed.", fontes: periodicos(sources) },
+  {
+    titulo: "Organizações",
+    texto: "Diretrizes, alertas e notícias, buscados só nos domínios abaixo.",
+    fontes: organizacoes(sources),
+  },
+];
+---
+
+<Base title="Fontes">
+  <h1>Fontes</h1>
+  <AvisoIA />
+  <p>
+    O script que gera as edições lê apenas as fontes desta lista. Você pode comentar uma delas ou sugerir outra em um
+    formulário do Google, que não pede nome nem contato. Não inclua dados de pacientes.
+  </p>
+  {
+    grupos.map((g) => (
+      <section class="lista-fontes">
+        <h2>{g.titulo}</h2>
+        <p>{g.texto}</p>
+        <ul>
+          {g.fontes.map((f) => (
+            <li class="fonte">
+              <h3>{f.nome}</h3>
+              <p>{f.escopo}</p>
+              {f.dominios.length > 0 && (
+                <ul class="dominios" aria-label="Domínios">
+                  {f.dominios.map((d) => (
+                    <li>{d}</li>
+                  ))}
+                </ul>
+              )}
+              <a href={comentar(f.nome)} aria-label={`Comentar sobre ${f.nome}`}>Comentar</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+  <p class="sugerir-fonte">
+    <a href={sugerir}>Sugerir nova fonte</a>
+  </p>
+</Base>
