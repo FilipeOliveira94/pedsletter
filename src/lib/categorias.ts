@@ -74,3 +74,56 @@ export interface ItemCorpo {
   // Index of the frontmatter item it matched, or null.
   artigo: number | null;
 }
+
+// The body's items as src/markdown/categorize-items.ts returned them through
+// `remarkPluginFrontmatter` (untyped there). A malformed entry is dropped, so
+// an id that reaches a link or a style rule is always "Item-<n>".
+export function lerItensCorpo(brutos: unknown): ItemCorpo[] {
+  if (!Array.isArray(brutos)) return [];
+  return brutos.flatMap((i: Partial<ItemCorpo> | null) =>
+    typeof i?.id === "string" && /^Item-\d+$/.test(i.id) && typeof i.titulo === "string"
+      ? [
+          {
+            id: i.id,
+            titulo: i.titulo,
+            categoria: categoriaValida(i.categoria) ?? null,
+            artigo: Number.isInteger(i.artigo) && (i.artigo as number) >= 0 ? (i.artigo as number) : null,
+          },
+        ]
+      : [],
+  );
+}
+
+export interface EdicaoLista {
+  id: string;
+  data: {
+    data: Date;
+    status: string;
+    artigos: readonly { titulo: string; categoria: unknown }[];
+  };
+}
+
+export interface ItemCategoria<E> {
+  edicao: E;
+  titulo: string;
+  // The item in its edition; the edition's page when no body section matched it.
+  href: string;
+}
+
+// Items of one category from published editions, newest edition first and in
+// edition order (PDL-92). `itens` are the edition's body items.
+export function itensDaCategoria<E extends EdicaoLista>(
+  categoria: Categoria,
+  edicoes: readonly { edicao: E; itens: readonly ItemCorpo[] }[],
+): ItemCategoria<E>[] {
+  return edicoes
+    .filter(({ edicao }) => edicao.data.status === "publicado")
+    .sort((a, b) => b.edicao.data.data.getTime() - a.edicao.data.data.getTime())
+    .flatMap(({ edicao, itens }) =>
+      edicao.data.artigos.flatMap((a, n) => {
+        if (categoriaValida(a.categoria) !== categoria) return [];
+        const id = itens.find((i) => i.artigo === n)?.id;
+        return [{ edicao, titulo: a.titulo, href: `/edicoes/${edicao.id}/${id ? `#${id}` : ""}` }];
+      }),
+    );
+}

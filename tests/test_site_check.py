@@ -1002,6 +1002,10 @@ class RealConfigTest(unittest.TestCase):
     def test_home_needs_ai_notice(self):
         self.assertIn("index.html", RULES.ai_notice_paths)
 
+    def test_category_pages_need_ai_notice(self):
+        # PDL-92: the walk applies the notice rule to every category page.
+        self.assertTrue(sc.matches("categorias/artigo/index.html", RULES.ai_notice_paths))
+
     def test_feed_config(self):
         # The final domain (PDL-81): RSS, og:url, og:image and canonical all read it.
         self.assertEqual(SITE, "https://pedsletter.com.br")

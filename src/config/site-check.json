@@ -1,8 +1,9 @@
 {
-  "_comment": "Path rules for scripts/site_check.py (F1-03). Paths are relative to dist/ and use fnmatch globs, where * also crosses /. aiNoticePaths covers the home and every edition (F1-04); scriptAllowedPaths holds the calculator pages and their fixture pages, which only the fixture build has (PDL-54); each must sit under a calcHeaderPaths rule of _headers, which detaches the /* policy and sets the calculator one (PDL-57). fixtureHeaderAlias maps a fixture page to the production path whose headers it gets, since _headers ships no rule for the fixtures. On a page with an element of class aiNoticeBodyClass (the edition body), the AI notice must come before it (F3-10).",
+  "_comment": "Path rules for scripts/site_check.py (F1-03). Paths are relative to dist/ and use fnmatch globs, where * also crosses /. aiNoticePaths covers the home, every edition (F1-04) and the category pages (PDL-92); scriptAllowedPaths holds the calculator pages and their fixture pages, which only the fixture build has (PDL-54); each must sit under a calcHeaderPaths rule of _headers, which detaches the /* policy and sets the calculator one (PDL-57). fixtureHeaderAlias maps a fixture page to the production path whose headers it gets, since _headers ships no rule for the fixtures. On a page with an element of class aiNoticeBodyClass (the edition body), the AI notice must come before it (F3-10).",
   "aiNoticePaths": [
     "index.html",
-    "edicoes/*/index.html"
+    "edicoes/*/index.html",
+    "categorias/*/index.html"
   ],
   "scriptAllowedPaths": [
     "calculadoras/*/index.html",
