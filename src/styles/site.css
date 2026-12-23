@@ -335,9 +335,12 @@ main,
   .tema::after {
     background: Highlight;
   }
-  .tema button[aria-pressed="true"] {
+  :root[data-theme] .tema button[aria-pressed="true"] {
     forced-color-adjust: none;
     color: HighlightText;
+  }
+  .tema button:focus-visible {
+    outline-color: CanvasText;
   }
 }
 .principal ul {

@@ -36,7 +36,8 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   2026-11-28, and links (`<a href>`) are navigation, not requests;
 - every `<script>` is a file of the site itself (PDL-173, ADR-0008): a `src`
   that names a file in the build, no inline body and no `href` (what an SVG
-  script loads);
+  script loads). `on…=` attributes and markup that only a browser would read
+  as a script are left to the CSP, which blocks them;
 - no `<link rel="sitemap">`, and no sitemap file (`sitemap*.xml`,
   `sitemap*.xml.gz` or `sitemap*.txt`) other than the one above;
 - `robots.txt` exists and has no `Disallow` line;
@@ -330,7 +331,8 @@ class PageParser(HTMLParser):
         return any(i for _, _, i in self._stack)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        a = {k.lower(): (v or "") for k, v in attrs}
+        # A repeated attribute counts once, with its first value, as in a browser.
+        a = {k.lower(): (v or "") for k, v in reversed(attrs)}
         if tag == "script":
             self.scripts.append([a.get("src"), "href" in a or "xlink:href" in a, ""])
             self._in_script = True

@@ -205,6 +205,8 @@ class SiteCheckTest(unittest.TestCase):
             '<script src="data:text/javascript,1"></script>': "is not a file in the build",
             '<script src="https://x.example/a.js"></script>': "third-party request",
             '<script src="//x.example/a.js"></script>': "third-party request",
+            # A browser keeps the first of two equal attributes.
+            '<script src="https://x.example/a.js" src="/_astro/a.js"></script>': "third-party request",
             '<script src="/\\x.example/a.js"></script>': "third-party request",
             '<script src="ht\ntps://x.example/a.js"></script>': "third-party request",
             # An SVG script loads its href and ignores src.

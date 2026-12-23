@@ -190,6 +190,9 @@ describe("theme switch", () => {
     });
     await button(page, "Tema escuro").click();
     assert.equal(await background(page), DARK);
+    // Back from the back/forward cache, the page reads the storage again.
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    assert.equal(await background(page), DARK);
     assert.deepEqual(await pressed(page), ["Tema escuro"]);
     assert.deepEqual(errors, []);
     await context.close();
@@ -205,6 +208,25 @@ describe("theme switch", () => {
     assert.deepEqual(await pressed(other), ["Tema escuro"]);
     await context.close();
   });
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`forced colours: the chosen glyph and its focus ring take the system's colours (${colorScheme})`, async () => {
+      const { context, page } = await open("/", { colorScheme, forcedColors: "active", reducedMotion: "reduce" });
+      for (const name of ["Tema claro", "Tema do sistema", "Tema escuro"]) {
+        await choose(page, name);
+        const got = await button(page, name).evaluate((b) => {
+          const probe = document.body.appendChild(document.createElement("i"));
+          probe.style.cssText = "forced-color-adjust: none; color: HighlightText; background: Highlight; outline: 1px solid CanvasText";
+          const want = getComputedStyle(probe);
+          const is = getComputedStyle(b);
+          const thumb = getComputedStyle(b.parentElement, "::after");
+          return { glyph: is.color === want.color, thumb: thumb.backgroundColor === want.backgroundColor, ring: is.outlineColor === want.outlineColor && is.outlineStyle === "solid" };
+        });
+        assert.deepEqual(got, { glyph: true, thumb: true, ring: true }, name);
+      }
+      await context.close();
+    });
+  }
 
   test("a page chosen dark prints in light colours, without the control", async () => {
     const { context, page } = await open(edition, { colorScheme: "light" });

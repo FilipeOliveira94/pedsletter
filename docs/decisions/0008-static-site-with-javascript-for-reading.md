@@ -35,6 +35,7 @@ The CSP on `/*` is `script-src 'self'; script-src-attr 'none'; connect-src 'self
 
 - `/*` no longer blocks every script. The site's own files can run; inline scripts and other hosts stay blocked, and raw HTML in editions is shown as text.
 - PDL-162 and PDL-93 need no exception to a rule.
+- An ordinary script no longer makes an issue Hi risk: the `site-security` area of `AGENTS.md` now covers the CSP, calculator scripts, third-party requests and data leaving the browser (Filipe, same thread).
 
 ## Evidence
 

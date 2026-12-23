@@ -6,6 +6,7 @@
 (() => {
   const KEY = "tema";
   const root = document.documentElement;
+  let current = "system";
 
   /** @param {unknown} value */
   const clean = (value) => (value === "light" || value === "dark" ? value : "system");
@@ -14,7 +15,7 @@
     try {
       return clean(localStorage.getItem(KEY));
     } catch {
-      return "system"; // storage blocked
+      return current; // storage blocked: keep this page's choice
     }
   };
 
@@ -23,6 +24,7 @@
 
   /** @param {string} theme */
   const apply = (theme) => {
+    current = theme;
     root.dataset["theme"] = theme;
     for (const b of buttons()) b.setAttribute("aria-pressed", String(b.dataset["tema"] === theme));
   };
