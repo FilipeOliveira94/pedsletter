@@ -7,70 +7,21 @@
 // (scripts/site_check.py --csp-for, PDL-57; a fixture page takes the policy of
 // its /calculadoras/ path), and drives Chromium (Playwright) with the keyboard
 // only. axe-core checks each state. The production build (dist/) is served and
-// checked too: no fixture page reaches it, only the calculator pages load a
-// script, and each real calculator gives its published example (PDL-61). The privacy tests (PDL-57)
-// prove that no typed value leaves the browser: no request, no storage, nothing
-// in the URL, each check with a positive control.
+// checked too: no fixture page reaches it, a calculator page loads the theme
+// script (PDL-173) and its own, and each real calculator gives its published
+// example (PDL-61). The privacy tests (PDL-57) prove that no typed value
+// leaves the browser: no request, no storage, nothing in the URL, each check
+// with a positive control.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-const site = join(root, "dist-fixtures");
-const prod = join(root, "dist");
-const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+import { axe, cspFor, prod, scriptsOf, serve, site } from "./browser-site.mjs";
 
 // The policy a calculator page needs: scripts from the site only, no inline
 // script, no connection, no form submission (public/_headers, PDL-57).
 const CALC_CSP = "script-src 'self'; script-src-attr 'none'; connect-src 'none'; form-action 'none'";
-const cspCache = new Map();
-
-/** The CSP the built _headers gives `path` (site_check.py emulates Cloudflare's rules). */
-function cspFor(path) {
-  if (!cspCache.has(path)) {
-    const r = spawnSync("python3", [join(root, "scripts/site_check.py"), "--csp-for", path, join(site, "_headers")], {
-      cwd: root,
-      encoding: "utf8",
-    });
-    assert.equal(r.status, 0, `--csp-for ${path}: ${r.stderr}`);
-    cspCache.set(path, r.stdout.trim());
-  }
-  return cspCache.get(path);
-}
-const TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".png": "image/png",
-  ".xml": "application/xml",
-};
-
-function serve(dir) {
-  const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
-    let file = normalize(join(dir, path));
-    if (file !== dir && !file.startsWith(dir + sep)) {
-      res.writeHead(403).end();
-      return;
-    }
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-    if (!existsSync(file)) {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": cspFor(path) });
-    res.end(readFileSync(file));
-  });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
-}
 
 // The calculators of the production build (PDL-61), each with a published case
 // of its cases.json typed with a decimal comma where it has one.
@@ -104,9 +55,8 @@ let browser;
 
 before(async () => {
   assert.ok(existsSync(join(site, "teste/calculadoras/demo/index.html")), "run make fixture-check first");
-  // The fixture pages run under exactly the shipped calculator policy, and every other path under script-src 'none'.
+  // The fixture pages run under exactly the shipped calculator policy.
   assert.equal(cspFor("/teste/calculadoras/demo/"), CALC_CSP);
-  assert.equal(cspFor("/"), "script-src 'none'");
   server = await serve(site);
   prodServer = await serve(prod);
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -198,12 +148,6 @@ const state = (page) =>
     };
   });
 
-async function axe(page) {
-  await page.evaluate(axeSource);
-  const { violations } = await page.evaluate(() => window.axe.run(document));
-  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
-}
-
 async function checkClean(ctx) {
   const { page, requests, dialogs } = ctx;
   const from = new URL(page.url()).origin;
@@ -220,13 +164,18 @@ async function checkClean(ctx) {
 }
 
 describe("built pages", () => {
-  test("production build: no fixture page, and scripts only on the calculator pages", () => {
+  test("production build: no fixture page", () => {
     assert.ok(existsSync(join(prod, "index.html")), "run make build first");
     assert.ok(!existsSync(join(prod, "teste")));
-    const pages = readdirSync(prod, { recursive: true }).filter((f) => f.endsWith(".html"));
-    const withScript = pages.filter((f) => /<script\b/i.test(readFileSync(join(prod, f), "utf8")));
-    assert.deepEqual(withScript.sort(), REAL.map((c) => join("calculadoras", c.id, "index.html")).sort());
   });
+
+  /** The theme script, then the page's own island; neither has an inline body. */
+  const assertScripts = (html, id) => {
+    const scripts = scriptsOf(html);
+    assert.deepEqual(scripts.map(([, body]) => body.trim()), ["", ""], `${id}: inline script body`);
+    assert.equal(scripts[0][0].trim(), 'src="/tema.js"', id);
+    assert.match(scripts[1][0], /\bsrc="\/_astro\/[^"]+\.js"/, `${id}: script without a same-site src`);
+  };
 
   for (const { id, title } of REAL) {
     test(`${id}: noindex, out of the sitemap, badge and notices, no inline script, no named input`, () => {
@@ -240,10 +189,7 @@ describe("built pages", () => {
       assert.ok(text.includes("Não validada clinicamente. Não substitui o julgamento clínico."));
       assert.ok(text.includes("Conteúdo destinado a médicos e demais profissionais de saúde."));
       assert.doesNotMatch(text, /mg\/|\/kg|\/dia/, "a dose unit");
-      for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-        assert.match(attrs, /\bsrc="\/_astro\/[^"]+\.js"/);
-        assert.equal(body.trim(), "");
-      }
+      assertScripts(html, id);
       assert.doesNotMatch(html, /<input\b[^>]*\bname=/i);
       assert.doesNotMatch(html, /\son[a-z]+=/i);
     });
@@ -269,12 +215,7 @@ describe("built pages", () => {
   test("fixture pages: no inline script, no input with a name", () => {
     for (const id of ["demo", "suspensa", "nao-definida"]) {
       const html = readFileSync(join(site, "teste/calculadoras", id, "index.html"), "utf8");
-      const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-      assert.ok(tags.length > 0, id);
-      for (const [, attrs, body] of tags) {
-        assert.match(attrs, /\bsrc="\/_astro\/[^"]+\.js"/, `${id}: script without a same-site src`);
-        assert.equal(body.trim(), "", `${id}: inline script body`);
-      }
+      assertScripts(html, id);
       assert.doesNotMatch(html, /<input\b[^>]*\bname=/i, `${id}: input with a name`);
       assert.doesNotMatch(html, /\son[a-z]+=/i, `${id}: inline event handler`);
     }
@@ -552,6 +493,17 @@ describe("privacy: no typed value leaves the browser (PDL-57)", () => {
     assert.deepEqual(s.inputs, ["Comprimento A: 5,3291 cm", "Comprimento B: 54,6017 cm"]);
 
     assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await ctx.context.close();
+  });
+
+  test("with a theme chosen, storage holds the theme and no typed value (PDL-173)", async () => {
+    const ctx = await openPrivate();
+    const { page } = ctx;
+    await page.getByRole("button", { name: "Tema escuro" }).click();
+    await fill(page, A, B);
+    assert.equal((await state(page)).resultShown, true);
+    assert.deepEqual(await privacyReport(ctx), { ...CLEAN, stored: ["localStorage", "origins"] });
+    assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), { tema: "dark" });
     await ctx.context.close();
   });
 

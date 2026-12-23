@@ -344,7 +344,8 @@ def check(dist: Path) -> list[str]:
     need("http://exemplo.invalid" not in page, "edition: non-https URL rendered")
 
     # Raw HTML escaped.
-    need("<script" not in page, "edition: raw <script> rendered")
+    # The theme script of the layout is the only one (PDL-173).
+    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">'], "edition: raw <script> rendered")
     need("<img" not in page, "edition: raw <img> rendered")
     # A quoted <meta> attribute value is inert text (the og:description holds the
     # resumo, PDL-121), so only markup outside it counts as rendered.

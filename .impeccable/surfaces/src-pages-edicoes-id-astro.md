@@ -20,4 +20,4 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Unresolved
 
-- Reader controls for size and width, and the theme toggle: F3-12.
+- Reader controls for size and width. The theme switch is in the header of every page (PDL-173).
