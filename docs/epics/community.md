@@ -16,9 +16,9 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-22: responses are deleted within 12 months (Filipe). The form and the Privacidade page promise it.
 - 2026-12-22: one form serves the later issues. The topics "Sugerir artigo" and "Comentar ou sugerir uma fonte" share one section, whose first question takes the article or the source. `src/config/feedback.json` lists the topics and the fields a link may fill in, and `linkFeedback` in `src/lib/feedback.ts` builds every link, so a new entry point needs a call, not a form.
 - 2026-12-22: a link fills in the page, the item, the source and the topic, never the message, the publication answer or the state. `scripts/site_check.py` fails a build that breaks this, or where a published edition or an item lacks its link.
-- 2026-12-23: the Fontes page (PDL-159) is built from `src/config/sources.json`, the file the generator reads. Its pt-BR text (`escopo`, and `nome` for an organization) sits in the same entries, and the generator does not read it. The build fails when a source lacks its text, and `make site-check` fails when the page lacks a source, its scope, a domain or its link.
+- 2026-12-23: the Fontes page (PDL-159) is built from `src/config/sources.json`, the file the generator reads. Its pt-BR text (`escopo`, `site`, and `nome` for an organization) sits in the same entries, and the generator does not read it. The build fails when a source lacks its text, and `make site-check` fails when the page lacks a source, its scope, a domain, its site or its comment link.
 - 2026-12-23: "Sugerir nova fonte" fills in the topic and the page, and no source (Filipe). The form requires the source, so the reader has to name it.
-- 2026-12-23: the Fontes page stays `noindex` and is linked from Sobre and Privacidade, not from the header or the footer.
+- 2026-12-23: the Fontes page stays `noindex` and is in the header navigation (Filipe).
 
 ## User feedback
 

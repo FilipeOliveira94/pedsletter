@@ -4,13 +4,15 @@
 export interface Fonte {
   nome: string;
   escopo: string;
+  // The source's own home page, when the config has one.
+  site: string | undefined;
   // Empty for a journal: the generator reads journals through PubMed.
   dominios: string[];
 }
 
 export interface ConfigFontes {
-  tier1: { journals: readonly { name: string; escopo?: string }[] };
-  tier2: readonly { domain: string; nome?: string; escopo?: string }[];
+  tier1: { journals: readonly { name: string; escopo?: string; site?: string }[] };
+  tier2: readonly { domain: string; nome?: string; escopo?: string; site?: string }[];
 }
 
 function texto(valor: string | undefined, campo: string, fonte: string): string {
@@ -18,8 +20,18 @@ function texto(valor: string | undefined, campo: string, fonte: string): string 
   return valor;
 }
 
+function endereco(site: string | undefined, fonte: string): string | undefined {
+  if (site !== undefined && !site.startsWith("https://")) throw new Error(`sources.json: ${fonte} has a site that is not https`);
+  return site;
+}
+
 export function periodicos(c: ConfigFontes): Fonte[] {
-  return c.tier1.journals.map((j) => ({ nome: j.name, escopo: texto(j.escopo, "escopo", j.name), dominios: [] }));
+  return c.tier1.journals.map((j) => ({
+    nome: j.name,
+    escopo: texto(j.escopo, "escopo", j.name),
+    site: endereco(j.site, j.name),
+    dominios: [],
+  }));
 }
 
 // Entries with the same nome are one organization with several domains.
@@ -28,9 +40,10 @@ export function organizacoes(c: ConfigFontes): Fonte[] {
   for (const e of c.tier2) {
     const nome = texto(e.nome, "nome", e.domain);
     const escopo = texto(e.escopo, "escopo", e.domain);
+    const site = endereco(e.site, e.domain);
     const fonte = porNome.get(nome);
-    if (!fonte) porNome.set(nome, { nome, escopo, dominios: [e.domain] });
-    else if (fonte.escopo !== escopo) throw new Error(`sources.json: ${nome} has two different escopo texts`);
+    if (!fonte) porNome.set(nome, { nome, escopo, site, dominios: [e.domain] });
+    else if (fonte.escopo !== escopo || fonte.site !== site) throw new Error(`sources.json: ${nome} has two different escopo or site values`);
     else fonte.dominios.push(e.domain);
   }
   return [...porNome.values()];

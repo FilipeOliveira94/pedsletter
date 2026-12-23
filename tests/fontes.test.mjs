@@ -29,8 +29,13 @@ test("a source without its text, or with two texts, stops the build", () => {
   assert.throws(() => organizacoes(tier2({ domain: "x.org", nome: "X", escopo: " " })), /x\.org has no escopo/);
   assert.throws(
     () => organizacoes(tier2({ domain: "x.org", nome: "X", escopo: "A" }, { domain: "y.org", nome: "X", escopo: "B" })),
-    /X has two different escopo/,
+    /X has two different escopo or site/,
   );
+  assert.throws(() => organizacoes(tier2({ domain: "x.org", nome: "X", escopo: "A", site: "javascript:alert(1)" })), /not https/);
+});
+
+test("a source without a site is listed with none", () => {
+  assert.equal(organizacoes(tier2({ domain: "x.org", nome: "X", escopo: "A" }))[0].site, undefined);
 });
 
 test("a link carries the source's name through & and accents; a suggestion carries none", () => {

@@ -119,9 +119,10 @@ def source_link(name=None, topic=FORM.source_topic, at="fontes"):
     return f'<a href="{html.escape(f"{FORM.form_url}?{urlencode(query)}")}">Comentar</a>'
 
 
-def source_entry(name, scope, domains, link=None):
+def source_entry(name, scope, domains, site="", link=None):
     inner = "".join(f"<li>{d}</li>" for d in domains)
-    return (f'<li class="fonte"><h3>{html.escape(name)}</h3><p>{html.escape(scope)}</p>'
+    title = f'<a href="{site}">{html.escape(name)}</a>' if site else html.escape(name)
+    return (f'<li class="fonte"><h3>{title}</h3><p>{html.escape(scope)}</p>'
             f"<ul>{inner}</ul>{source_link(name) if link is None else link}</li>")
 
 
@@ -724,13 +725,13 @@ class SiteCheckTest(unittest.TestCase):
         self.write("fontes/index.html", page(sources_body(entries, suggest), ai=ai))
 
     def test_sources_fixture_covers_ampersand_accents_and_two_domains(self):
-        self.assertTrue(any("&" in n for n, _, _ in ENTRIES))
-        self.assertTrue(any(not n.isascii() for n, _, _ in ENTRIES))
-        self.assertTrue(any(len(d) == 2 for _, _, d in ENTRIES))
+        self.assertTrue(any("&" in n for n, *_ in ENTRIES))
+        self.assertTrue(any(not n.isascii() for n, *_ in ENTRIES))
+        self.assertTrue(any(len(d) == 2 for _, _, d, _ in ENTRIES))
         self.assertEqual(self.findings(), [])
 
     def test_each_source_missing_from_the_page(self):
-        for i, (name, _, _) in enumerate(ENTRIES):
+        for i, (name, *_) in enumerate(ENTRIES):
             with self.subTest(name):
                 self.sources({i: ""})
                 self.assertFails("fontes/index.html", f"source {name!r} of sources.json shown 0 times")
@@ -742,12 +743,12 @@ class SiteCheckTest(unittest.TestCase):
         self.assertFails("fontes/index.html", "'Revista fictícia' is not in sources.json")
 
     def test_source_without_its_scope_or_a_domain(self):
-        i, (name, scope, domains) = next((i, e) for i, e in enumerate(ENTRIES) if len(e[2]) == 2)
-        self.sources({i: source_entry(name, "", domains)})
+        i, (name, scope, domains, site) = next((i, e) for i, e in enumerate(ENTRIES) if len(e[2]) == 2)
+        self.sources({i: source_entry(name, "", domains, site)})
         self.assertFails("fontes/index.html", f"without {scope!r}")
         for gone in domains:
             with self.subTest(gone):
-                self.sources({i: source_entry(name, scope, [d for d in domains if d != gone])})
+                self.sources({i: source_entry(name, scope, [d for d in domains if d != gone], site)})
                 self.assertFails("fontes/index.html", f"without {gone!r}")
 
     def test_source_with_no_link_two_links_or_a_wrong_one(self):
@@ -757,6 +758,14 @@ class SiteCheckTest(unittest.TestCase):
             with self.subTest(link):
                 self.sources({0: source_entry(*ENTRIES[0], link=link)})
                 self.assertFails("fontes/index.html", f"source {name!r} needs one feedback link")
+
+    def test_source_without_its_site_or_with_another(self):
+        name, scope, domains, site = ENTRIES[0]
+        self.assertTrue(site)
+        for other in ("", ENTRIES[1][3]):
+            with self.subTest(other):
+                self.sources({0: source_entry(name, scope, domains, other)})
+                self.assertFails("fontes/index.html", f"source {name!r} needs one link to its site")
 
     def test_sources_page_without_its_suggestion_link(self):
         for suggest in ("", source_link() * 2, source_link("Nova fonte"), source_link(topic="Outro assunto")):

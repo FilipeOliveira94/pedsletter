@@ -1,10 +1,12 @@
 ---
 import Base from "../layouts/Base.astro";
 import AvisoIA from "../components/AvisoIA.astro";
+import Categoria from "../components/Categoria.astro";
 import sources from "../config/sources.json";
 import { feed, feedback } from "../config/site";
 import { linkFeedback } from "../lib/feedback";
-import { organizacoes, periodicos } from "../lib/fontes";
+import type { Categoria as Id } from "../lib/categorias";
+import { organizacoes, periodicos, type Fonte } from "../lib/fontes";
 
 // The sources the generator reads (PDL-159), from the file it reads them from:
 // no source is written here. scripts/site_check.py fails when one is missing.
@@ -13,32 +15,44 @@ const pagina = `${feed.siteUrl.replace(/\/+$/, "")}/fontes/`;
 const pedido = { pagina, assunto: "fonte" };
 const comentar = (fonte: string) => linkFeedback(feedback, { ...pedido, fonte });
 const sugerir = linkFeedback(feedback, pedido);
-const grupos = [
-  { titulo: "Periódicos", texto: "Artigos, consultados pelo PubMed.", fontes: periodicos(sources) },
+// The badges say what each group feeds: journals give the articles, the
+// organizations every other category.
+const grupos: { titulo: string; categorias: Id[]; texto: string; fontes: Fonte[] }[] = [
+  {
+    titulo: "Periódicos",
+    categorias: ["artigo"],
+    texto: "O script procura os artigos recentes de cada revista no PubMed.",
+    fontes: periodicos(sources),
+  },
   {
     titulo: "Organizações",
-    texto: "Diretrizes, alertas e notícias, buscados só nos domínios abaixo.",
+    categorias: ["diretriz", "alerta", "noticia"],
+    texto: "O script busca só nos domínios que aparecem em cada uma.",
     fontes: organizacoes(sources),
   },
 ];
 ---
 
 <Base title="Fontes">
-  <h1>Fontes</h1>
+  <div class="abertura" slot="abertura">
+    <h1>Fontes</h1>
+    <p class="lema">Tudo o que sai nas edições vem destas revistas e organizações.</p>
+  </div>
   <AvisoIA />
-  <p>
-    O script que gera as edições lê apenas as fontes desta lista. Você pode comentar uma delas ou sugerir outra em um
-    formulário do Google, que não pede nome nem contato. Não inclua dados de pacientes.
-  </p>
   {
     grupos.map((g) => (
-      <section class="lista-fontes">
-        <h2>{g.titulo}</h2>
-        <p>{g.texto}</p>
-        <ul>
+      <section class="grupo-fontes">
+        <div class="grupo-topo">
+          <h2>{g.titulo}</h2>
+          {g.categorias.map((c) => (
+            <Categoria categoria={c} />
+          ))}
+        </div>
+        <p class="grupo-texto">{g.texto}</p>
+        <ul class="lista-fontes">
           {g.fontes.map((f) => (
             <li class="fonte">
-              <h3>{f.nome}</h3>
+              <h3>{f.site ? <a href={f.site}>{f.nome}</a> : f.nome}</h3>
               <p>{f.escopo}</p>
               {f.dominios.length > 0 && (
                 <ul class="dominios" aria-label="Domínios">
@@ -47,14 +61,23 @@ const grupos = [
                   ))}
                 </ul>
               )}
-              <a href={comentar(f.nome)} aria-label={`Comentar sobre ${f.nome}`}>Comentar</a>
+              <a class="comentar" href={comentar(f.nome)} aria-label={`Comentar sobre ${f.nome}`}>
+                Comentar
+              </a>
             </li>
           ))}
         </ul>
       </section>
     ))
   }
-  <p class="sugerir-fonte">
+  <section class="sugerir-fonte">
+    <div>
+      <h2>Falta alguma fonte?</h2>
+      <p>
+        Comentários e sugestões vão por um formulário do Google, que não pede nome nem contato. Não inclua dados de
+        pacientes.
+      </p>
+    </div>
     <a href={sugerir}>Sugerir nova fonte</a>
-  </p>
+  </section>
 </Base>

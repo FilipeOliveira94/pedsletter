@@ -28,8 +28,8 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   edition has none; on any page, a link to a Google Form goes to that form and
   fills in only the page, the reference and one of the form's topics (PDL-158);
 - the sources page (`sourcesPage`) shows every source of `sources.json` once,
-  with its scope, its domains and one feedback link that names it, shows no
-  other source, and has one link to suggest a source (PDL-159);
+  with its scope, its domains, a link to its `site` and one feedback link that
+  names it, shows no other source, and has one link to suggest a source (PDL-159);
 - no third-party request from the site's own templates and styles (F3-10):
   no resource attribute (`<link href>`, `<script src>`, `<iframe src>`,
   `<object data>`, `<embed src>`, `<video src|poster>`, `<audio src>`,
@@ -202,8 +202,8 @@ class FeedbackRules:
 class SourceRules:
     """The page that lists the sources (PDL-159) and what it must show."""
     page: str
-    # (name, scope, domains) of each source; a journal has no domain.
-    entries: tuple[tuple[str, str, tuple[str, ...]], ...]
+    # (name, scope, domains, site) of each source; a journal has no domain, and site may be "".
+    entries: tuple[tuple[str, str, tuple[str, ...], str], ...]
 
 
 @dataclass(frozen=True)
@@ -240,13 +240,13 @@ OG_TAGS = (
 )
 
 
-def source_entries(sources: dict) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+def source_entries(sources: dict) -> tuple[tuple[str, str, tuple[str, ...], str], ...]:
     """The journals, then the organizations; tier 2 entries with the same name are one source."""
-    orgs: dict[tuple[str, str], list[str]] = {}
+    orgs: dict[tuple[str, str, str], list[str]] = {}
     for e in sources["tier2"]:
-        orgs.setdefault((e["nome"], e["escopo"]), []).append(e["domain"])
-    return (*((j["name"], j["escopo"], ()) for j in sources["tier1"]["journals"]),
-            *((name, scope, tuple(domains)) for (name, scope), domains in orgs.items()))
+        orgs.setdefault((e["nome"], e["escopo"], e.get("site", "")), []).append(e["domain"])
+    return (*((j["name"], j["escopo"], (), j.get("site", "")) for j in sources["tier1"]["journals"]),
+            *((name, scope, tuple(domains), site) for (name, scope, site), domains in orgs.items()))
 
 
 def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
@@ -585,7 +585,7 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
 
 
 def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
-    """The sources page (PDL-159): each source of sources.json once, with its scope, its domains and
+    """The sources page (PDL-159): each source of sources.json once, with its scope, its domains, its site and
     a feedback link that names it; then one link to suggest a source, which names none."""
     src, fb, feed = rules.sources, rules.feedback, rules.feed
     if src is None or fb is None or feed is None or rel != src.page:
@@ -599,7 +599,7 @@ def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
                 for v in forms]
 
     out: list[Finding] = []
-    for name, scope, domains in src.entries:
+    for name, scope, domains, site in src.entries:
         # The first text of an entry is its name: "JAMA" is also part of other names.
         shown = [(texts, hrefs) for texts, hrefs in parser.sources if texts[:1] == [normalize(name)]]
         if len(shown) != 1:
@@ -607,9 +607,11 @@ def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
             continue
         texts, hrefs = shown[0]
         out.extend(Finding(rel, f"source {name!r} without {t!r}") for t in (scope, *domains) if normalize(t) not in texts)
+        if [h for h in hrefs if not is_google_form(h)] != [site] * bool(site):
+            out.append(Finding(rel, f"source {name!r} needs one link to its site, {site or 'none'}"))
         if named(hrefs) != [name]:
             out.append(Finding(rel, f"source {name!r} needs one feedback link, naming it"))
-    known = {normalize(name) for name, _, _ in src.entries}
+    known = {normalize(name) for name, *_ in src.entries}
     out.extend(Finding(rel, f"source {(texts or [''])[0]!r} is not in sources.json")
                for texts, _ in parser.sources if not texts or texts[0] not in known)
     inside = [h for _, hrefs in parser.sources for h in hrefs]

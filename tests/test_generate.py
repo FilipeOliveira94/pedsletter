@@ -422,10 +422,11 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("gov.br/saude", tool["allowed_domains"])
 
     def test_page_text_of_the_sources_never_reaches_the_generator(self):
-        """`escopo` and `nome` are for the Fontes page (PDL-159): without them, every request is the same."""
+        """`escopo`, `site` and `nome` are for the Fontes page (PDL-159): without them, every request is the same."""
         bare = copy.deepcopy(SOURCES)
         entries = [*bare["tier1"]["journals"], *bare["tier2"]]
         self.assertTrue(all(e.pop("escopo") for e in entries))
+        self.assertTrue(any([e.pop("site", None) for e in entries]))
         self.assertTrue(all(e.pop("nome") for e in bare["tier2"]))
         self.assertEqual(generate.build_search_request(GEN, SOURCES, TODAY), generate.build_search_request(GEN, bare, TODAY))
         config = collect.load_config()
