@@ -448,9 +448,13 @@ class ConfigTest(unittest.TestCase):
     def test_write_prompt_asks_for_full_article_results(self):
         """PDL-155: only a journal article's result grows; the other fields and tier 2 keep their length."""
         p = generate.write_prompt(GEN)
-        for rule in ("two to six sentences for a journal article", "the primary outcome first", "its confidence interval",
+        for rule in ("two to six sentences for a journal article", "the primary outcome first",
                      "secondary outcomes, safety, each follow-up period", "no difference is a finding",
                      "gives no figures", "one to three sentences for a guideline, alert or news item",
+                     # Filipe's review of the PR: one interval, not one per dose band or per group.
+                     "One confidence interval per result: the one on the primary outcome's effect estimate",
+                     "only the overall effect or the difference between the groups carries its interval",
+                     "A trial with two main comparisons, such as a factorial one, gives one for each",
                      "No other finding carries an interval, even when the abstract gives one",
                      "how common it was and every outcome it was tied to", "Never comment on the abstract itself",
                      "one to three sentences each"):
