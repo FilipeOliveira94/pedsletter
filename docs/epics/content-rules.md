@@ -29,7 +29,7 @@ Keeps everything the site publishes within the AGENTS.md §4 content rules, from
 ## Limitations
 
 - The visible dose marks in titles and summaries are checked on the fixture build only (`make fixture-check`); on real editions the gate stops any dose in a title or summary before the push (F2-13), and `site_check` covers the plain-text titles on every build (PDL-107).
-- Dose mark (accepted by Filipe, PDL-193): a point right after a straight quote or a closing bracket is a full stop, so the dose after it gets no mark. After a full stop a second bare decimal does ("fim.5-.8 mg" marks ".8 mg"). ".5/.8 mg" and ".5,.8 mg" are marked on ".8 mg" only. A number alone in bold (`**.5** mg/kg`, `**0,5** mg/kg`) gets no mark.
+- Dose mark (accepted by Filipe, PDL-193): a point right after a straight quote or a closing bracket is a full stop, so the dose after it gets no mark. After a full stop a second bare decimal does ("fim.5-.8 mg" marks ".8 mg"). ".5/.8 mg" and ".5,.8 mg" are marked on ".8 mg" only. A number alone in bold (`**.5** mg/kg`, `**0,5** mg/kg`) gets no mark. The body is read one text node at a time, so a full stop right after bold text or a link (`**fim**.5 mg`) starts a node and ".5 mg" is marked.
 - The F1-06 check covers the tracked files, the built site and the PR text, not commit messages; Filipe decided on 2026-11-28 that no follow-up is needed.
   - A clone without `make hooks` can still commit a name locally, and CI catches it on the PR.
   - Names absent from the `AUTHORSHIP_BLOCKED_NAMES` secret are not caught.
