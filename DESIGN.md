@@ -167,6 +167,10 @@ Each `##` section of an edition body becomes `<section class="item" id="Item-n">
 
 Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.
 
+### Category filter (`FiltroCategorias.astro`), category page and "Relacionadas" (`Relacionadas.astro`)
+
+The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`. On the home it is a closed `<details>`, a muted "Filtrar por categoria" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. A category page is one 44rem column of rows: badge, item title, then the edition's date and title. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
+
 ### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
 
 The calculator is the page: a surface card with 1.5rem fields (the unit inside each one), a full-width button and the result at 2.5rem in violet. Everything else is opt-in, in closed `<details>` rows. The "Não validada clinicamente" line shows once, muted, at 0.875rem (a label, not running text), under the card. Print shows the closed rows too. The switcher is a 15rem sticky pane on the left from 60rem, and a row of pills above the title below that.

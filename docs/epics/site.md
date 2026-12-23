@@ -20,6 +20,10 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-22: `npm run build` passes `--force`. Astro keeps rendered Markdown in `node_modules/.astro` and does not notice a change in `src/markdown/`, so a cached build kept the old item bodies (PDL-156).
 - 2026-12-22, Filipe: the site stays static (no backend, database, server-side code or paid service), and JavaScript is fine for what a reader does on the page ([ADR-0008](../decisions/0008-static-site-with-javascript-for-reading.md)). `site_check.py` passes a `<script>` only when it is a file of the build with no inline body. `/*` sends `script-src 'self'; script-src-attr 'none'; connect-src 'self'`; the calculators keep their stricter policy.
 - 2026-12-22: a light, system and dark switch in the header of every page (PDL-173). `public/tema.js` is a plain file loaded in `<head>` without `defer`: Astro turns its own scripts into deferred modules, which would show the wrong theme first. The choice is the localStorage key `tema`; "system" removes it. The control is buttons, not radio inputs, because a calculator page has no input with a `name`.
+- 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
+- 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links those that have items. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
+- 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
+- 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
 
 ## User feedback
 
@@ -35,6 +39,8 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The theme switch is tested in Chromium only. `make calc-browser` does not run Safari or a screen reader (PDL-173).
 - Cloudflare serves a calculator page at a percent-encoded address such as `/%63alculadoras/imc/` with the `/*` policy, because `_headers` matches the address as typed (read on the PDL-173 preview, 2026-12-22). There the page may connect to the site itself, still to no other host; its script makes no request, so no typed value leaves the browser. A double slash gets the calculator policy.
 - An edition's preview title is its AI-written `titulo`, the same text as the page `<title>`, and its doses are not marked until PDL-107. Branch previews point their tags at production, so a preview card shows only for merged pages (PDL-121).
+- A category page has no pagination. "Artigos" had 39 items on 2026-12-22 and grows about 12 a week; revisit at a few hundred (PDL-92).
+- Most editions share the `artigo` category, so an edition with no tag in common still shows three related ones, picked mostly by date (PDL-92).
 
 ## Risks
 
