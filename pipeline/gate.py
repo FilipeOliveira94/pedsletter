@@ -12,7 +12,9 @@ on the PR (`scripts/check_content.py`).
   title. Titles match ignoring case, accents, punctuation and whitespace.
 - Numbers: a number is digits joined by single separators (comma, dot, middle
   dot, or a space before a group of three digits), read every way the separators
-  allow ("1·4" = "1,4", "3 643 376" = "3.643.376"). A journal article's numbers
+  allow ("1·4" = "1,4", "3 643 376" = "3.643.376"). A decimal with no leading zero
+  gets one before any rule reads the text (".18" = "0,18", never 18; PDL-188), and
+  a number that starts with 0 is never thousands. A journal article's numbers
   must each share a reading with a number of its abstract or title. A guideline,
   alert or news item carries no number except dates (D3); its `titulo` may also
   carry a number of the source's own title, the raw title of the search result
@@ -63,17 +65,26 @@ _SEP = rf"(?:[.,·]|[{SPACES}](?=[0-9]{{3}}(?![0-9])))"
 # IL-6): those are names. "pós-37" stays a number.
 NUMBER = re.compile(rf"(?<![^\W_])(?<![A-ZÀ-ÖØ-Þ][-‐‑])[0-9]+(?:{_SEP}[0-9]+)*")
 _SPLIT = re.compile(rf"[.,·{SPACES}]")
+_DASH = r"\-‐‑‒–—−"
+# A decimal with no leading zero (".18", "·18"): the mark starts the text or follows a space, a sign or an opening
+# bracket. After anything else (a letter, ")", "%", a digit) it is a full stop, and ".18.2" is a version.
+BARE_DECIMAL = re.compile(rf"(?<![^\s=<>≤≥≈~±+(\[,;:{_DASH}])([.·])(?=[0-9]+(?![0-9]|[.·][0-9]))")
+# Numbers written with nothing but a comma between them: "0.75,0.97" and, with decimal commas, "0,75,0,97".
+_DOT_LIST = re.compile(r"[0-9]+[.·][0-9]+(?:,[0-9]+(?:[.·][0-9]+)?)+")
+_COMMA_LIST = re.compile(r"0,[0-9]+(?:,0,[0-9]+)+")
 MONTHS = "janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
+# A full stop glued to a date goes with it: alone before the next number it would read as a decimal mark.
+_STOP = r"(?:[.·](?=[0-9]))?"
 DATE = re.compile(
-    r"(?<![0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![0-9])"
-    r"|(?<![0-9])[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{4}|[0-9]{2})(?![0-9])"
+    r"(?:(?<![0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![0-9])"
+    # Never from inside a decimal that starts with 0: "0,5/10/20".
+    r"|(?<![0-9])(?<!(?<![0-9])0[.,·])[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{4}|[0-9]{2})(?![0-9])"
     rf"|(?<![0-9])(?:[12][0-9]|3[01]|0?[1-9])[º°o]?\s+de\s+(?:{MONTHS})(?:\s+de\s+[0-9]{{4}})?(?![0-9])"
-    rf"|\b(?:{MONTHS})\s+de\s+[0-9]{{4}}(?![0-9])",
+    rf"|\b(?:{MONTHS})\s+de\s+[0-9]{{4}}(?![0-9])){_STOP}",
     re.IGNORECASE,
 )
 # The dates of a source title, wider than DATE because what this misses can ground a wrong number: any
 # separator, two or more days ("29 e 30 de novembro"), a short month name, and a day and month alone (30/11).
-_DASH = r"\-‐‑‒–—−"
 _DS = rf"\s*[./⁄∕{_DASH}]\s*"
 _DAY = r"(?:3[01]|[12][0-9]|0?[1-9])(?:\.?[º°o])?"
 # Starts at a whole number, never inside "40,5". Bounded, so a long title stays cheap to read.
@@ -81,15 +92,15 @@ _DAYS = rf"(?<![0-9])(?<![0-9][.,·]){_DAY}(?:\s*(?:[,;&/{_DASH}]|e|ou|a|à|ao|a
 _MONTH = r"(?:1[0-2]|0?[1-9])"
 _MONTH_NAME = rf"(?:{MONTHS}|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?![^\W\d_])"
 SOURCE_DATE = re.compile(
-    rf"(?<![0-9])[0-9]{{4}}{_DS}(?:{_MONTH}|{_MONTH_NAME}\.?){_DS}{_DAY}(?![0-9])"
+    rf"(?:(?<![0-9])[0-9]{{4}}{_DS}(?:{_MONTH}|{_MONTH_NAME}\.?){_DS}{_DAY}(?![0-9])"
     rf"|{_DAYS}{_DS}{_MONTH}{_DS}(?:[0-9]{{4}}|[0-9]{{2}})(?![0-9])"
     rf"|{_DAYS}(?:{_DS}|\s*(?:de\s+)?){_MONTH_NAME}"
     rf"(?:\.?{_DS}(?:[0-9]{{4}}|[0-9]{{2}})(?![0-9])|\.?\s*(?:de\s+)?[0-9]{{4}}(?![0-9]))?"
     rf"|{_DAYS}\s*[/⁄∕]\s*{_MONTH}(?![.,·]?[0-9])"
-    rf"|{DATE.pattern}",
+    rf"|{DATE.pattern}){_STOP}",
     re.IGNORECASE,
 )
-YEAR_AFTER = re.compile(r"\b(?:em|de|desde|até|ate)\s+([0-9]{4})(?![0-9])", re.IGNORECASE)
+YEAR_AFTER = re.compile(rf"\b(?:em|de|desde|até|ate)\s+([0-9]{{4}})(?![0-9]){_STOP}", re.IGNORECASE)
 FIRST_YEAR = 2000
 # A four-digit year, a hyphen, en dash or slash, and two digits; not part of a longer number, a name
 # or a date ("2001-11-30", "2003/04/15", "15/2000-21"). A year and month alone ("2005-12", "2000/12")
@@ -113,6 +124,12 @@ def clean(text: str) -> str:
                    for c in text if unicodedata.category(c) != "Cf")
 
 
+def normalized(text: str) -> str:
+    """The cleaned text with every decimal's leading zero written (".18" is "0.18"). Every rule that reads a
+    number, a date or a dose starts here, so none of them takes ".18" for 18 or misses ".5 mg/kg"."""
+    return BARE_DECIMAL.sub(r"0\1", clean(text))
+
+
 def norm_title(text: str) -> str:
     bare = "".join(c for c in unicodedata.normalize("NFKD", clean(text)) if unicodedata.category(c) != "Mn")
     return " ".join(re.sub(r"[\W_]+", " ", bare.casefold()).split())
@@ -130,12 +147,13 @@ def _plain(whole: str, frac: str = "") -> str:
 def readings(token: str) -> set[str]:
     """Every number the token's separators allow: all of them as thousands separators (groups of
     three after a first group of one to three digits), or the last one as the decimal mark (never
-    a space) with the others as thousands separators. Empty when no reading fits."""
+    a space) with the others as thousands separators. A first group that starts with 0 is never
+    thousands: "0.180" is not 180. Empty when no reading fits."""
     parts, seps = _SPLIT.split(token), _SPLIT.findall(token)
     if not seps:
         return {_plain(token)}
     vals: set[str] = set()
-    lead = 1 <= len(parts[0]) <= 3
+    lead = 1 <= len(parts[0]) <= 3 and parts[0][0] != "0"
     if lead and all(len(p) == 3 for p in parts[1:]):
         vals.add(_plain("".join(parts)))
     if seps[-1] not in SPACES and (len(parts) == 2 or (lead and all(len(p) == 3 for p in parts[1:-1]))):
@@ -143,13 +161,24 @@ def readings(token: str) -> set[str]:
     return vals
 
 
+def _token_numbers(token: str) -> list[set[str]]:
+    """The readings of each number in a token. One that fits no single number is split: at its spaces
+    ("0.75 300"), at the commas of a list ("0.75,0.97"), or else into its separate groups."""
+    if r := readings(token):
+        return [r]
+    parts = re.split(f"[{SPACES}]", token)
+    if len(parts) == 1 and _DOT_LIST.fullmatch(token):
+        parts = token.split(",")
+    elif len(parts) == 1 and _COMMA_LIST.fullmatch(token):
+        parts = re.findall("0,[0-9]+", token)
+    if len(parts) == 1:
+        return [{_plain(p)} for p in _SPLIT.split(token)]
+    return [r for p in parts for r in _token_numbers(p)]
+
+
 def numbers(text: str) -> list[set[str]]:
-    """The readings of each number in the text; a token no reading fits counts as its separate groups."""
-    out = []
-    for m in NUMBER.finditer(clean(text)):
-        r = readings(m.group(0))
-        out += [r] if r else [{_plain(p)} for p in _SPLIT.split(m.group(0))]
-    return out
+    """The readings of each number in the text."""
+    return [r for m in NUMBER.finditer(normalized(text)) for r in _token_numbers(m.group(0))]
 
 
 def range_end_years(source: str, max_year: int) -> set[str]:
@@ -171,7 +200,7 @@ def ungrounded(text: str, source: str, max_year: int) -> int:
 
 
 def without_dates(text: str, max_year: int) -> str:
-    text = DATE.sub(" ", clean(text))
+    text = DATE.sub(" ", normalized(text))
     return YEAR_AFTER.sub(lambda m: " " if FIRST_YEAR <= int(m.group(1)) <= max_year else m.group(0), text)
 
 
@@ -182,7 +211,7 @@ def non_date_numbers(text: str, max_year: int) -> int:
 def title_numbers(title: str) -> set[str]:
     """The readings of a source title's numbers; a date gives only its four-digit year."""
     # The bars keep a year apart from the numbers around it: "5 300" would read as 5300.
-    bare = SOURCE_DATE.sub(lambda m: f" | {' '.join(re.findall('[0-9]{4}', m[0]))} | ", clean(title))
+    bare = SOURCE_DATE.sub(lambda m: f" | {' '.join(re.findall('[0-9]{4}', m[0]))} | ", normalized(title))
     return set().union(*numbers(bare))
 
 
@@ -210,7 +239,7 @@ def attribution_pattern(phrases: Iterable[str]) -> re.Pattern[str]:
 
 
 def sentences(text: str) -> list[str]:
-    return [s for s in SENTENCE_END.split(" ".join(clean(text).split())) if s]
+    return [s for s in SENTENCE_END.split(" ".join(normalized(text).split())) if s]
 
 
 # ---------------------------------------------------------------- the gate
@@ -233,7 +262,7 @@ class Gate:
                    rules if rules is not None else ac.load_rules(environ), max_year)
 
     def has_dose(self, text: str) -> bool:
-        return bool(self.dose.search(clean(text)))
+        return bool(self.dose.search(normalized(text)))
 
     def unattributed_dose(self, text: str) -> bool:
         return any(self.dose.search(s) and not self.attribution.search(s) for s in sentences(text))

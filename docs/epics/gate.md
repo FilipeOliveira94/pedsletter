@@ -15,10 +15,11 @@ Drops any generated item that is not grounded in its source, with deterministic 
 - 2026-11-29: every dropped item is triaged as a correct or a wrong block. A wrong block becomes an issue with a fixture from that run (`docs/operations.md`, "Triage after each run").
 - 2026-12-22: a tier 2 `titulo` may carry the source title's numbers (PDL-153, ADR-004), after wrong blocks in #124 and #132. CI has no source title, so it names such a number in a note and does not check it; the job's check is the only automatic one (Filipe's choice, over publishing the source title in the frontmatter).
 - 2026-12-22: the link check follows a page's redirects and judges the page they end at (PDL-176). SBP sends its members-only documents to a login page: 11 of the 13 `/acervo/` pages sampled that day, and without the final slash the login comes only on the second redirect. A redirect that leaves the source list drops the item too, over passing it with a note (Filipe's choice): readers stay within ADR-001, and logins on other hosts are covered. The published URL stays the original one.
+- 2026-12-23: a decimal gets its leading zero (".18" becomes "0.18") before any rule reads a number, a date or a dose, over teaching each rule the short form (Filipe's choice, PDL-188). JAMA and Pediatrics print P values this way. The number check blocked a correct "0,18" and passed a wrong "18", and the dose screen did not see ".5 mg/kg". A number that starts with 0 is never thousands: "0.180" does not ground "180".
 
 ## Checks
 
-- Tier 1: every number in a summary appears in the abstract or the fetched text, whatever its separators (comma, dot, space, middle dot).
+- Tier 1: every number in a summary appears in the abstract or the fetched text, whatever its separators (comma, dot, space, middle dot), with or without the zero before a decimal. Two decimals joined only by a comma ("0.75,0.97") are two numbers.
 - Tier 2: no numbers except dates and, in `titulo` only, the numbers of the source's own title (the raw title of the search result that grounding matched). A date in that title, whatever its separator, gives only its year; a day and month alone ("30/11", "30 de novembro") give nothing.
 - Dose screen on every field, from the pattern list in `src/config/dose-patterns.json`. A dose passes only with an attribution phrase in the same sentence.
 - The F1-06 names check on every field.
@@ -30,7 +31,8 @@ Drops any generated item that is not grounded in its source, with deterministic 
 
 ## Limitations
 
-- The number check reads a decimal with no leading zero as a whole number: a source's ".18" counts as 18, so a correct "0,18" is blocked and a wrong "18" passes (PDL-188). JAMA and Pediatrics print P values this way.
+- " .18 infants", with a space before the full stop and none after it, reads as 0.18: it looks the same as "P .18" (accepted by Filipe, PDL-188). A ".18" right after a letter, a closing bracket, "%" or "/" is still read as a full stop and 18.
+- Any other number between 1 and 999 that is followed by a mark and three digits still has two readings: "1.500" is both 1500 and 1.500.
 - The title check needs the model to copy the source title exactly into `tituloOriginal`. It is tested offline only; paid runs show how many good items it drops.
 - `publications.aap.org` and `cdc.gov` answer 403 to a script (2026-11-29). The gate passes a 401 or 403 on those hosts and names it in the run summary, so a page there that has gone is not caught. In the job its URL must still be one of the run's search results.
 - Rounded counts ("3,6 milhões") and derived bounds ("6 a 11 anos") are correct blocks; F2-20 (PDL-47) asks the prompt to copy numbers as written.
