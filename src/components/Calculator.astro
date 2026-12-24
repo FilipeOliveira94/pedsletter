@@ -13,7 +13,9 @@
 // Until it mounts (or without JavaScript, or when the calculator is suspended)
 // the fields stay disabled. Inputs have no name, so even a forced submit sends
 // no typed value anywhere (AGENTS.md §5).
-// The result shows its number large; the values used and the math sit in a
+// A choice, such as the formula (PDL-172), is a native <select> above the
+// fields: radio buttons need a name to work as a group, and nothing here has one.
+// The result shows its number large, with the chosen options under it; the values used and the math sit in a
 // closed <details> below it (PDL-61). mount.ts only toggles the region's
 // `hidden`. A full page uses src/layouts/CalculatorPage.astro, which adds the
 // "Não validada clinicamente" line under the calculator.
@@ -27,6 +29,7 @@ interface Props {
 
 const { definition: def } = Astro.props;
 const p = `calc-${def.id}`;
+const choices = def.choices ?? [];
 const suspended = def.status !== "ativa";
 ---
 
@@ -34,6 +37,20 @@ const suspended = def.status !== "ativa";
   <p class="calc-aviso" data-role="notice">{suspended ? messages.suspended : messages.needsJs}</p>
   <form class="calc-form" novalidate data-role="form">
     <fieldset class="calc-campos" disabled data-role="fields">
+      {
+        choices.map((c) => (
+          <div class="calc-campo calc-escolha">
+            <label for={`${p}-${c.id}`}>{c.label}</label>
+            <select id={`${p}-${c.id}`} autocomplete="off" data-choice={c.id}>
+              {c.options.map((o) => (
+                <option value={o.id} selected={o.id === c.initial}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))
+      }
       {
         def.fields.map((f) => (
           <div class="calc-campo">
@@ -71,6 +88,7 @@ const suspended = def.status !== "ativa";
   <div class="calc-resultado" data-role="result" hidden>
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
+    {choices.length > 0 && <ul class="calc-escolhidas" data-role="chosen" />}
     <details class="calc-contas">
       <summary>{messages.detailsSummary}</summary>
       <h3>{messages.inputsHeading}</h3>
@@ -109,6 +127,20 @@ const suspended = def.status !== "ativa";
   }
   .calc-campo {
     flex: 1 1 8rem;
+  }
+  .calc-escolha {
+    flex-basis: 100%;
+  }
+  .calc-escolha select {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--suave);
+    border-radius: 8px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: inherit;
+    font-size: 1.125rem;
   }
   .calc-campo label {
     display: block;
@@ -167,6 +199,7 @@ const suspended = def.status !== "ativa";
     cursor: not-allowed;
   }
   .calc-form input:focus-visible,
+  .calc-form select:focus-visible,
   .calc-botao:focus-visible {
     outline: 3px solid var(--foco);
     outline-offset: 2px;
@@ -196,6 +229,11 @@ const suspended = def.status !== "ativa";
     font-size: 2.5rem;
     font-weight: 600;
     line-height: 1.15;
+  }
+  .calc-escolhidas {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
   }
   .calc-contas summary {
     min-height: 44px;

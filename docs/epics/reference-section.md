@@ -61,7 +61,7 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
   - The fixture pages (`/teste/calculadoras/<id>/`) use the template, so `make calc-browser` (axe, keyboard, dark mode, CSP) runs over it, and `tests/check_fixture_site.py` checks the demo page's built HTML.
 - 2026-12-22, PDL-61, body surface area and BMI (plan and sources approved by Filipe):
   - Two calculators, not one. A case carries every output of its calculator (PDL-55), and no source found prints both numbers for the same person.
-  - Body surface area uses Mosteller, √(height cm × weight kg ÷ 3600), which INCA (2024, p. 200) prints with a worked case. Its limitations tell the reader to use the formula the protocol names.
+  - Body surface area uses Mosteller (PDL-172 adds three formulas), √(height cm × weight kg ÷ 3600), which INCA (2024, p. 200) prints with a worked case. Its limitations tell the reader to use the formula the protocol names.
   - The BMI page shows one number and no classification at any age. It says that adult cut-offs do not apply to children and adolescents. SBP's Nota de Alerta nº 80 (November 2026) reads overweight by weight-for-height under 5 years and by BMI-for-age from 5 to 19, while the Caderneta da Criança (2025) uses BMI-for-age under 5 too. The page states both. PDL-63 will offer both readings under 5, BMI-for-age by default (`growth-charts` epic).
   - Limits, a project decision with no published source: weight accepted 0.2 to 350 kg, usual 0.4 to 200; height accepted 20 to 250 cm, usual 30 to 210.
   - Cases: five per calculator. The Brazilian sources give the formulas, but only INCA prints a worked case that matches (an adult), so the other body surface area cases come from Cancer Care Ontario and a Germanna Community College handout, and the BMI cases from the CDC and WHO Europe.
@@ -73,6 +73,15 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
     - The Germanna handout prints questions and answers without naming the formula. Its 114 kg, 168 cm case (2.31 m²) fits Mosteller and not DuBois or Haycock.
     - The Cancer Care Ontario statement and the four BMI case pages are cited from the Internet Archive, because the live pages are gone or refused the download.
     - Mosteller's 1987 paper is paywalled. The formula was read in INCA and Cancer Care Ontario, not in the paper.
+- 2026-12-24, PDL-172, the choice of formula for body surface area (plan approved by Filipe):
+  - A definition may have `choices`, a list apart from `fields`, so a field is still always a number with a unit and a numeric-only calculator needs no change. Each choice has at least two options and an `initial` one for the form. A sex field for BMI (PDL-63, PDL-66) is another entry; if it must start empty, that issue relaxes `initial`. All choices of one calculator share one option type, so a calculator with two of them needs that type split first; none has two.
+  - `evaluate()` refuses a missing or unknown option and never falls back to `initial`. The result carries the chosen option's label, and the page shows and announces it.
+  - The control is a native `<select>`. Radio buttons need a `name` to work as a group, and no input here has one. Changing it clears the result and an open confirmation. A value already confirmed stays confirmed.
+  - The case runner fails a case that does not name its option, and an option that no case covers.
+  - Formulas offered: Mosteller (default), DuBois, Haycock and Gehan-George. Each has a case from a clinical document or a textbook, and one that every other formula fails.
+  - Boyd is left out (Filipe). Its only printed areas found are adult values in the test files of two R packages. It comes back when a clinical document or textbook with a case is found.
+  - The test values of released R packages (clinPK, admiral) count as a second source only, for a formula that already has a case from a document.
+  - Limits accepted: no DuBois or Gehan-George case for a child was found, only for adults. The Haycock case under 20 kg is one. The 1970 Gehan-George paper was not read, so the page cites Cancer Care Ontario's print of it; Haycock was read in its abstract. The page says that DuBois underestimates the area of small children.
 - AGENTS.md §6: every calculator has a `cases.json` from a published source, and a calculator without cases fails CI. A numeric field always has a unit; a decimal comma is accepted.
 - AGENTS.md §5: the calculators run in the browser, no typed value leaves it, and each island stays within 30 kB gzip.
 - Every calculator page and reference page shows "Não validada clinicamente" (not clinically validated), once and in small text, until the clinical review (PDL-83).

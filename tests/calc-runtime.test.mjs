@@ -209,3 +209,65 @@ test("formatNumber refuses decimals outside 0–4 and non-finite values", () => 
   assert.throws(() => formatNumber(1, -1), /decimals/);
   assert.throws(() => formatNumber(NaN, 1), /finite/);
 });
+
+// ---- Choices (PDL-172) -----------------------------------------------------
+
+function withChoice() {
+  const calls = [];
+  const def = defineCalculator({
+    id: "teste-escolha",
+    title: "Teste",
+    status: "ativa",
+    choices: [
+      { id: "modo", label: "Modo", options: [{ id: "um", label: "Vezes um" }, { id: "dois", label: "Vezes dois" }], initial: "um" },
+    ],
+    fields: [{ id: "peso", label: "Peso", unit: "kg", hardLimits: { min: 1, max: 150 }, plausible: { min: 2, max: 120 } }],
+    outputs: [{ id: "total", label: "Total", unit: "kg", decimals: 1 }],
+    references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+    compute: (values, choices) => {
+      calls.push(choices);
+      return { values: { total: values.peso * (choices.modo === "dois" ? 2 : 1) }, steps: [] };
+    },
+  });
+  return { def, calls };
+}
+
+test("the chosen option reaches compute, frozen, and the result names it", () => {
+  const { def, calls } = withChoice();
+  const r = evaluate(def, { peso: 10 }, new Set(), { modo: "dois" });
+  assert.equal(r.kind, "result");
+  assert.equal(r.outputs[0].text, "20,0 kg");
+  assert.deepEqual(r.choices, [{ choice: "modo", label: "Modo", option: "dois", text: "Vezes dois" }]);
+  assert.deepEqual({ ...calls[0] }, { modo: "dois" });
+  assert.ok(Object.isFrozen(calls[0]));
+});
+
+for (const [name, choices, reason] of [
+  ["no choices at all", undefined, "missing"],
+  ["an empty choices object", {}, "missing"],
+  ["a null choice", { modo: null }, "missing"],
+  ["an empty string", { modo: "" }, "notAnOption"],
+  ["an unknown option", { modo: "tres" }, "notAnOption"],
+  ["an option's label instead of its id", { modo: "Vezes dois" }, "notAnOption"],
+  ["an Object.prototype name", { modo: "constructor" }, "notAnOption"],
+  ["a value that is not a string", { modo: ["dois"] }, "notAnOption"],
+]) {
+  test(`${name}: invalid, never the initial option, and compute never runs`, () => {
+    const { def, calls } = withChoice();
+    const r = evaluate(def, { peso: 10 }, new Set(["peso"]), choices);
+    assert.deepEqual(r, { kind: "invalid", errors: [{ field: "modo", reason }] });
+    assert.equal(calls.length, 0);
+  });
+}
+
+test("a valid choice does not skip the limits or the confirmation", () => {
+  const { def, calls } = withChoice();
+  assert.equal(evaluate(def, { peso: 151 }, new Set(["peso"]), { modo: "um" }).kind, "invalid");
+  assert.equal(evaluate(def, { peso: 1.5 }, new Set(), { modo: "um" }).kind, "confirm");
+  assert.equal(calls.length, 0);
+});
+
+test("a numeric-only calculator has no choices in its result", () => {
+  const { def } = calc();
+  assert.deepEqual(evaluate(def, ok).choices, []);
+});
