@@ -4,7 +4,8 @@
 // values at all. No I/O: nothing here reads or sends anything (AGENTS.md §5).
 //   0. not made by defineCalculator           → failed (compute never runs)
 //   1. status "suspensa"                     → suspended (compute never runs)
-//   2. a missing, non-finite or out-of-hard-limit value → invalid, per field
+//   2. a missing, non-finite or out-of-hard-limit value, or a missing or
+//      unknown option of a choice (PDL-172)  → invalid, per field
 //   3. a value outside plausible, not confirmed → confirm, per field
 //   4. compute throws or returns a non-finite value → failed
 //   5. otherwise                              → result, each value with its unit
@@ -12,8 +13,9 @@ import { isDefined, validDecimals, type Calculator } from "./contract.ts";
 import { isUnit, type Unit } from "./units.ts";
 
 export interface FieldError<F extends string> {
+  /** A field's id, or a choice's. */
   readonly field: F;
-  readonly reason: "missing" | "notFinite" | "belowMin" | "aboveMax";
+  readonly reason: "missing" | "notFinite" | "belowMin" | "aboveMax" | "notAnOption";
   /** The hard limit crossed, for belowMin and aboveMax. */
   readonly limit?: number;
 }
@@ -32,13 +34,22 @@ export interface Shown {
   readonly text: string;
 }
 
-export type Evaluation<F extends string, O extends string> =
+/** The option a result was computed with, e.g. "Fórmula": "Haycock". */
+export interface ShownChoice<C extends string = string> {
+  readonly choice: C;
+  readonly label: string;
+  readonly option: string;
+  readonly text: string;
+}
+
+export type Evaluation<F extends string, O extends string, C extends string = string> =
   | { readonly kind: "suspended" }
-  | { readonly kind: "invalid"; readonly errors: readonly FieldError<F>[] }
+  | { readonly kind: "invalid"; readonly errors: readonly FieldError<F | C>[] }
   | { readonly kind: "confirm"; readonly warnings: readonly FieldWarning<F>[] }
   | { readonly kind: "failed" }
   | {
       readonly kind: "result";
+      readonly choices: readonly ShownChoice<C>[];
       readonly inputs: readonly (Shown & { readonly field: F })[];
       readonly outputs: readonly (Shown & { readonly id: O })[];
       readonly steps: readonly (Omit<Shown, "label"> & { readonly description: string })[];
@@ -78,18 +89,32 @@ export function formatEcho(value: number, unit: Unit): string {
   return `${format(value, 0, ECHO_DECIMALS)} ${unit}`;
 }
 
-export function evaluate<F extends string, O extends string>(
-  def: Calculator<F, O>,
+export function evaluate<F extends string, O extends string, C extends string = string, V extends string = string>(
+  def: Calculator<F, O, C, V>,
   values: Readonly<Partial<Record<F, unknown>>>,
   confirmed: ReadonlySet<F> = new Set(),
-): Evaluation<F, O> {
+  choices: Readonly<Partial<Record<C, unknown>>> = {} as Partial<Record<C, unknown>>,
+): Evaluation<F, O, C> {
   // Only a definition defineCalculator checked: its ranges are proven finite.
   if (!isDefined(def)) return { kind: "failed" };
   if (def.status !== "ativa") return { kind: "suspended" };
 
-  const errors: FieldError<F>[] = [];
+  const errors: FieldError<F | C>[] = [];
   const warnings: FieldWarning<F>[] = [];
   const checked = {} as Record<F, number>;
+  const chosen = {} as Record<C, V>;
+  const shownChoices: ShownChoice<C>[] = [];
+  for (const c of def.choices ?? []) {
+    const v = choices[c.id];
+    const option = c.options.find((o) => o.id === v);
+    if (option) {
+      chosen[c.id] = option.id;
+      shownChoices.push({ choice: c.id, label: c.label, option: option.id, text: option.label });
+    } else {
+      // Never the initial option: a result must name a formula someone chose.
+      errors.push({ field: c.id, reason: v === undefined || v === null ? "missing" : "notAnOption" });
+    }
+  }
   for (const f of def.fields) {
     const v = values[f.id];
     if (v === undefined || v === null) errors.push({ field: f.id, reason: "missing" });
@@ -107,8 +132,8 @@ export function evaluate<F extends string, O extends string>(
   if (warnings.length > 0) return { kind: "confirm", warnings };
 
   try {
-    // A frozen copy: compute cannot change the values echoed back below.
-    const { values: out, steps } = def.compute(Object.freeze({ ...checked }));
+    // Frozen copies: compute cannot change the values echoed back below.
+    const { values: out, steps } = def.compute(Object.freeze({ ...checked }), Object.freeze({ ...chosen }));
     const outputs = def.outputs.map((o) => {
       const value = out[o.id];
       return { id: o.id, label: o.label, value, unit: o.unit, text: formatValue(value, o.decimals, o.unit) };
@@ -123,7 +148,7 @@ export function evaluate<F extends string, O extends string>(
       const value = checked[f.id];
       return { field: f.id, label: f.label, value, unit: f.unit, text: formatEcho(value, f.unit) };
     });
-    return { kind: "result", inputs, outputs, steps: shownSteps };
+    return { kind: "result", choices: shownChoices, inputs, outputs, steps: shownSteps };
   } catch {
     // A throwing compute, or a missing or non-finite value, bad decimals or an
     // unknown unit in its return: formatValue throws on each, and nothing

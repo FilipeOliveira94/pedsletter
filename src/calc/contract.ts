@@ -5,6 +5,8 @@
 // unit from the closed catalog in units.ts; defineCalculator refuses, at
 // import, what the types cannot express (ranges, ids, references), so a bad
 // definition fails the build and the tests. runtime.ts evaluates a definition.
+// A calculator may also offer choices, such as the formula (PDL-172). They are
+// a list of their own, so `fields` stays numeric and always has a unit.
 import { isUnit, type Unit } from "./units.ts";
 
 /** An inclusive range in the field's unit. */
@@ -22,6 +24,22 @@ export interface NumericField<F extends string = string> {
   readonly hardLimits: Range;
   /** Outside it (and inside hardLimits): the result only after confirmation. Inside hardLimits. */
   readonly plausible: Range;
+}
+
+export interface ChoiceOption<V extends string = string> {
+  readonly id: V;
+  /** pt-BR label, shown in the form and next to the result. */
+  readonly label: string;
+}
+
+/** A choice among fixed options, shown above the numeric fields (PDL-172). */
+export interface ChoiceField<C extends string = string, V extends string = string> {
+  readonly id: C;
+  readonly label: string;
+  /** At least two. */
+  readonly options: readonly ChoiceOption<V>[];
+  /** The option the form starts on. Only the form uses it: evaluate() refuses a missing choice. */
+  readonly initial: NoInfer<V>;
 }
 
 export interface OutputSpec<O extends string = string> {
@@ -58,16 +76,25 @@ export interface Computation<O extends string> {
   readonly steps: readonly Step[];
 }
 
-export interface CalculatorDefinition<F extends string = string, O extends string = string> {
+export interface CalculatorDefinition<
+  F extends string = string,
+  O extends string = string,
+  C extends string = string,
+  V extends string = string,
+> {
   /** kebab-case; the folder under src/calc/ and the page slug. */
   readonly id: string;
   readonly title: string;
   readonly status: CalculatorStatus;
+  readonly choices?: readonly ChoiceField<C, V>[];
   readonly fields: readonly NumericField<F>[];
   readonly outputs: readonly OutputSpec<O>[];
   readonly references: readonly Reference[];
-  /** Called only with every field present, finite, inside its hard limits and confirmed when implausible. */
-  compute(values: Readonly<Record<F, number>>): Computation<O>;
+  /**
+   * Called only with every field present, finite, inside its hard limits and
+   * confirmed when implausible, and with one valid option id per choice.
+   */
+  compute(values: Readonly<Record<F, number>>, choices: Readonly<Record<C, V>>): Computation<O>;
 }
 
 /** One reference case; inputs, expected and tolerance use the definition's units. */
@@ -77,6 +104,8 @@ export interface Case<F extends string = string, O extends string = string> {
   readonly reference: string;
   /** Where in the source: table, page or worked example. */
   readonly location: string;
+  /** The option id of each of the definition's choices; absent when it has none. */
+  readonly choices?: Readonly<Record<string, string>>;
   readonly inputs: Readonly<Record<F, number>>;
   readonly expected: Readonly<Record<O, number>>;
   readonly tolerance: Readonly<Record<O, number>>;
@@ -150,7 +179,12 @@ export function checkReferences(refs: unknown, fail: (msg: string) => never): as
 declare const checkedBrand: unique symbol;
 
 /** A definition that passed defineCalculator: the only kind evaluate() takes. */
-export type Calculator<F extends string = string, O extends string = string> = CalculatorDefinition<F, O> & {
+export type Calculator<
+  F extends string = string,
+  O extends string = string,
+  C extends string = string,
+  V extends string = string,
+> = CalculatorDefinition<F, O, C, V> & {
   readonly [checkedBrand]: true;
 };
 
@@ -173,12 +207,15 @@ function deepFreeze(value: unknown, seen = new Set<object>()): void {
 
 /**
  * Checks a definition, freezes it and returns it as a Calculator. `const` type
- * parameters keep the field and output ids literal, so compute's argument and
- * return are typed.
+ * parameters keep the field, output, choice and option ids literal, so
+ * compute's arguments and return are typed.
  */
-export function defineCalculator<const F extends string, const O extends string>(
-  def: CalculatorDefinition<F, O>,
-): Calculator<F, O> {
+export function defineCalculator<
+  const F extends string,
+  const O extends string,
+  const C extends string = string,
+  const V extends string = string,
+>(def: CalculatorDefinition<F, O, C, V>): Calculator<F, O, C, V> {
   const fail = (msg: string): never => {
     throw new Error(`calculator "${String(def.id)}": ${msg}`);
   };
@@ -188,7 +225,18 @@ export function defineCalculator<const F extends string, const O extends string>
   if (typeof def.compute !== "function") fail("compute must be a function");
 
   if (!Array.isArray(def.fields) || def.fields.length === 0) fail("needs at least one field");
-  unique(def.fields.map((f) => f.id), "field", fail, VALUE_ID);
+  if (def.choices !== undefined && !Array.isArray(def.choices)) fail("choices must be a list");
+  const choices = def.choices ?? [];
+  // One namespace: an error or a case names a field or a choice by its id alone.
+  unique([...choices.map((c) => c.id), ...def.fields.map((f) => f.id)], "field", fail, VALUE_ID);
+  for (const c of choices) {
+    if (!nonEmpty(c.label)) fail(`choice "${c.id}": empty label`);
+    if (!Array.isArray(c.options) || c.options.length < 2) fail(`choice "${c.id}": needs at least two options`);
+    const options: readonly ChoiceOption[] = c.options;
+    unique(options.map((o) => o.id), `choice "${c.id}" option`, fail, VALUE_ID);
+    unique(options.map((o) => o.label), `choice "${c.id}" option label`, fail);
+    if (!options.some((o) => o.id === c.initial)) fail(`choice "${c.id}": initial "${String(c.initial)}" is not one of its options`);
+  }
   for (const f of def.fields) {
     if (!nonEmpty(f.label)) fail(`field "${f.id}": empty label`);
     if (!isUnit(f.unit)) fail(`field "${f.id}": unit "${String(f.unit)}" is not in the catalog`);
@@ -210,5 +258,5 @@ export function defineCalculator<const F extends string, const O extends string>
   checkReferences(def.references, fail);
   deepFreeze(def);
   DEFINED.add(def);
-  return def as Calculator<F, O>;
+  return def as Calculator<F, O, C, V>;
 }

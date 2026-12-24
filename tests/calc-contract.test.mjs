@@ -72,6 +72,30 @@ const invalid = [
   ["duplicate reference ids", { references: [ref(), ref()] }, /duplicate/],
 ];
 
+const option = (id, label = id) => ({ id, label });
+const choice = (over) => ({ id: "modo", label: "Modo", options: [option("um"), option("dois")], initial: "um", ...over });
+invalid.push(
+  ["choices that are not a list", { choices: choice() }, /choices/],
+  ["a choice with an empty label", { choices: [choice({ label: " " })] }, /label/],
+  ["a choice without options", { choices: [choice({ options: undefined })] }, /two options/],
+  ["a choice with a single option", { choices: [choice({ options: [option("um")] })] }, /two options/],
+  ["duplicate option ids", { choices: [choice({ options: [option("um"), option("um", "Outro")] })] }, /duplicate/],
+  ["duplicate option labels", { choices: [choice({ options: [option("um", "Igual"), option("dois", "Igual")] })] }, /duplicate/],
+  ["an option with an empty label", { choices: [choice({ options: [option("um", ""), option("dois")] })] }, /label/],
+  ["an option id toString", { choices: [choice({ options: [option("um"), option("toString")] })] }, /Object\.prototype/],
+  ["an initial option outside the list", { choices: [choice({ initial: "tres" })] }, /initial/],
+  ["a choice without an initial option", { choices: [choice({ initial: undefined })] }, /initial/],
+  ["a choice id __proto__", { choices: [choice({ id: "__proto__" })] }, /Object\.prototype/],
+  ["duplicate choice ids", { choices: [choice(), choice()] }, /duplicate/],
+  ["a choice with the id of a field", { choices: [choice({ id: "peso" })] }, /duplicate/],
+);
+
+test("a definition with a choice passes, and its options are frozen", () => {
+  const def = defineCalculator({ ...base(), choices: [choice()] });
+  assert.equal(def.choices[0].initial, "um");
+  assert.throws(() => { def.choices[0].options.push(option("tres")); }, TypeError);
+});
+
 for (const [name, over, message] of invalid) {
   test(`defineCalculator refuses ${name}`, () => {
     assert.throws(() => defineCalculator({ ...base(), ...over }), message);

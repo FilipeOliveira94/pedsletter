@@ -18,6 +18,24 @@
       "citation": "Germanna Community College, Academic Center for Excellence. Drug Dosage: Pediatric Dosages. Julho de 2026.",
       "url": "https://germanna.edu/sites/default/files/2026-07/Drug%20Dosage%20Pediatric%20Dosages.pdf",
       "consulted": "2026-12-22"
+    },
+    {
+      "id": "savva-2019",
+      "citation": "Savva M. Dosage calculations based on body surface area (BSA). In: Pharmaceutical Calculations. Cham: Springer; 2019. Cap. 14.",
+      "url": "https://doi.org/10.1007/978-3-030-20335-1_14",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "clinpk-0.13.0",
+      "citation": "clinPK: Clinical Pharmacokinetics Toolkit. Pacote R, versão 0.13.0. CRAN; 2024.",
+      "url": "https://github.com/cran/clinPK/blob/0.13.0/tests/testthat/test_calc_bsa.R",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "admiral-1.6.1",
+      "citation": "admiral: ADaM in R Asset Library. Pacote R, versão 1.6.1. pharmaverse; 2026.",
+      "url": "https://github.com/pharmaverse/admiral/blob/v1.6.1/tests/testthat/test-derive_param_bsa.R",
+      "consulted": "2026-12-24"
     }
   ],
   "cases": [
@@ -25,6 +43,7 @@
       "description": "Lactente de 2 kg e 52 cm",
       "reference": "germanna-2026",
       "location": "Calculating BSAs, questão 2, p. 1; gabarito no fim do documento",
+      "choices": { "formula": "mosteller" },
       "inputs": { "peso": 2, "altura": 52 },
       "expected": { "sc": 0.17 },
       "tolerance": { "sc": 0.005 }
@@ -33,6 +52,7 @@
       "description": "Pessoa de 18 kg e 106 cm",
       "reference": "germanna-2026",
       "location": "Calculating BSAs, questão 5, p. 1; gabarito no fim do documento",
+      "choices": { "formula": "mosteller" },
       "inputs": { "peso": 18, "altura": 106 },
       "expected": { "sc": 0.73 },
       "tolerance": { "sc": 0.005 }
@@ -41,6 +61,7 @@
       "description": "Pessoa de 114 kg e 168 cm",
       "reference": "germanna-2026",
       "location": "Calculating BSAs, questão 3, p. 1; gabarito no fim do documento",
+      "choices": { "formula": "mosteller" },
       "inputs": { "peso": 114, "altura": 168 },
       "expected": { "sc": 2.31 },
       "tolerance": { "sc": 0.005 }
@@ -49,6 +70,7 @@
       "description": "Paciente de 74 kg e 166 cm",
       "reference": "cco-2012",
       "location": "Tabela 1, coluna Mosteller",
+      "choices": { "formula": "mosteller" },
       "inputs": { "peso": 74, "altura": 166 },
       "expected": { "sc": 1.847 },
       "tolerance": { "sc": 0.005 }
@@ -57,8 +79,90 @@
       "description": "Paciente de 50 kg e 1,64 m",
       "reference": "inca-2024",
       "location": "p. 200, Cálculo da superfície corporal do paciente",
+      "choices": { "formula": "mosteller" },
       "inputs": { "peso": 50, "altura": 164 },
       "expected": { "sc": 1.51 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Paciente de 74 kg e 166 cm, por DuBois",
+      "reference": "cco-2012",
+      "location": "Tabela 1, p. 2, coluna Dubois & Dubois",
+      "choices": { "formula": "dubois" },
+      "inputs": { "peso": 74, "altura": 166 },
+      "expected": { "sc": 1.819 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Peso e altura trocados de propósito pela fonte: 166 kg e 74 cm, por DuBois",
+      "reference": "cco-2012",
+      "location": "Tabela 1, p. 2, coluna Dubois & Dubois",
+      "choices": { "formula": "dubois" },
+      "inputs": { "peso": 166, "altura": 74 },
+      "expected": { "sc": 1.428 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 80 kg e 180 cm, por DuBois",
+      "reference": "clinpk-0.13.0",
+      "location": "tests/testthat/test_calc_bsa.R, teste dubois",
+      "choices": { "formula": "dubois" },
+      "inputs": { "peso": 80, "altura": 180 },
+      "expected": { "sc": 1.996 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 14,2 kg e 0,92 m, por Haycock",
+      "reference": "savva-2019",
+      "location": "Exercício 14.8(c), resposta impressa",
+      "choices": { "formula": "haycock" },
+      "inputs": { "peso": 14.2, "altura": 92 },
+      "expected": { "sc": 0.607 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 80 kg e 180 cm, por Haycock",
+      "reference": "clinpk-0.13.0",
+      "location": "tests/testthat/test_calc_bsa.R, teste haycock",
+      "choices": { "formula": "haycock" },
+      "inputs": { "peso": 80, "altura": 180 },
+      "expected": { "sc": 2.007 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 90 kg e 185 cm, por Haycock",
+      "reference": "admiral-1.6.1",
+      "location": "tests/testthat/test-derive_param_bsa.R, teste 8",
+      "choices": { "formula": "haycock" },
+      "inputs": { "peso": 90, "altura": 185 },
+      "expected": { "sc": 2.161 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Paciente de 74 kg e 166 cm, por Gehan-George",
+      "reference": "cco-2012",
+      "location": "Tabela 1, p. 2, coluna Gehan & George",
+      "choices": { "formula": "gehanGeorge" },
+      "inputs": { "peso": 74, "altura": 166 },
+      "expected": { "sc": 1.865 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Peso e altura trocados de propósito pela fonte: 166 kg e 74 cm, por Gehan-George",
+      "reference": "cco-2012",
+      "location": "Tabela 1, p. 2, coluna Gehan & George",
+      "choices": { "formula": "gehanGeorge" },
+      "inputs": { "peso": 166, "altura": 74 },
+      "expected": { "sc": 2.009 },
+      "tolerance": { "sc": 0.005 }
+    },
+    {
+      "description": "Pessoa de 80 kg e 180 cm, por Gehan-George",
+      "reference": "clinpk-0.13.0",
+      "location": "tests/testthat/test_calc_bsa.R, teste gehan_george",
+      "choices": { "formula": "gehanGeorge" },
+      "inputs": { "peso": 80, "altura": 180 },
+      "expected": { "sc": 2.009 },
       "tolerance": { "sc": 0.005 }
     }
   ]
