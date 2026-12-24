@@ -271,3 +271,83 @@ test("a numeric-only calculator has no choices in its result", () => {
   const { def } = calc();
   assert.deepEqual(evaluate(def, ok).choices, []);
 });
+
+// ---- Fields of one option, dates, check and compute's notes (PDL-67) --------
+
+function withModes({ check, notes } = {}) {
+  const calls = [];
+  const def = defineCalculator({
+    id: "teste",
+    title: "Teste",
+    status: "ativa",
+    choices: [{ id: "modo", label: "Modo", options: [{ id: "peso", label: "Peso" }, { id: "dia", label: "Dia" }], initial: "peso" }],
+    fields: [
+      { id: "kg", label: "Peso", unit: "kg", when: { choice: "modo", option: "peso" }, hardLimits: { min: 1, max: 150 }, plausible: { min: 2, max: 120 } },
+      { id: "quando", label: "Quando", unit: "data", when: { choice: "modo", option: "dia" }, hardLimits: { min: 0, max: 30000 }, plausible: { min: 0, max: 30000 } },
+      { id: "dias", label: "Dias", unit: "dias", hardLimits: { min: 0, max: 40 }, plausible: { min: 0, max: 30 } },
+    ],
+    outputs: [{ id: "total", label: "Total", unit: "dias", decimals: 0 }],
+    references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+    ...(check ? { check: (values, choices) => (calls.push("check"), check(values, choices)) } : {}),
+    compute: (values, { modo }) => {
+      calls.push(values);
+      const total = modo === "dia" ? values.quando + values.dias : values.kg;
+      return { values: { total }, steps: [{ description: "Data", value: modo === "dia" ? total : 0, unit: "data", decimals: 0 }], ...(notes ? { notes } : {}) };
+    },
+  });
+  return { def, calls };
+}
+
+test("only the fields of the chosen option are needed, checked and echoed; compute gets NaN for the others", () => {
+  const { def, calls } = withModes();
+  const r = evaluate(def, { quando: 20301, dias: 1, kg: 9999 }, new Set(), { modo: "dia" });
+  assert.equal(r.kind, "result");
+  assert.deepEqual(r.inputs.map((i) => i.text), ["01/08/2025", "1 dia"]);
+  assert.deepEqual(r.steps.map((s) => s.text), ["02/08/2025"]);
+  assert.deepEqual({ ...calls[0] }, { kg: NaN, quando: 20301, dias: 1 });
+  assert.deepEqual(evaluate(def, { dias: 1 }, new Set(), { modo: "dia" }).errors, [{ field: "quando", reason: "missing" }]);
+});
+
+test("a compute that reads a field of the other option gives no result", () => {
+  const def = defineCalculator({ ...withModes().def, compute: ({ kg }) => ({ values: { total: kg }, steps: [] }) });
+  assert.deepEqual(evaluate(def, { quando: 1, dias: 1 }, new Set(), { modo: "dia" }), { kind: "failed" });
+});
+
+test("check refuses values in a field's error, before the confirmation, and compute never runs", () => {
+  const { def, calls } = withModes({ check: ({ kg, dias }) => (dias > kg ? [{ field: "dias", text: "Dias demais." }] : []) });
+  // 35 days would also ask for a confirmation.
+  const r = evaluate(def, { kg: 10, dias: 35 }, new Set(), { modo: "peso" });
+  assert.deepEqual(r, { kind: "invalid", errors: [{ field: "dias", reason: "refused", text: "Dias demais." }] });
+  assert.deepEqual(calls, ["check"]);
+  assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(), { modo: "peso" }).kind, "confirm");
+  assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(["dias"]), { modo: "peso" }).kind, "result");
+});
+
+test("check runs only on values that pass their own limits", () => {
+  const { def, calls } = withModes({ check: () => [] });
+  assert.equal(evaluate(def, { kg: 10 }, new Set(), { modo: "peso" }).kind, "invalid");
+  assert.equal(evaluate(def, { kg: 10, dias: 41 }, new Set(), { modo: "peso" }).kind, "invalid");
+  assert.deepEqual(calls, []);
+});
+
+test("a check that throws, or refuses a field the form does not show, gives no result", () => {
+  const throws = withModes({ check: () => { throw new Error("x"); } });
+  const hidden = withModes({ check: () => [{ field: "quando", text: "x" }] });
+  for (const { def, calls } of [throws, hidden]) {
+    assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }), { kind: "failed" });
+    assert.deepEqual(calls, ["check"]);
+  }
+});
+
+test("compute's notes come after a confirmed value's own alert", () => {
+  const { def } = withModes({ notes: ["Nota da conta."] });
+  assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }).notes, ["Nota da conta."]);
+});
+
+test("a unit that is a word takes the singular after 1 alone", () => {
+  assert.equal(formatValue(1, 0, "meses"), "1 mês");
+  assert.equal(formatValue(0, 0, "meses"), "0 meses");
+  assert.equal(formatValue(2, 0, "semanas"), "2 semanas");
+  assert.equal(formatValue(1, 1, "dias"), "1,0 dias");
+  assert.equal(formatValue(1, 0, "kg"), "1 kg");
+});

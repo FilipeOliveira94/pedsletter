@@ -53,6 +53,7 @@ export const calculadoras = [
   { id: "superficie-corporal", label: "Superfície corporal" },
   { id: "imc", label: "IMC" },
   { id: "hidratacao-manutencao", label: "Hidratação de manutenção" },
+  { id: "idade-corrigida", label: "Idade corrigida" },
 ] as const;
 
 // Editions (ADR-003). Only `astro build --mode fixtures` (make fixture-check)

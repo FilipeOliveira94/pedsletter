@@ -7,6 +7,8 @@
 // definition fails the build and the tests. runtime.ts evaluates a definition.
 // A calculator may also offer choices, such as the formula (PDL-172). They are
 // a list of their own, so `fields` stays numeric and always has a unit.
+// A field may belong to one option of a choice (`when`), and a date is a number
+// too: a day number whose unit is "data" (PDL-67).
 import { isUnit, type Unit } from "./units.ts";
 
 /** An inclusive range in the field's unit. */
@@ -33,6 +35,14 @@ export interface NumericField<F extends string = string> {
    * limit (PDL-58). A plausible limit's note also stays under the result.
    */
   readonly notes?: Readonly<Partial<Record<NoteReason, string>>>;
+  /**
+   * The field exists only while this choice has this option (PDL-67). The form
+   * hides it otherwise, and the runtime neither checks nor echoes it: compute
+   * and check get NaN for it, so using it by mistake gives no result.
+   */
+  readonly when?: { readonly choice: string; readonly option: string };
+  /** A date field that the form starts on today's date (PDL-67). */
+  readonly startsToday?: true;
 }
 
 export interface ChoiceOption<V extends string = string> {
@@ -83,6 +93,15 @@ export type CalculatorStatus = "ativa" | "suspensa";
 export interface Computation<O extends string> {
   readonly values: Readonly<Record<O, number>>;
   readonly steps: readonly Step[];
+  /** pt-BR text shown under the result and announced with it (PDL-67). */
+  readonly notes?: readonly string[];
+}
+
+/** Why the values cannot go together, shown as the error of one field (PDL-67). */
+export interface Refusal<F extends string> {
+  readonly field: F;
+  /** pt-BR. */
+  readonly text: string;
 }
 
 export interface CalculatorDefinition<
@@ -104,6 +123,12 @@ export interface CalculatorDefinition<
    * confirmed when implausible, and with one valid option id per choice.
    */
   compute(values: Readonly<Record<F, number>>, choices: Readonly<Record<C, V>>): Computation<O>;
+  /**
+   * Refuses values that each pass their own limits but not together, or that
+   * must be whole (PDL-67). Called with what compute would get, before any
+   * confirmation. An empty list accepts them.
+   */
+  check?(values: Readonly<Record<F, number>>, choices: Readonly<Record<C, V>>): readonly Refusal<F>[];
 }
 
 /** One reference case; inputs, expected and tolerance use the definition's units. */
@@ -115,7 +140,8 @@ export interface Case<F extends string = string, O extends string = string> {
   readonly location: string;
   /** The option id of each of the definition's choices; absent when it has none. */
   readonly choices?: Readonly<Record<string, string>>;
-  readonly inputs: Readonly<Record<F, number>>;
+  /** The fields the chosen options show. A date is "YYYY-MM-DD". */
+  readonly inputs: Readonly<Partial<Record<F, number | string>>>;
   readonly expected: Readonly<Record<O, number>>;
   readonly tolerance: Readonly<Record<O, number>>;
 }
@@ -131,6 +157,14 @@ export const MAX_DECIMALS = 4;
 const STATUSES: readonly string[] = ["ativa", "suspensa"] satisfies CalculatorStatus[];
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The fields that exist under these options: those without `when`, and those whose option is chosen. */
+export function activeFields<F extends string>(
+  def: { readonly fields: readonly NumericField<F>[] },
+  chosen: Readonly<Partial<Record<string, unknown>>>,
+): readonly NumericField<F>[] {
+  return def.fields.filter((f) => !f.when || chosen[f.when.choice] === f.when.option);
+}
 
 export function validDecimals(decimals: unknown): decimals is number {
   return Number.isInteger(decimals) && (decimals as number) >= 0 && (decimals as number) <= MAX_DECIMALS;
@@ -232,6 +266,7 @@ export function defineCalculator<
   if (!nonEmpty(def.title)) fail("empty title");
   if (!STATUSES.includes(def.status)) fail(`unknown status "${String(def.status)}"`);
   if (typeof def.compute !== "function") fail("compute must be a function");
+  if (def.check !== undefined && typeof def.check !== "function") fail("check must be a function");
 
   if (!Array.isArray(def.fields) || def.fields.length === 0) fail("needs at least one field");
   if (def.choices !== undefined && !Array.isArray(def.choices)) fail("choices must be a list");
@@ -254,6 +289,11 @@ export function defineCalculator<
     if (f.plausible.min < f.hardLimits.min || f.plausible.max > f.hardLimits.max) {
       fail(`field "${f.id}": plausible must lie inside hardLimits`);
     }
+    const when = f.when;
+    if (when && !choices.some((c) => c.id === when.choice && (c.options as readonly ChoiceOption[]).some((o) => o.id === when.option))) {
+      fail(`field "${f.id}": when names no option of a choice`);
+    }
+    if (f.startsToday && f.unit !== "data") fail(`field "${f.id}": only a date starts today`);
     for (const [reason, text] of Object.entries(f.notes ?? {})) {
       if (!(NOTE_REASONS as readonly string[]).includes(reason)) fail(`field "${f.id}": unknown note "${reason}"`);
       if (!nonEmpty(text)) fail(`field "${f.id}": empty note "${reason}"`);

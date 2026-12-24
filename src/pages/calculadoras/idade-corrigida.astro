@@ -1,0 +1,69 @@
+---
+import casos from "../../calc/idade-corrigida/cases.json";
+import idadeCorrigida from "../../calc/idade-corrigida/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={idadeCorrigida}
+  cases={casos}
+  exemplo="Nascimento em 1º de agosto com 32 semanas, avaliação em 1º de novembro"
+>
+  <Fragment slot="uso">
+    <p>
+      Escolha se vai informar as datas ou a idade em meses e dias. Digite a idade gestacional ao nascer em semanas e dias:
+      para 32 semanas exatas, digite 32 e 0. Depois toque em Calcular.
+    </p>
+    <ul>
+      <li>Com as datas, a conta é exata. A data da avaliação começa no dia de hoje e pode ser mudada.</li>
+      <li>Com a idade, o resultado é aproximado. Se só souber os dias de vida, digite 0 em meses.</li>
+    </ul>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>Idade corrigida = idade cronológica − (40 semanas − idade gestacional ao nascer).</p>
+    <ul>
+      <li>
+        Com as datas: a calculadora soma ao nascimento os dias que faltaram para 40 semanas e conta os meses do calendário
+        a partir daí.
+      </li>
+      <li>Com a idade: a conta é feita em dias, com o mês de 30,4375 dias (365,25 ÷ 12).</li>
+    </ul>
+    <p>
+      A Caderneta da Criança e a Academia Americana de Pediatria (AAP) usam um atalho: 4 semanas valem 1 mês. Ele desconta
+      até cerca de 10 dias a mais, e por isso pode dar um mês a menos do que esta página.
+    </p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>
+        Até quando corrigir: a Caderneta da Criança usa a idade corrigida até 2 anos de idade cronológica, ou até 3 anos
+        para quem nasceu com menos de 28 semanas. A AAP usa o termo até 3 anos. O gráfico do Reino Unido corrige até pelo
+        menos 1 ano. Por isso a calculadora mostra um alerta depois de 2 anos e não calcula depois de 3.
+      </li>
+      <li>
+        Com a idade em meses e dias, o resultado pode ficar até 3 dias distante do calendário, porque os meses têm
+        tamanhos diferentes. Perto da virada do mês, isso pode mudar o número de meses completos.
+      </li>
+      <li>
+        Só para quem nasceu antes de 37 semanas. A calculadora aceita de 22 a 36 semanas e pede confirmação com 22: o
+        gráfico de prematuros do Reino Unido começa em 23.
+      </li>
+      <li>
+        Antes de completar 40 semanas não há idade corrigida. A calculadora mostra a idade pós-menstrual, termo que a AAP
+        prefere nesse período.
+      </li>
+      <li>As vacinas seguem a idade cronológica, e não a corrigida, segundo a Sociedade Canadense de Pediatria.</li>
+      <li>
+        O gráfico para prematuros da Caderneta vai até 64 semanas pós-concepcionais. Ela orienta passar depois para as
+        curvas da Organização Mundial da Saúde (OMS) sem corrigir a idade. A correção vale para quem não usou esse gráfico.
+      </li>
+      <li>O resultado depende da idade gestacional informada, que pode ter erro de dias ou semanas.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import idadeCorrigida from "../../calc/idade-corrigida/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(idadeCorrigida);
+</script>

@@ -9,8 +9,8 @@
 //     already listed; one id with two different contents throws.
 //   - pageText: the pt-BR headings and the one notice of the page.
 import avisos from "../config/avisos.json" with { type: "json" };
-import { checkCaseFile } from "./cases.ts";
-import type { Calculator, Reference } from "./contract.ts";
+import { caseValues, checkCaseFile } from "./cases.ts";
+import { activeFields, type Calculator, type Reference } from "./contract.ts";
 import { formatEcho, formatValue } from "./runtime.ts";
 
 export const pageText = {
@@ -51,12 +51,13 @@ export function pageExample(def: Calculator, rawCases: unknown, description: str
   const c = file.cases.find((x) => x.description === description);
   if (!c) throw new Error(`page of "${def.id}": no case "${description}" in its cases.json`);
   // checkCaseFile proved the reference exists and every value is a finite number, and each choice an option.
+  const values = caseValues(def, c);
   const reference = file.references.find((r) => r.id === c.reference) as Reference;
   return {
     description: c.description,
     inputs: [
       ...(def.choices ?? []).map((x) => ({ label: x.label, text: x.options.find((o) => o.id === c.choices?.[x.id])?.label as string })),
-      ...def.fields.map((f) => ({ label: f.label, text: formatEcho(c.inputs[f.id] as number, f.unit) })),
+      ...activeFields(def, c.choices ?? {}).map((f) => ({ label: f.label, text: formatEcho(values[f.id] as number, f.unit) })),
     ],
     outputs: def.outputs.map((o) => ({ label: o.label, text: formatValue(c.expected[o.id] as number, o.decimals, o.unit) })),
     reference,

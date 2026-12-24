@@ -357,3 +357,55 @@ test("a case names one option of each choice, and nothing else", () => {
 test("a numeric-only calculator's case takes no choices", () => {
   rejects((f) => (f.cases[0].choices = { modo: "um" }), /unknown key "modo"/);
 });
+
+// ---- Dates and the fields of one option (PDL-67) ---------------------------
+
+const dateCalc = () =>
+  defineCalculator({
+    id: "teste",
+    title: "Teste",
+    status: "ativa",
+    choices: [{ id: "modo", label: "Modo", options: [{ id: "data", label: "Data" }, { id: "dias", label: "Dias" }], initial: "data" }],
+    fields: [
+      { id: "ate", label: "Até", unit: "data", when: { choice: "modo", option: "data" }, hardLimits: { min: 0, max: 30000 }, plausible: { min: 0, max: 30000 } },
+      { id: "dias", label: "Dias", unit: "dias", when: { choice: "modo", option: "dias" }, hardLimits: { min: 0, max: 30000 }, plausible: { min: 0, max: 30000 } },
+    ],
+    outputs: [{ id: "total", label: "Total", unit: "dias", decimals: 0 }],
+    references: [{ id: "f1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+    compute: ({ ate, dias }, { modo }) => ({ values: { total: modo === "data" ? ate : dias }, steps: [] }),
+  });
+
+const dateFile = () => ({
+  ...okFile(),
+  cases: [["data", { ate: "1970-01-11" }], ["dias", { dias: 10 }]].map(([modo, inputs]) => ({
+    description: `Caso ${modo}`,
+    reference: "r1",
+    location: "Tabela 1 (fictícia)",
+    choices: { modo },
+    inputs,
+    expected: { total: 10 },
+    tolerance: { total: 0 },
+  })),
+});
+
+test("a case gives a date as YYYY-MM-DD and only the fields of its option", () => {
+  const def = dateCalc();
+  const file = checkCaseFile(def, dateFile());
+  assert.deepEqual(file.cases.map((c) => runCase(def, c).kind), ["pass", "pass"]);
+});
+
+test("a date that does not exist, a day number, or a field of the other option fails the file", () => {
+  for (const [mutate, pattern] of [
+    [(f) => (f.cases[0].inputs.ate = "2026-02-30"), /inputs "ate"/],
+    [(f) => (f.cases[0].inputs.ate = "11/01/1970"), /inputs "ate"/],
+    [(f) => (f.cases[0].inputs.ate = 10), /inputs "ate"/],
+    [(f) => (f.cases[1].inputs.dias = "1970-01-11"), /inputs "dias"/],
+    [(f) => (f.cases[0].inputs.dias = 10), /unknown key "dias"/],
+    [(f) => delete f.cases[0].inputs.ate, /lacks "ate"/],
+    [(f) => (f.cases[0].inputs = null), /inputs must be an object/],
+  ]) {
+    const raw = dateFile();
+    mutate(raw);
+    assert.throws(() => checkCaseFile(dateCalc(), raw), pattern);
+  }
+});

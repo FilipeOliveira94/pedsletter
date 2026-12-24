@@ -29,8 +29,8 @@ test("a valid definition and the fixture pass and come back as the same object",
   assert.equal(demo.id, "demo");
 });
 
-test("the unit catalog holds the PDL-61 and PDL-58 units, each with a spoken name, and no dose unit", () => {
-  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "kg", "kg/m²", "mL/dia", "mL/h", "m²"]);
+test("the unit catalog holds the PDL-61, PDL-58 and PDL-67 units, each with a spoken name, and no dose unit", () => {
+  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "data", "dias", "kg", "kg/m²", "mL/dia", "mL/h", "meses", "m²", "semanas"]);
   for (const [symbol, { spoken }] of Object.entries(UNITS)) assert.ok(spoken.trim(), symbol);
   for (const symbol of Object.keys(UNITS)) assert.doesNotMatch(symbol, /mg|mcg|µg|UI|mEq|mmol/i);
 });
@@ -89,6 +89,11 @@ invalid.push(
   ["a choice without an initial option", { choices: [choice({ initial: undefined })] }, /initial/],
   ["a choice id __proto__", { choices: [choice({ id: "__proto__" })] }, /Object\.prototype/],
   ["duplicate choice ids", { choices: [choice(), choice()] }, /duplicate/],
+  ["a field for an option that does not exist", { choices: [choice()], fields: [field({ when: { choice: "modo", option: "tres" } })] }, /when names no option/],
+  ["a field for a choice that does not exist", { choices: [choice()], fields: [field({ when: { choice: "outro", option: "um" } })] }, /when names no option/],
+  ["a field for an option when there are no choices", { fields: [field({ when: { choice: "modo", option: "um" } })] }, /when names no option/],
+  ["a number that starts today", { fields: [field({ startsToday: true })] }, /only a date/],
+  ["a check that is not a function", { check: [] }, /check/],
   ["a choice with the id of a field", { choices: [choice({ id: "peso" })] }, /duplicate/],
 );
 

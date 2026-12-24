@@ -9,7 +9,9 @@
 //     separator, so the field asks again instead of guessing;
 //   - a comma is always the decimal separator: "3,450" is 3,45 (Filipe's
 //     decision on PDL-54, 2026-12-20; the site's convention is pt-BR).
+// parseDate does the same for a date field (PDL-67), whose value is ISO text.
 // No DOM and no I/O: the component (mount.ts) calls it, and so do the tests.
+import { parseIsoDate } from "./dates.ts";
 
 export type ParseResult =
   | { readonly ok: true; readonly value: number }
@@ -33,4 +35,11 @@ export function parseDecimal(text: unknown): ParseResult {
   // The pattern only lets finite decimals through; this keeps the promise if it changes.
   if (!Number.isFinite(value)) return { ok: false, reason: "invalid" };
   return { ok: true, value };
+}
+
+/** The value of a date field ("2026-08-01") as a day number (dates.ts). The browser gives "" for an incomplete date. */
+export function parseDate(text: unknown): ParseResult {
+  if (text === "") return { ok: false, reason: "missing" };
+  const value = parseIsoDate(text);
+  return value === null ? { ok: false, reason: "invalid" } : { ok: true, value };
 }

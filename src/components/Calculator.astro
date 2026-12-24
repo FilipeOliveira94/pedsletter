@@ -19,7 +19,7 @@
 // closed <details> below it (PDL-61). mount.ts only toggles the region's
 // `hidden`. A full page uses src/layouts/CalculatorPage.astro, which adds the
 // "Não validada clinicamente" line under the calculator.
-import type { Calculator } from "../calc/contract";
+import { activeFields, type Calculator } from "../calc/contract";
 import { messages } from "../calc/messages";
 import { UNITS } from "../calc/units";
 
@@ -31,6 +31,8 @@ const { definition: def } = Astro.props;
 const p = `calc-${def.id}`;
 const choices = def.choices ?? [];
 const suspended = def.status !== "ativa";
+/** The form starts on each choice's initial option; mount.ts shows the fields of another one (PDL-67). */
+const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.initial])));
 ---
 
 <section class="calculadora" data-calculator={def.id} aria-label={def.title}>
@@ -53,25 +55,31 @@ const suspended = def.status !== "ativa";
       }
       {
         def.fields.map((f) => (
-          <div class="calc-campo">
+          <div class="calc-campo" data-field-box={f.id} hidden={!active.includes(f)}>
             <label for={`${p}-${f.id}`}>
               {f.label}
-              <span class="sr-only">{messages.unitSpoken(UNITS[f.unit].spoken)}</span>
+              {f.unit !== "data" && <span class="sr-only">{messages.unitSpoken(UNITS[f.unit].spoken)}</span>}
             </label>
-            <span class="calc-entrada">
-              <input
-                id={`${p}-${f.id}`}
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                data-field={f.id}
-              />
-              <span class="calc-unidade" aria-hidden="true">
-                {f.unit}
+            {f.unit === "data" ? (
+              <span class="calc-entrada calc-data">
+                <input id={`${p}-${f.id}`} type="date" autocomplete="off" data-field={f.id} />
               </span>
-            </span>
+            ) : (
+              <span class="calc-entrada">
+                <input
+                  id={`${p}-${f.id}`}
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  data-field={f.id}
+                />
+                <span class="calc-unidade" aria-hidden="true">
+                  {f.unit}
+                </span>
+              </span>
+            )}
             <p class="calc-erro" id={`${p}-${f.id}-msg`} data-role="message" data-for={f.id} hidden />
           </div>
         ))
@@ -89,7 +97,7 @@ const suspended = def.status !== "ativa";
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
     {choices.length > 0 && <ul class="calc-escolhidas" data-role="chosen" />}
-    {def.fields.some((f) => f.notes) && <ul class="calc-notas" data-role="notes" />}
+    <ul class="calc-notas" data-role="notes"></ul>
     <details class="calc-contas">
       <summary>{messages.detailsSummary}</summary>
       <h3>{messages.inputsHeading}</h3>
@@ -163,6 +171,15 @@ const suspended = def.status !== "ativa";
     color: var(--texto);
     font: inherit;
     font-size: 1.5rem;
+  }
+  /* A date has no unit at its right end. Its text is long, so two dates fit side by side on a phone only when smaller. */
+  .calc-campo:has(> .calc-data) {
+    min-width: 0;
+  }
+  .calc-data input {
+    min-width: 0;
+    padding: 0.4rem 0.35rem;
+    font-size: 1rem;
   }
   .calc-unidade {
     position: absolute;
@@ -243,6 +260,9 @@ const suspended = def.status !== "ativa";
     color: var(--suave);
     font-size: 0.875rem;
     list-style: none;
+  }
+  .calc-notas:empty {
+    display: none;
   }
   .calc-contas summary {
     min-height: 44px;

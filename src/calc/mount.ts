@@ -11,20 +11,19 @@
 //   - A choice (PDL-172) is a <select>. Changing it clears the result and any
 //     open confirmation. A value already confirmed stays confirmed: the warning
 //     was about the value, not the option. The result names the option.
-import type { Calculator, ChoiceField, NoteReason, NumericField } from "./contract.ts";
+//   - A field of another option (PDL-67) is hidden and never read. Its text stays
+//     for when the reader goes back to that option.
+//   - A date uses the browser's date field, which always gives ISO text.
+import { activeFields, type Calculator, type ChoiceField, type NoteReason, type NumericField } from "./contract.ts";
+import { isoDate } from "./dates.ts";
 import { messages } from "./messages.ts";
-import { parseDecimal } from "./parse.ts";
-import { evaluate, type FieldError, type FieldWarning } from "./runtime.ts";
-import type { Unit } from "./units.ts";
+import { parseDate, parseDecimal, type ParseResult } from "./parse.ts";
+import { evaluate, formatEcho, type FieldError, type FieldWarning } from "./runtime.ts";
 
-/** Limits and echoed values keep up to 6 decimals, the way runtime.ts echoes inputs. */
-function shown(value: number, unit: Unit): string {
-  const text = new Intl.NumberFormat("pt-BR", {
-    maximumFractionDigits: 6,
-    useGrouping: false,
-    signDisplay: "negative",
-  }).format(value);
-  return `${text} ${unit}`;
+/** Today on this device's calendar, as a day number. */
+function today(): number {
+  const now = new Date();
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000;
 }
 
 /** The form's message, then the definition's own alert for that limit, if any (PDL-58). */
@@ -43,12 +42,14 @@ interface Parts {
   readonly form: HTMLFormElement;
   readonly fieldset: HTMLFieldSetElement;
   readonly inputs: ReadonlyMap<string, HTMLInputElement>;
+  /** The label, input and message of each field, hidden together. */
+  readonly boxes: ReadonlyMap<string, HTMLElement>;
   readonly fieldMessages: ReadonlyMap<string, HTMLElement>;
   readonly selects: ReadonlyMap<string, HTMLSelectElement>;
   /** Where the result names the chosen options; only a calculator with choices has it. */
   readonly chosen: HTMLElement | null;
-  /** Where a confirmed alert stays under the result; only a calculator with notes has it. */
-  readonly notes: HTMLElement | null;
+  /** Where a confirmed alert and compute's notes stay under the result. */
+  readonly notes: HTMLElement;
   readonly confirm: HTMLElement;
   readonly warnings: HTMLElement;
   readonly confirmButton: HTMLButtonElement;
@@ -63,12 +64,15 @@ interface Parts {
 function find(root: HTMLElement, fields: readonly NumericField[], choices: readonly ChoiceField[]): Parts | null {
   const role = (name: string) => root.querySelector<HTMLElement>(`[data-role="${name}"]`);
   const inputs = new Map<string, HTMLInputElement>();
+  const boxes = new Map<string, HTMLElement>();
   const fieldMessages = new Map<string, HTMLElement>();
   for (const f of fields) {
     const input = root.querySelector<HTMLInputElement>(`input[data-field="${f.id}"]`);
     const message = root.querySelector<HTMLElement>(`[data-role="message"][data-for="${f.id}"]`);
-    if (!input || !message) return null;
+    const box = root.querySelector<HTMLElement>(`[data-field-box="${f.id}"]`);
+    if (!input || !message || !box) return null;
     inputs.set(f.id, input);
+    boxes.set(f.id, box);
     fieldMessages.set(f.id, message);
   }
   // Every input must belong to a field of this definition.
@@ -84,7 +88,6 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const chosen = role("chosen");
   if (choices.length > 0 && !chosen) return null;
   const notes = role("notes");
-  if (fields.some((f) => f.notes) && !notes) return null;
   const form = role("form");
   const fieldset = role("fields");
   const confirmButton = role("confirm-button");
@@ -99,8 +102,8 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const echo = role("inputs");
   const steps = role("steps");
   const resultHeading = role("result-heading");
-  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
-  return { notice, form, fieldset, inputs, fieldMessages, selects, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
+  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading || !notes) return null;
+  return { notice, form, fieldset, inputs, boxes, fieldMessages, selects, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
 }
 
 /**
@@ -175,7 +178,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     parts.result.hidden = true;
     parts.outputs.replaceChildren();
     parts.chosen?.replaceChildren();
-    parts.notes?.replaceChildren();
+    parts.notes.replaceChildren();
     parts.echo.replaceChildren();
     parts.steps.replaceChildren();
     parts.confirm.hidden = true;
@@ -184,12 +187,33 @@ function mount<F extends string, O extends string, C extends string, V extends s
     pending = [];
   };
 
+  const chosenOptions = () => {
+    const options: Partial<Record<C, string>> = {};
+    for (const c of choices) options[c.id] = parts.selects.get(c.id)!.value;
+    return options;
+  };
+  const active = () => activeFields({ fields }, chosenOptions());
+  const showActive = () => {
+    const shown = active();
+    for (const f of fields) parts.boxes.get(f.id)!.hidden = !shown.includes(f);
+  };
+
+  const read = (f: NumericField<F>): ParseResult => {
+    const text = parts.inputs.get(f.id)!.value;
+    return f.unit === "data" ? parseDate(text) : parseDecimal(text);
+  };
+  const parseErrorText = (f: NumericField<F>, reason: "missing" | "ambiguous" | "invalid"): string => {
+    if (f.unit !== "data") return messages.field[reason];
+    return reason === "missing" ? messages.field.missingDate : messages.field.invalidDate;
+  };
+
   const fieldOf = (id: F) => fields.find((f) => f.id === id)!;
 
   const errorText = (e: FieldError<F>): string => {
     const f = fieldOf(e.field);
-    if (e.reason === "belowMin") return withNote(messages.field.belowMin(shown(e.limit!, f.unit)), f.notes?.belowMin);
-    if (e.reason === "aboveMax") return withNote(messages.field.aboveMax(shown(e.limit!, f.unit)), f.notes?.aboveMax);
+    if (e.reason === "belowMin") return withNote(messages.field.belowMin(formatEcho(e.limit!, f.unit)), f.notes?.belowMin);
+    if (e.reason === "aboveMax") return withNote(messages.field.aboveMax(formatEcho(e.limit!, f.unit)), f.notes?.aboveMax);
+    if (e.reason === "refused") return e.text!;
     return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
   };
 
@@ -199,22 +223,21 @@ function mount<F extends string, O extends string, C extends string, V extends s
     clearOutcome();
     const values: Partial<Record<F, number>> = {};
     const parseErrors: [F, string][] = [];
-    for (const f of fields) {
-      const parsed = parseDecimal(parts.inputs.get(f.id)!.value);
+    const shown = active();
+    for (const f of shown) {
+      const parsed = read(f);
       if (parsed.ok) {
         values[f.id] = parsed.value;
         setMessage(f.id, null);
       } else {
-        parseErrors.push([f.id, messages.field[parsed.reason]]);
+        parseErrors.push([f.id, parseErrorText(f, parsed.reason)]);
       }
     }
     // Text that is not a number never reaches evaluate(): its message wins.
     const errors = new Map<F, string>(parseErrors);
     const confirmedNow = new Set<F>();
     for (const [id, value] of confirmed) if (values[id] === value) confirmedNow.add(id);
-    const options: Partial<Record<C, string>> = {};
-    for (const c of choices) options[c.id] = parts.selects.get(c.id)!.value;
-    const outcome = evaluate(def, values, confirmedNow, options);
+    const outcome = evaluate(def, values, confirmedNow, chosenOptions());
 
     let choiceRefused = false;
     const notes: string[] = [];
@@ -223,16 +246,16 @@ function mount<F extends string, O extends string, C extends string, V extends s
         if (choices.some((c) => c.id === e.field)) choiceRefused = true;
         else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
-          const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason];
+          const note = e.reason === "refused" ? e.text : fieldOf(e.field as F).notes?.[e.reason as NoteReason];
           if (note) notes.push(note);
         }
       }
     }
     if (errors.size > 0) {
-      for (const f of fields) setMessage(f.id, errors.get(f.id) ?? null);
+      for (const f of shown) setMessage(f.id, errors.get(f.id) ?? null);
       // Focus may already be in the field, which then reads nothing: announce the note.
       announce([messages.status.errors(errors.size), ...notes].join(" "));
-      const first = fields.find((f) => errors.has(f.id))!;
+      const first = shown.find((f) => errors.has(f.id))!;
       parts.inputs.get(first.id)!.focus();
       return;
     }
@@ -246,7 +269,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
       pending = outcome.warnings;
       for (const w of outcome.warnings) {
         const f = fieldOf(w.field);
-        const text = messages.warning(f.label, shown(values[w.field]!, f.unit), shown(f.plausible.min, f.unit), shown(f.plausible.max, f.unit));
+        const text = messages.warning(f.label, formatEcho(values[w.field]!, f.unit), formatEcho(f.plausible.min, f.unit), formatEcho(f.plausible.max, f.unit));
         const note = f.notes?.[w.reason];
         if (note) notes.push(note);
         parts.warnings.append(el("li", withNote(text, note)));
@@ -267,7 +290,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
       for (const i of outcome.inputs) parts.echo.append(el("li", `${i.label}: ${i.text}`));
       for (const s of outcome.steps) parts.steps.append(el("li", `${s.description}: ${s.text}`));
       parts.result.hidden = false;
-      for (const note of outcome.notes) parts.notes?.append(el("li", note));
+      for (const note of outcome.notes) parts.notes.append(el("li", note));
       announce([messages.status.result([...outcome.outputs.map((o) => `${o.label} ${o.text}`), ...chosen]), ...outcome.notes].join(" "));
       if (fromConfirm) parts.resultHeading.focus();
       return;
@@ -285,12 +308,14 @@ function mount<F extends string, O extends string, C extends string, V extends s
   parts.confirmButton.addEventListener("click", () => {
     // Confirm only what was warned about, at the value still in the field.
     for (const w of pending) {
-      const parsed = parseDecimal(parts.inputs.get(w.field)!.value);
+      const parsed = read(fieldOf(w.field));
       if (parsed.ok) confirmed.set(w.field, parsed.value);
     }
     run(true);
   });
   for (const f of fields) {
+    // Also replaces what a browser restores on a reload.
+    if (f.startsToday) parts.inputs.get(f.id)!.value = isoDate(today());
     parts.inputs.get(f.id)!.addEventListener("input", () => {
       clearOutcome();
       confirmed.delete(f.id);
@@ -306,8 +331,12 @@ function mount<F extends string, O extends string, C extends string, V extends s
     select.addEventListener("change", () => {
       clearOutcome();
       parts.notice.textContent = "";
+      const shown = active();
+      for (const f of fields) if (!shown.includes(f)) setMessage(f.id, null);
+      showActive();
     });
   }
+  showActive();
 
   parts.notice.textContent = "";
   parts.fieldset.disabled = false;
