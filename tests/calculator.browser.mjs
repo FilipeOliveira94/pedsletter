@@ -767,12 +767,12 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     test(`the switcher links every calculator and marks the current one (${viewport.width} px)`, async () => {
       const ctx = await open("imc", { viewport }, realUrl("imc"));
       const { page } = ctx;
-      const links = page.locator(".calc-nav a");
+      const links = page.locator(".calc-nav a:visible");
       const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
       assert.deepEqual(hrefs.sort(), REAL.map((c) => `/calculadoras/${c.id}/`).sort());
-      assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]').allInnerTexts(), ["IMC"]);
+      assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]:visible').allInnerTexts(), ["IMC"]);
       // On the left of the calculator on a desktop, above it on a phone.
-      // By its name, which a phone keeps for screen readers only.
+      assert.ok((await page.locator(".calc-nav-titulo").boundingBox()).height > 10);
       const nav = await page.getByRole("navigation", { name: "Calculadoras", exact: true }).boundingBox();
       const calc = await root$(page, "imc").boundingBox();
       if (viewport.width > 960) assert.ok(nav.x + nav.width <= calc.x);
@@ -789,6 +789,148 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await ctx.context.close();
     });
   }
+
+  // The first-screen height each calculator is held to elsewhere in this file.
+  const FIRST_SCREEN = { imc: 740, "superficie-corporal": 740, "idade-corrigida": 800 };
+  /** Brings the switcher to at least nine calculators, more than the site has. */
+  const lengthen = (page) =>
+    page.evaluate(() => {
+      const ul = document.querySelector(".calc-nav ul");
+      const model = ul.querySelector("li:not([class]) a").parentElement;
+      for (let n = 1; ul.querySelectorAll("li:not(.so-painel)").length < 9; n++) {
+        const li = model.cloneNode(true);
+        li.querySelector("a").textContent = `Calculadora com nome comprido ${n}`;
+        ul.append(li);
+      }
+    });
+  /** The visible links, and the part of the row that the arrow at its end leaves clear. */
+  const row = (page) =>
+    page.evaluate(() => {
+      const ul = document.querySelector(".calc-nav ul");
+      const r = ul.getBoundingClientRect();
+      const css = getComputedStyle(ul);
+      return {
+        left: r.left,
+        right: r.right,
+        clear: r.right - parseFloat(css.scrollPaddingRight),
+        scrolls: ul.scrollWidth > ul.clientWidth,
+        pageFits: document.documentElement.scrollWidth <= innerWidth,
+        links: [...ul.querySelectorAll("a")]
+          .filter((a) => a.offsetParent !== null)
+          .map((a) => {
+            const { left, right, top } = a.getBoundingClientRect();
+            return { text: a.textContent.trim(), left, right, top, current: a.hasAttribute("aria-current"), focused: a === document.activeElement };
+          }),
+      };
+    });
+
+  /** Whether the arrow is painted at the row's right edge: hiding it changes the pixels there. */
+  const arrowShows = async (page) => {
+    const box = await page.locator(".calc-nav ul").boundingBox();
+    const clip = { x: box.x + box.width - 24, y: box.y, width: 24, height: box.height };
+    const shown = await page.screenshot({ clip });
+    const style = await page.addStyleTag({ content: ".calc-nav ul::after { visibility: hidden !important; }" });
+    const without = await page.screenshot({ clip });
+    await style.evaluate((el) => el.remove());
+    return !shown.equals(without);
+  };
+
+  for (const { id } of REAL) {
+    for (const width of [360, 320]) {
+      test(`${id}: with nine calculators the switcher is one row that scrolls, opens on the current one and follows the keyboard (${width} px)`, async () => {
+        const height = FIRST_SCREEN[id] ?? 740;
+        const ctx = await open(id, { viewport: { width, height } }, realUrl(id));
+        const { page } = ctx;
+        await lengthen(page);
+        const start = await row(page);
+        assert.ok(start.links.length >= 9);
+        assert.equal(new Set(start.links.map((l) => l.top)).size, 1, "one row");
+        assert.ok(start.scrolls && start.pageFits);
+        const current = start.links.filter((l) => l.current);
+        assert.equal(current.length, 1);
+        assert.ok(current[0].left >= start.left && current[0].right <= start.clear, "the current link is in view");
+        assert.equal(await arrowShows(page), true, "an arrow says there are more");
+        if (FIRST_SCREEN[id] && (width === 360 || id === "superficie-corporal")) {
+          const button = await page.locator('button[type="submit"]').boundingBox();
+          assert.ok(button.y + button.height <= height, `submit button ends at ${button.y + button.height}`);
+        }
+        // The row itself is no Tab stop (Firefox adds one to a scrolling box).
+        assert.equal(await page.locator(".calc-nav ul").getAttribute("tabindex"), "-1");
+        // Tab goes through the links in the order shown, each one clear of both
+        // edges, with its ring inside the pill, where the row cannot cut it.
+        await tabTo(page, ".calc-nav a");
+        for (const { text } of start.links) {
+          const now = await row(page);
+          const l = now.links.find((x) => x.focused);
+          assert.equal(l?.text, text);
+          assert.ok(l.left >= now.left - 0.5 && l.right <= now.clear + 0.5, `${text}: ${l.left} to ${l.right}`);
+          const ring = await page.evaluate(() => {
+            const s = getComputedStyle(document.activeElement);
+            return { style: s.outlineStyle, reach: parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) };
+          });
+          assert.deepEqual(ring, { style: "solid", reach: 0 });
+          await page.keyboard.press("Tab");
+        }
+        assert.ok(!(await row(page)).links.some((l) => l.focused), "Tab leaves the row after the last link");
+        for (const { text } of [...start.links].reverse()) {
+          await page.keyboard.press("Shift+Tab");
+          const now = await row(page);
+          const l = now.links.find((x) => x.focused);
+          assert.equal(l?.text, text);
+          assert.ok(l.left >= now.left - 0.5 && l.right <= now.clear + 0.5, `back to ${text}: ${l.left} to ${l.right}`);
+        }
+        await ctx.context.close();
+      });
+    }
+
+    test(`${id}: without JavaScript the current calculator's link is in view on a phone`, async () => {
+      const ctx = await open(id, { javaScriptEnabled: false, viewport: { width: 360, height: 740 } }, realUrl(id));
+      const current = ctx.page.locator('.calc-nav a[aria-current="page"]:visible');
+      assert.equal(await current.count(), 1);
+      const box = await current.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 360 - 40, `from ${box.x} to ${box.x + box.width}`);
+      await ctx.context.close();
+    });
+  }
+
+  test("the switcher's arrow goes away at the end of the row, and when every link fits", async () => {
+    const ctx = await open("imc", { viewport: { width: 360, height: 740 } }, realUrl("imc"));
+    const { page } = ctx;
+    assert.equal(await arrowShows(page), true);
+    const edge = await page.locator(".calc-nav ul").boundingBox();
+    await page.mouse.click(edge.x + edge.width - 6, edge.y + edge.height / 2);
+    await page.waitForTimeout(200);
+    assert.equal(page.url(), realUrl("imc"), "a tap on the arrow opens nothing");
+    const scrollTo = (x) => page.locator(".calc-nav ul").evaluate((ul, left) => (ul.scrollLeft = left), x);
+    assert.equal(await scrollTo(90), 90, "with nothing focused, the row stays where it is scrolled");
+    assert.equal(await arrowShows(page), true);
+    await scrollTo(1e6);
+    assert.equal(await arrowShows(page), false);
+    const end = await row(page);
+    assert.ok(end.links.at(-1).right <= end.clear + 0.5, "the last link is clear of the arrow");
+    await scrollTo(0);
+    await page.evaluate(() => document.querySelectorAll(".calc-nav li:not([class])").forEach((li, i) => i > 0 && li.remove()));
+    assert.equal((await row(page)).scrolls, false);
+    assert.equal(await arrowShows(page), false);
+    await ctx.context.close();
+  });
+
+  test("on a desktop the switcher keeps the list's own order, by keyboard too", async () => {
+    const LATER = "idade-corrigida"; // not the first of the list
+    const ctx = await open(LATER, { viewport: { width: 1280, height: 800 } }, realUrl(LATER));
+    const { page } = ctx;
+    await tabTo(page, ".calc-nav a");
+    const order = [];
+    for (const _ of REAL) {
+      order.push(await page.evaluate(() => document.activeElement.getAttribute("href")));
+      await page.keyboard.press("Tab");
+    }
+    assert.deepEqual(order, await page.locator(".calc-nav a:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href"))));
+    const tops = await page.locator(".calc-nav a:visible").evaluateAll((all) => all.map((a) => a.getBoundingClientRect().top));
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+    assert.ok(order.indexOf(`/calculadoras/${LATER}/`) > 0, "the current one is not moved to the top");
+    await ctx.context.close();
+  });
 
   test("sections and math are closed until opened, and pass axe open", async () => {
     const ctx = await open("imc", {}, realUrl("imc"));

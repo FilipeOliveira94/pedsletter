@@ -62,6 +62,7 @@ Value: More bedside calculators in the browser. ([milestone](https://github.com/
 | [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/- | Md/- | Planned |
+| [PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214) | Calculator list on phones: one row that scrolls sideways | reference-section | user-requested | v0.6.0 More bedside calculators | Lo/- | Sm/- | Planned |
 
 ## Later
 
