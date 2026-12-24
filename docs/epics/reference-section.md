@@ -111,7 +111,7 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
   - The child's sex starts unselected, because the wrong one moves the target by 13 cm and still looks plausible. `initial` of a choice is now optional: without it the select starts on "Escolha…", and Calcular asks for it like an empty field. A choice whose wrong option gives a plausible number should start this way (PDL-63 and PDL-66 also need the sex).
   - Limits: usual father 155 to 198 cm and mother 144 to 183 cm, the WHO 2007 heights at 19 years from −3 to +3 SD in whole cm; accepted 100 to 250 cm, a project decision with no published source. A height typed in metres falls below 100, and the error asks for centimetres.
   - Cases: four, two per sex, each printing the target and both limits. Two published targets without limits (SBP boy, Children 2024 girl) are unit tests.
-  - The rounding correction of PDL-58 is repeated in this definition. Extract it once PDL-67, PDL-68 and PDL-70 have merged.
+  - The rounding correction of PDL-58 is repeated in this definition. PDL-213 moves it to one shared helper once PDL-70 has merged.
   - Limits accepted: SBP's 2016 page prints the formula without the outer parentheses; its worked girl matches the correct formula and is a case. Tanner's 1970 paper was not read, and the page does not cite it.
 - AGENTS.md §6: every calculator has a `cases.json` from a published source, and a calculator without cases fails CI. A numeric field always has a unit; a decimal comma is accepted.
 - AGENTS.md §5: the calculators run in the browser, no typed value leaves it, and each island stays within 30 kB gzip.
