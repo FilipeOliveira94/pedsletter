@@ -228,7 +228,8 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
 5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state: "Publish a reader comment" below.
 6. "Comentar ou sugerir uma fonte": check the source against the inclusion criteria of [ADR-001](decisions/0001-curation-sources.md). To add, change or remove one, open an issue in your own words; its PR edits ADR-001 and `src/config/sources.json`, and the Fontes page follows.
-7. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+7. "Sugerir artigo": nothing to do. The generator does not take suggested articles (PDL-161, withdrawn). The topic stays in the form to show whether readers use it.
+8. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
 
 **Publish a reader comment** (PDL-160). Do this yourself, by hand: no agent receives a comment before it is on the site. The repository is public and Git keeps every push, so the check has to pass before the commit. Never add a comment in GitHub's web editor, which publishes the text before any check runs.
 
