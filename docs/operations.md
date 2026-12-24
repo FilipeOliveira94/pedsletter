@@ -208,7 +208,7 @@ Either way the text stays in the Git history and in the merged PR; only GitHub S
 
 The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a response in the feedback form, "Reader feedback" below), a complaint or an error you find yourself:
 
-1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository.
+1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository, except a comment you publish ("Publish a reader comment").
 2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason names nobody, and a response that holds personal or patient data is deleted ("Reader feedback").
 3. Once the deploy shows the withdrawal, request removal of the URL from Google's results in Search Console (PDL-150 sets this up; until then, the page drops out when Google crawls it again).
 4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404.
@@ -218,7 +218,7 @@ The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in
 
 ## Reader feedback
 
-Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript. The one exception is a comment you approve, with at most its state, in the edition file ("Publish a reader comment" below).
 
 **Triage**, when Google's e-mail says a response came in:
 
@@ -226,9 +226,32 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 2. "Erro em um resumo": follow "Takedown" from step 1. The 24 hours count from the response.
 3. Delete a response that holds a name, a contact or patient data ("Delete responses" below), after noting the error in your own words.
 4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
-5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
+5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state: "Publish a reader comment" below.
 6. "Comentar ou sugerir uma fonte": check the source against the inclusion criteria of [ADR-001](decisions/0001-curation-sources.md). To add, change or remove one, open an issue in your own words; its PR edits ADR-001 and `src/config/sources.json`, and the Fontes page follows.
 7. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+
+**Publish a reader comment** (PDL-160). Do this yourself, by hand: no agent receives a comment before it is on the site. The repository is public and Git keeps every push, so the check has to pass before the commit. Never add a comment in GitHub's web editor, which publishes the text before any check runs.
+
+1. Read it for what the check cannot see. These pass: a single name that opens a sentence ("Maria discorda"), a name or a city in lower case, a name written like an acronym, a city the item itself names, and a number spelled out ("sete anos"). So does a clinical claim that is wrong.
+2. Publish it whole or cut sentences from it (the form says "inteiro ou em parte"). Never reword it.
+3. On a new branch, in a checkout with `make install` and `make hooks` done, add it to its item in the edition's frontmatter. Copy only the text and the state, never the city or the date. Leave `uf` out when the reader gave no state: the label is then "Comentário de leitor", without "médico". A second comment is a second `- texto:` in the same list.
+
+   ```yaml
+   artigos:
+     - titulo: ...
+       comentarios:
+         - texto: >-
+             Na minha UTI a hidrocortisona ainda entra cedo.
+           uf: SP
+   ```
+
+4. Run `make validate-posts` and `make content-check`. The output gives the item, the position of the comment and the reason, never the text. When it stops on a word that names nobody, add the word to `palavras` or `doencas` in `src/config/comments.json` in the same PR. For anything else, cut the sentence or drop the comment.
+5. Commit (`git commit` runs the same check on the staged file), push and open the PR. Put no comment text in the branch name, the commit message or the PR. The PR text needs the line `No issue link: reader comment`. Merge it once the checks pass; the `content` job also checks the edition's links again, so a source page that died since stops the PR.
+6. Open the live edition: the comment is under its item, with the note "Opiniões de leitores, sem verificação" above it and the right label below.
+
+**Remove a reader comment**, on the reader's request or your own decision: delete its entry (and `comentarios:` when it was the only one) and merge the PR. The page loses it on the deploy; the repository's history keeps it, as the form and the Privacidade page say. A name or patient data that slipped in follows AGENTS.md §4.
+
+**The commit check.** `core.hooksPath` points to one checkout's `scripts/hooks` for every worktree, so the hook is only as new as that checkout: pull `main` there after a change to it. It uses the `.venv` of the checkout you commit in, or else that one's, and refuses a staged edition when neither exists.
 
 **Delete responses.** One response sits in three places: the form, the Sheet and the Sheet's version history.
 

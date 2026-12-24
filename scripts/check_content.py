@@ -9,6 +9,9 @@ plus free public lookups, can show:
   and the edition title, summary and tags pass the raw HTML, dose and tier 2
   number checks (a number in a tier 2 `titulo` is only named in a note: the
   source title it must come from is not in the PR);
+- offline too, every reader comment, in withdrawn editions as well, since their
+  files are public (PDL-160): its shape (`validate_posts.comment_errors`) and
+  what it may not hold (`pipeline/comments.py`);
 - with `--online-since REF`, for the editions added or changed since REF (CI
   passes the PR merge commit's first parent): the link checks, and each journal
   article's numbers against its abstract fetched again from PubMed (the PMID of
@@ -17,6 +20,10 @@ plus free public lookups, can show:
 Not repeated here: grounding, and a tier 2 `titulo`'s numbers (PDL-153), against the run's candidates and search results,
 which are not in the PR; the job is the only place it runs. The names check runs
 in the `authorship` job (F1-06) over the whole repository and the built site.
+
+With `--staged` it reads the staged editions of this checkout instead of the
+folder, offline: the pre-commit hook runs it, so a blocked comment never reaches
+a commit.
 
 Output names the file, the item and the check, never the text that failed.
 Exit 0 when every edition passes, 1 on a finding, 2 on a setup error.
@@ -31,6 +38,7 @@ import datetime as dt
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -41,6 +49,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "pipeline"))
 
 import authorship_check as ac  # noqa: E402
+import comments as cm  # noqa: E402
 import edition  # noqa: E402
 import gate as gt  # noqa: E402
 import links as lk  # noqa: E402
@@ -118,6 +127,22 @@ def items_with_text(fm: dict, body: str) -> tuple[list[dict], list[str]]:
     return items, problems
 
 
+def check_comments(name: str, fm: dict, body: str, check: cm.CommentCheck) -> list[str]:
+    """Findings on the edition's reader comments (PDL-160): the item and the comment by position, never the text."""
+    findings = [f"{name}: {e}" for e in vp.comment_errors(fm)]
+    sections = {s["url"]: s for s in parse_body(body)[1]}
+    for i, it in enumerate(fm["artigos"]):
+        found = it.get("comentarios") if isinstance(it, dict) else None
+        if not isinstance(found, list):
+            continue
+        s = sections.get(it.get("url"), {"fields": {}})
+        item_text = " ".join([*(str(it.get(k) or "") for k in ("titulo", "fonte", "tipo")), *s["fields"].values()])
+        for n, c in enumerate(found):
+            if isinstance(c, dict) and isinstance(c.get("texto"), str) and (why := check.reason(c["texto"], item_text)):
+                findings.append(f"{name}: artigos[{i}].comentarios[{n}]: {why}")
+    return findings
+
+
 def article_record(url: str, links: lk.Links) -> tuple[str | None, dict | None]:
     """(reason, PubMed record) for a journal article URL: doi.org (DOI checked, PMID by esearch) or PubMed."""
     parts = urlsplit(url)
@@ -177,12 +202,33 @@ def changed_since(ref: str, folder: Path) -> set[str]:
     return {Path(p).name for p in out.splitlines() if p.endswith(".md")}
 
 
+def write_staged(folder: Path) -> None:
+    """The staged version of each added or changed edition, under its own name."""
+    posts = vp.load_config(vp.POSTS_CONFIG)["dir"]
+    names = subprocess.run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT", "--", posts],
+                           capture_output=True, check=True, cwd=ROOT).stdout.decode("utf-8")
+    for path in filter(None, names.split("\0")):
+        blob = subprocess.run(["git", "cat-file", "blob", f":{path}"], capture_output=True, check=True, cwd=ROOT).stdout
+        (folder / Path(path).name).write_bytes(blob)
+
+
 def main(argv: list[str] | None = None, links: lk.Links | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("folder", nargs="?", type=Path, default=None)
     p.add_argument("--online-since", default=None, help="git ref: editions changed since it get the network checks")
     p.add_argument("--online", nargs="*", default=None, help="file names to check online (tests)")
+    p.add_argument("--staged", action="store_true", help="the staged editions instead of the folder, offline (pre-commit hook)")
     args = p.parse_args(argv)
+    if args.staged:
+        if args.folder or args.online_since or args.online is not None:
+            p.error("--staged takes no folder and no network check")
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                write_staged(Path(tmp))
+            except (subprocess.CalledProcessError, OSError, UnicodeDecodeError) as e:
+                print(f"content-check: cannot read the staged editions ({type(e).__name__})", file=sys.stderr)
+                return 2
+            return main([tmp])
     posts = vp.load_config(vp.POSTS_CONFIG)
     folder = args.folder or ROOT / posts["dir"]
     try:
@@ -193,6 +239,7 @@ def main(argv: list[str] | None = None, links: lk.Links | None = None) -> int:
     if online and links is None:
         links = lk.Links(vp.load_config(vp.SOURCES_CONFIG))
     findings: list[str] = []
+    comment_check = cm.CommentCheck.load()
     files = sorted(folder.glob("*.md")) if folder.is_dir() else []
     for f in files:
         fm, problem = vp.read_frontmatter(f)
@@ -202,9 +249,11 @@ def main(argv: list[str] | None = None, links: lk.Links | None = None) -> int:
         if not isinstance(fm, dict) or not isinstance(fm.get("artigos"), list):
             findings.append(f"{f.name}: no artigos list (make validate-posts)")
             continue
+        text = f.read_text(encoding="utf-8")
+        findings += check_comments(f.name, fm, body_of(text), comment_check)
         if fm.get("status") == "retirado":
             continue
-        got, notes = check_edition(f.name, f.read_text(encoding="utf-8"), links if f.name in online else None)
+        got, notes = check_edition(f.name, text, links if f.name in online else None)
         findings += got
         for n in notes:
             print(f"note: {n}")

@@ -10,6 +10,13 @@ Rules, from ADR-003 and the F2-01 acceptance:
 - `artigos` is a non-empty list; each item has non-empty text `titulo`,
   `fonte`, `url`, `tipo` and `acesso`, a `categoria` from
   `src/config/posts.json`, and an optional date `publicadoEm`;
+- an item's `comentarios` (optional; PDL-160) is a non-empty list of comments,
+  each with `texto` (one paragraph, up to `maxCaracteres`) and an optional `uf`
+  from `src/config/comments.json`, and no other key; a key that looks like
+  `comentarios` misspelled or in another place is an error, since its text would
+  reach the repository unchecked (what the text may hold is
+  `pipeline/comments.py`);
+- no mapping has the same key twice: YAML would keep the last one in silence;
 - each `url` is `https://`, with no user, password, port, backslash or `.`/`..`
   path segment (raw or percent-encoded), on a plain DNS host that
   `src/config/sources.json` allows (ADR-001).
@@ -34,9 +41,11 @@ Run: make validate-posts  (exit 0 when every file passes, warnings included;
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
 
@@ -45,6 +54,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 POSTS_CONFIG = ROOT / "src/config/posts.json"
 SOURCES_CONFIG = ROOT / "src/config/sources.json"
+COMMENTS_CONFIG = ROOT / "src/config/comments.json"
 
 FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-resumo\.md$")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.DOTALL)
@@ -202,6 +212,51 @@ def check_reuse(name: str, fm: object, editions: dict[str, object]) -> tuple[lis
     return warnings, errors
 
 
+def _like_comments(key: object) -> bool:
+    """Whether a key could be `comentarios` misspelled: "comentario", "Comentários", "cometarios", "comments"."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", str(key).casefold()) if unicodedata.category(c) != "Mn")
+    return plain.startswith("com") or difflib.SequenceMatcher(None, plain, "comentarios").ratio() >= 0.7
+
+
+def comment_errors(fm: object, comments: dict | None = None) -> list[str]:
+    """Every error in the shape of an edition's reader comments (PDL-160), as "field: message"."""
+    cfg = load_config(COMMENTS_CONFIG) if comments is None else comments
+    if not isinstance(fm, dict):
+        return []
+    misplaced = "not a field; a comment goes in its item's comentarios"
+    # The key itself is not printed: it could be the reader's text.
+    errors = [f"frontmatter key {n}: {misplaced}" for n, k in enumerate(fm, 1) if _like_comments(k)]
+    items = fm.get("artigos")
+    for i, item in enumerate(items if isinstance(items, list) else []):
+        if not isinstance(item, dict):
+            continue
+        at = f"artigos[{i}]"
+        errors += [f"{at} key {n}: {misplaced}" for n, k in enumerate(item, 1) if k != "comentarios" and _like_comments(k)]
+        if "comentarios" not in item:
+            continue
+        found = item["comentarios"]
+        if not isinstance(found, list) or not found:
+            errors.append(f"{at}.comentarios: must be a non-empty list")
+            continue
+        for n, c in enumerate(found):
+            here = f"{at}.comentarios[{n}]"
+            if not isinstance(c, dict):
+                errors.append(f"{here}: must be a mapping with texto and uf")
+                continue
+            if set(c) - {"texto", "uf"}:
+                errors.append(f"{here}: only texto and uf are published")
+            texto = c.get("texto")
+            if not _is_text(texto):
+                errors.append(f"{here}.texto: must be non-empty text")
+            elif len(texto.strip().splitlines()) > 1:
+                errors.append(f"{here}.texto: must be one paragraph (use >-)")
+            elif len(texto.strip()) > cfg["maxCaracteres"]:
+                errors.append(f"{here}.texto: over {cfg['maxCaracteres']} characters")
+            if "uf" in c and c["uf"] not in cfg["ufs"]:
+                errors.append(f"{here}.uf: must be a state of src/config/comments.json; leave it out when the reader gave none")
+    return errors
+
+
 def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str]:
     """Every error in one edition's frontmatter, each prefixed with the file name."""
     errors: list[str] = []
@@ -245,6 +300,8 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
     elif fm.get("motivoRetirada") is not None and not isinstance(fm["motivoRetirada"], str):
         err("motivoRetirada", "must be text")
 
+    errors += [f"{name}: {e}" for e in comment_errors(fm)]
+
     if "artigos" not in fm:
         err("artigos", "missing")
         return errors
@@ -277,6 +334,20 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
     return errors
 
 
+class _Loader(yaml.SafeLoader):
+    """The safe loader, but a repeated key is an error."""
+
+    def construct_mapping(self, node, deep=False):
+        seen: set[str] = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            if key.value in seen:
+                raise yaml.constructor.ConstructorError(None, None, "the same key twice", key.start_mark)
+            seen.add(key.value)
+        return super().construct_mapping(node, deep)
+
+
 def read_frontmatter(path: Path) -> tuple[object, str | None]:
     """The parsed frontmatter, or None and the reason it cannot be read."""
     try:
@@ -287,9 +358,12 @@ def read_frontmatter(path: Path) -> tuple[object, str | None]:
     if not block:
         return None, f"{path.name}: no frontmatter between --- lines at the top"
     try:
-        return yaml.safe_load(block.group(1)), None
+        return yaml.load(block.group(1), Loader=_Loader), None  # a SafeLoader
     except yaml.YAMLError as exc:
-        return None, f"{path.name}: frontmatter is not valid YAML: {exc}"
+        # str(exc) quotes the line, which could be a reader's comment (PDL-160).
+        mark = getattr(exc, "problem_mark", None)
+        where = f"line {mark.line + 2}: " if mark else ""
+        return None, f"{path.name}: frontmatter is not valid YAML: {where}{getattr(exc, 'problem', None) or 'unreadable'}"
 
 
 def validate_file(path: Path, posts: dict, sources: dict) -> list[str]:

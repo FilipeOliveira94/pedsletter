@@ -771,6 +771,41 @@ main > ul {
   display: block;
   margin-top: 0.4rem;
 }
+/* Reader comments under an item (PDL-160): quieter than the summary above, so
+   an opinion never reads as part of it. */
+.comentarios {
+  margin: 1.5rem 0 0;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--linha);
+}
+.comentarios h3 {
+  margin: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.comentarios-nota,
+.comentario figcaption {
+  margin: 0.25rem 0 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.comentario {
+  margin: 1rem 0 0;
+  padding: 0 0 0 1rem;
+  border-left: 3px solid var(--linha);
+}
+.comentario blockquote {
+  margin: 0;
+}
+.comentario blockquote p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* Each item's link to the feedback form (PDL-158). */
 .item-feedback {
   margin: 0.5rem 0 0;
@@ -1254,7 +1289,8 @@ main > .itens-categoria {
   .fontes li {
     display: block !important;
   }
-  .campos li {
+  .campos li,
+  .comentario {
     break-inside: avoid;
   }
   .item-fonte a {
