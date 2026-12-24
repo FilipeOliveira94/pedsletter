@@ -21,7 +21,8 @@ const links = [
 
 <nav class="calc-nav" aria-labelledby="calc-nav-t">
   <p class="calc-nav-titulo" id="calc-nav-t">Calculadoras</p>
-  <ul>
+  {/* -1: Firefox makes a scrolling box a Tab stop of its own; its links are enough. */}
+  <ul tabindex="-1">
     {
       links.map((c) => (
         <li class={c.so}>
@@ -81,21 +82,48 @@ const links = [
     .calc-nav .so-painel {
       display: none;
     }
-    /* The right edge fades, so links beyond it show even when the cut falls
-       between two pills. The padding lets the last pill, and a focused one,
-       scroll clear of the fade. */
     .calc-nav ul {
       overflow-x: auto;
-      padding-right: var(--fim);
       scroll-padding-right: var(--fim);
       scroll-snap-type: x mandatory;
       scrollbar-width: thin;
-      -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fim));
-      mask-image: linear-gradient(to left, transparent, #000 var(--fim));
     }
     .calc-nav li {
       flex: none;
-      max-width: 100%;
+      max-width: calc(100% - var(--fim));
+    }
+    /* More links past the edge: an arrow (::after) sticks to the right edge and
+       fades the pills under it. A blank cover (::before) waits over the arrow's
+       own place, after the last pill, so the arrow is hidden once the row is
+       scrolled to its end, or when every link fits. */
+    .calc-nav ul::before,
+    .calc-nav ul::after {
+      flex: none;
+      width: var(--fim);
+      pointer-events: none;
+    }
+    .calc-nav ul::after {
+      content: "›";
+      content: "›" / "";
+      order: 1;
+      position: sticky;
+      right: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      background: linear-gradient(to right, transparent, var(--fundo) 60%);
+      color: var(--texto);
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+    .calc-nav ul::before {
+      content: "";
+      order: 2;
+      position: relative;
+      z-index: 2;
+      margin-left: calc(-0.5rem - var(--fim));
+      background: var(--fundo);
     }
     /* Chromium does not scroll to a focused link that is already partly in view.
        Making it the row's only snap point does; with no link focused by
@@ -104,6 +132,12 @@ const links = [
     .calc-nav a:focus-visible {
       scroll-snap-align: center;
       outline-offset: -3px;
+    }
+  }
+  @media (forced-colors: active) {
+    .calc-nav ul::before,
+    .calc-nav ul::after {
+      background: Canvas;
     }
   }
   @media (min-width: 60rem) {

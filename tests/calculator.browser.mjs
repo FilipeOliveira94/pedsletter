@@ -803,7 +803,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         ul.append(li);
       }
     });
-  /** The visible links, and the part of the row that the fade at its end leaves clear. */
+  /** The visible links, and the part of the row that the arrow at its end leaves clear. */
   const row = (page) =>
     page.evaluate(() => {
       const ul = document.querySelector(".calc-nav ul");
@@ -812,8 +812,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       return {
         left: r.left,
         right: r.right,
-        clear: r.right - parseFloat(css.paddingRight),
-        mask: css.maskImage,
+        clear: r.right - parseFloat(css.scrollPaddingRight),
         scrolls: ul.scrollWidth > ul.clientWidth,
         pageFits: document.documentElement.scrollWidth <= innerWidth,
         links: [...ul.querySelectorAll("a")]
@@ -824,6 +823,17 @@ describe("the real calculators, from the production build (PDL-61)", () => {
           }),
       };
     });
+
+  /** Whether the arrow is painted at the row's right edge: hiding it changes the pixels there. */
+  const arrowShows = async (page) => {
+    const box = await page.locator(".calc-nav ul").boundingBox();
+    const clip = { x: box.x + box.width - 24, y: box.y, width: 24, height: box.height };
+    const shown = await page.screenshot({ clip });
+    const style = await page.addStyleTag({ content: ".calc-nav ul::after { visibility: hidden !important; }" });
+    const without = await page.screenshot({ clip });
+    await style.evaluate((el) => el.remove());
+    return !shown.equals(without);
+  };
 
   for (const { id } of REAL) {
     for (const width of [360, 320]) {
@@ -839,13 +849,13 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         const current = start.links.filter((l) => l.current);
         assert.equal(current.length, 1);
         assert.ok(current[0].left >= start.left && current[0].right <= start.clear, "the current link is in view");
-        // More to come: the edge fades, and a pill sits under the fade.
-        assert.match(start.mask, /gradient/);
-        assert.ok(start.links.some((l) => l.left < start.right && l.right > start.clear), "a pill under the fade");
+        assert.equal(await arrowShows(page), true, "an arrow says there are more");
         if (FIRST_SCREEN[id] && (width === 360 || id === "superficie-corporal")) {
           const button = await page.locator('button[type="submit"]').boundingBox();
           assert.ok(button.y + button.height <= height, `submit button ends at ${button.y + button.height}`);
         }
+        // The row itself is no Tab stop (Firefox adds one to a scrolling box).
+        assert.equal(await page.locator(".calc-nav ul").getAttribute("tabindex"), "-1");
         // Tab goes through the links in the order shown, each one clear of both
         // edges, with its ring inside the pill, where the row cannot cut it.
         await tabTo(page, ".calc-nav a");
@@ -875,6 +885,24 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await ctx.context.close();
     });
   }
+
+  test("the switcher's arrow goes away at the end of the row, and when every link fits", async () => {
+    const ctx = await open("imc", { viewport: { width: 360, height: 740 } }, realUrl("imc"));
+    const { page } = ctx;
+    assert.equal(await arrowShows(page), true);
+    const scrollTo = (x) => page.locator(".calc-nav ul").evaluate((ul, left) => (ul.scrollLeft = left), x);
+    assert.equal(await scrollTo(90), 90, "with nothing focused, the row stays where it is scrolled");
+    assert.equal(await arrowShows(page), true);
+    await scrollTo(1e6);
+    assert.equal(await arrowShows(page), false);
+    const end = await row(page);
+    assert.ok(end.links.at(-1).right <= end.clear + 0.5, "the last link is clear of the arrow");
+    await scrollTo(0);
+    await page.evaluate(() => document.querySelectorAll(".calc-nav li:not([class])").forEach((li, i) => i > 0 && li.remove()));
+    assert.equal((await row(page)).scrolls, false);
+    assert.equal(await arrowShows(page), false);
+    await ctx.context.close();
+  });
 
   test("on a desktop the switcher keeps the list's own order, by keyboard too", async () => {
     const LATER = "idade-corrigida"; // not the first of the list
