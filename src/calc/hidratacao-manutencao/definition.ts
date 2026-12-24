@@ -19,6 +19,12 @@ const BANDS = [
   { label: "Acima de 20 kg", from: 20, to: Infinity, rate: 20 },
 ];
 
+/**
+ * Drops floating-point error (10.09 − 10 = 0.0899…), which would round a shown
+ * half the wrong way. The form takes up to 6 decimals, so 9 lose nothing.
+ */
+const exact = (value: number) => Math.round(value * 1e9) / 1e9;
+
 export default defineCalculator({
   id: "hidratacao-manutencao",
   title: "Hidratação de manutenção (Holliday-Segar)",
@@ -76,11 +82,11 @@ export default defineCalculator({
   ],
   compute: ({ peso }) => {
     const bands = BANDS.filter((b) => b.from === 0 || peso > b.from).map((b) => {
-      const kg = Math.min(peso, b.to) - b.from;
-      return { ...b, kg, volume: kg * b.rate };
+      const kg = exact(Math.min(peso, b.to) - b.from);
+      return { ...b, kg, volume: exact(kg * b.rate) };
     });
-    const dia = bands.reduce((sum, b) => sum + b.volume, 0);
-    const hora = dia / 24;
+    const dia = exact(bands.reduce((sum, b) => sum + b.volume, 0));
+    const hora = exact(dia / 24);
     return {
       values: { dia, hora },
       steps: [

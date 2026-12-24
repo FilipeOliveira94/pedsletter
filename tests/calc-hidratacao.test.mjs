@@ -68,6 +68,24 @@ test("the math shows one line per band reached, the sum, then the hour with 1 de
   ]);
 });
 
+test("no floating-point error shows: every weight with 2 decimals matches integer arithmetic", () => {
+  // In thousandths of a kg, every daily volume is a whole number of µL.
+  const half = (n, d) => Math.floor((2 * n + d) / (2 * d)); // n ÷ d, half up
+  const comma = (tenths) => `${Math.floor(tenths / 10)},${tenths % 10} mL/h`;
+  const weights = [3012, 4015, 10015]; // 3 decimals: a half in the hour, then in the day
+  for (let g = 3000; g <= 70000; g += 10) weights.push(g);
+  for (const g of weights) {
+    const bands = [Math.min(g, 10000) * 100, Math.max(Math.min(g, 20000) - 10000, 0) * 50, Math.max(g - 20000, 0) * 20].filter((v) => v > 0);
+    const day = bands.reduce((a, b) => a + b, 0);
+    const r = run(g / 1000);
+    const lines = r.steps.map((s) => s.text);
+    assert.deepEqual(lines, [...bands.map((v) => `${half(v, 1000)} mL/dia`), `${half(day, 1000)} mL/dia`, comma(half(day * 10, 24000))], `${g} g`);
+    assert.deepEqual(r.outputs.map((o) => o.text), [`${half(day, 1000)} mL/dia`, `${half(day, 24000)} mL/h`], `${g} g`);
+    // The lines shown add up to the sum shown.
+    assert.equal(bands.reduce((a, v) => a + half(v, 1000), 0), half(day, 1000), `${g} g`);
+  }
+});
+
 describe("limits and alerts approved by Filipe", () => {
   const [peso] = def.fields;
 

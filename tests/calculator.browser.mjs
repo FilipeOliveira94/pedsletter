@@ -863,11 +863,13 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         await page.keyboard.press("Enter");
         assert.deepEqual(await texts(page, HM, "outputs"), outputs);
       }
-      for (const [peso, text] of [["2,9", `Abaixo do mínimo aceito (3 kg). ${NEWBORN}`], ["70,1", `Acima do máximo aceito (70 kg). ${MALE}`]]) {
+      for (const [peso, limit, note] of [["2,9", "Abaixo do mínimo aceito (3 kg).", NEWBORN], ["70,1", "Acima do máximo aceito (70 kg).", MALE]]) {
         await typed(page, peso);
         assert.equal(await hidden(page, HM, "result"), true, peso);
         assert.equal(await hidden(page, HM, "confirm"), true, peso);
-        assert.equal(await message(page, HM, "peso"), text);
+        assert.equal(await message(page, HM, "peso"), `${limit} ${note}`);
+        const status = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(status, `1 campo precisa de correção. ${note}`);
         assert.deepEqual(await axe(page), [], peso);
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

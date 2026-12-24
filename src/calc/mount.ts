@@ -11,7 +11,7 @@
 //   - A choice (PDL-172) is a <select>. Changing it clears the result and any
 //     open confirmation. A value already confirmed stays confirmed: the warning
 //     was about the value, not the option. The result names the option.
-import type { Calculator, ChoiceField, NumericField } from "./contract.ts";
+import type { Calculator, ChoiceField, NoteReason, NumericField } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { parseDecimal } from "./parse.ts";
 import { evaluate, type FieldError, type FieldWarning } from "./runtime.ts";
@@ -212,15 +212,21 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const outcome = evaluate(def, values, confirmedNow, options);
 
     let choiceRefused = false;
+    const notes: string[] = [];
     if (outcome.kind === "invalid") {
       for (const e of outcome.errors) {
         if (choices.some((c) => c.id === e.field)) choiceRefused = true;
-        else if (!errors.has(e.field as F)) errors.set(e.field as F, errorText(e as FieldError<F>));
+        else if (!errors.has(e.field as F)) {
+          errors.set(e.field as F, errorText(e as FieldError<F>));
+          const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason];
+          if (note) notes.push(note);
+        }
       }
     }
     if (errors.size > 0) {
       for (const f of fields) setMessage(f.id, errors.get(f.id) ?? null);
-      announce(messages.status.errors(errors.size));
+      // Focus may already be in the field, which then reads nothing: announce the note.
+      announce([messages.status.errors(errors.size), ...notes].join(" "));
       const first = fields.find((f) => errors.has(f.id))!;
       parts.inputs.get(first.id)!.focus();
       return;
@@ -233,7 +239,6 @@ function mount<F extends string, O extends string, C extends string, V extends s
     }
     if (outcome.kind === "confirm") {
       pending = outcome.warnings;
-      const notes: string[] = [];
       for (const w of outcome.warnings) {
         const f = fieldOf(w.field);
         const text = messages.warning(f.label, shown(values[w.field]!, f.unit), shown(f.plausible.min, f.unit), shown(f.plausible.max, f.unit));
