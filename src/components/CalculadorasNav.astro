@@ -1,6 +1,9 @@
 ---
-// Switch between calculators (PDL-61): a pane on the left on a desktop, a row
-// of pills above the title on a phone. Plain links, no script. The list is
+// Switch between calculators (PDL-61): a pane on the left on a desktop; on
+// anything narrower, one row of pills above the title that scrolls sideways
+// (PDL-214). Plain links, no script, so the row opens at its start: the current
+// calculator is rendered there for the row and in its own place for the pane,
+// and CSS shows one of the two. Tab order matches what is on screen in both. The list is
 // `calculadoras` in src/config/site.ts; a test compares it with the built pages.
 import { calculadoras } from "../config/site";
 
@@ -10,14 +13,18 @@ interface Props {
 }
 
 const { atual } = Astro.props;
+const links = [
+  ...calculadoras.filter((c) => c.id === atual).map((c) => ({ ...c, so: "so-fila" })),
+  ...calculadoras.map((c) => ({ ...c, so: c.id === atual ? "so-painel" : undefined })),
+];
 ---
 
 <nav class="calc-nav" aria-labelledby="calc-nav-t">
   <p class="calc-nav-titulo" id="calc-nav-t">Calculadoras</p>
   <ul>
     {
-      calculadoras.map((c) => (
-        <li>
+      links.map((c) => (
+        <li class={c.so}>
           <a href={`/calculadoras/${c.id}/`} aria-current={c.id === atual ? "page" : undefined}>
             {c.label}
           </a>
@@ -39,7 +46,6 @@ const { atual } = Astro.props;
   }
   .calc-nav ul {
     display: flex;
-    flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0;
     padding: 0;
@@ -66,20 +72,44 @@ const { atual } = Astro.props;
     color: var(--artigo);
     font-weight: 600;
   }
-  /* On a phone the title gives its space to the form (five calculators take four
-     rows). It stays the name of the nav for screen readers. */
-  @media (max-width: 30rem) {
-    .calc-nav-titulo {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
+  /* The row, wherever the pane below does not apply. */
+  @media not all and (min-width: 60rem) {
+    .calc-nav {
+      --fim: 2.5rem;
+      min-width: 0;
+    }
+    .calc-nav .so-painel {
+      display: none;
+    }
+    /* The right edge fades, so links beyond it show even when the cut falls
+       between two pills. The padding lets the last pill, and a focused one,
+       scroll clear of the fade. */
+    .calc-nav ul {
+      overflow-x: auto;
+      padding-right: var(--fim);
+      scroll-padding-right: var(--fim);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+      -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fim));
+      mask-image: linear-gradient(to left, transparent, #000 var(--fim));
+    }
+    .calc-nav li {
+      flex: none;
+      max-width: 100%;
+    }
+    /* Chromium does not scroll to a focused link that is already partly in view.
+       Making it the row's only snap point does; with no link focused by
+       keyboard there is nothing to snap to. The ring goes inside the pill: the
+       scrolling row would cut one drawn around it. */
+    .calc-nav a:focus-visible {
+      scroll-snap-align: center;
+      outline-offset: -3px;
     }
   }
   @media (min-width: 60rem) {
+    .calc-nav .so-fila {
+      display: none;
+    }
     .calc-nav {
       position: sticky;
       top: 1rem;
