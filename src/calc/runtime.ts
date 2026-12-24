@@ -12,7 +12,7 @@
 //   5. compute or refuse throws, or compute returns a non-finite value → failed
 //   6. otherwise                              → result, each value with its unit
 import { isDefined, validDecimals, type Calculator } from "./contract.ts";
-import { isUnit, type Unit } from "./units.ts";
+import { isUnit, UNITS, type Unit } from "./units.ts";
 
 export interface FieldError<F extends string> {
   /** A field's id, or a choice's. */
@@ -92,7 +92,8 @@ export function formatValue(value: number, decimals: number, unit: Unit): string
 /** An input echoed as typed, up to 6 decimals, with its unit: "12,5 cm". */
 export function formatEcho(value: number, unit: Unit): string {
   if (!isUnit(unit)) throw new Error("unit outside the catalog");
-  return `${format(value, 0, ECHO_DECIMALS)} ${unit}`;
+  const names = UNITS[unit];
+  return `${format(value, 0, ECHO_DECIMALS)} ${value === 1 && "one" in names ? names.one : unit}`;
 }
 
 export function evaluate<F extends string, O extends string, C extends string = string, V extends string = string>(

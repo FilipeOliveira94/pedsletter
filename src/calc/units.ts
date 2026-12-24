@@ -14,8 +14,9 @@ export const UNITS = {
   "mL/dia": { spoken: "mililitros por dia" },
   "mL/h": { spoken: "mililitros por hora" },
   "%": { spoken: "por cento" },
-  dias: { spoken: "dias" },
-} as const satisfies Record<string, { readonly spoken: string }>;
+  /** `one` is the form an echoed 1 takes: "1 dia". */
+  dias: { spoken: "dias", one: "dia" },
+} as const satisfies Record<string, { readonly spoken: string; readonly one?: string }>;
 
 export type Unit = keyof typeof UNITS;
 

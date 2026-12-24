@@ -39,6 +39,11 @@ test("the math shows the difference and the percentage with 2 decimals", () => {
   ]);
 });
 
+test("the values used say 1 dia, and the plural otherwise", () => {
+  for (const [idade, text] of [[0, "0 dias"], [1, "1 dia"], [2, "2 dias"]]) assert.equal(result(3, 2.9, idade).inputs[2].text, text);
+  assert.equal(result(2.5, 2.3, 1).inputs[0].text, "2,5 kg");
+});
+
 describe("the threshold follows the age and the percentage shown (derived, not published)", () => {
   // Birth weight 2.5 kg, so 1 g is 0.04%.
   for (const [atual, idade, shown, notes] of [
