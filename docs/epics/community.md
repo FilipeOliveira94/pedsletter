@@ -47,7 +47,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - No check notices a correction made without a `correcoes` entry, or with the field's name misspelled (PDL-163).
 - A deleted edition file leaves no trace in the corrections log, such as the 2026-12-12 edition, deleted in PR #131 (PDL-163).
 - The comment check misses a single name that opens a sentence, a name or city in lower case, a name written like an acronym or right after a clinical term ("doença de Maria"), a city the item names, a day written "23.12" and a frequency with no amount ("de 8/8h"). It reads only `comentarios`, not a YAML `#` comment or text under a made-up key. Filipe's read is the guard (PDL-160).
-- The comment check stops some harmless text: an unlisted proper word, "30 mg/g" and any other lab value the dose patterns read as a dose, "5 unidades" when no word such as "neonatais" follows, and "paciente ... 7 anos" when the years are not an age. A weight such as "1.500 g" passes and still gets the site's "confira no artigo" mark (PDL-160).
+- The comment check stops some harmless text: an unlisted proper word, "30 mg/g" and any other lab value the dose patterns read as a dose, "5 unidades" when no word such as "neonatais" follows, and a general statement about one child that gives an age ("a criança de 1 ano já aceita bem"; "crianças de 1 ano" passes). A weight such as "1.500 g" passes and still gets the site's "confira no artigo" mark (PDL-160).
 - "médico" under a comment is what the reader declared in the form; nobody verifies it (PDL-160).
 
 ## Risks

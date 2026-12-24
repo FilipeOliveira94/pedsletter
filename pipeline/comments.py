@@ -71,11 +71,13 @@ _THOUSANDS = r"[1-9][0-9]{0,2}(?:[. ][0-9]{3})+"
 _YEAR = r"(?:19|20)[0-9]{2}"
 PLAIN_RUN = re.compile(rf"{_THOUSANDS}(?:\s*[-/]\s*{_THOUSANDS})?|{_YEAR}\s*[-/]\s*{_YEAR}")
 # "1500-2500 casos", but not "Ligue 3050-4000".
-ROUND_RANGE = re.compile(r"[0-9]{2}[05]0\s*-\s*[0-9]{2}[05]0(?=\s*(?:g\b|[^\W\d_]{4,}))")
+ROUND_RANGE = re.compile(r"[0-9]{2}[05]0\s*-\s*[0-9]{2}[05]0(?=\s*(?:g\b|[^\W\d_]{4,}s\b))")
 DOCUMENT = re.compile(r"(?<![0-9.,])(?:[0-9]{7,}|[0-9]{3}[. ]?[0-9]{3}[. ]?[0-9]{3}\s*[-/ ]\s*[0-9]{2}"
                       r"|[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}-[0-9Xx]|[0-9]{2}\.?[0-9]{3}-[0-9]{3})(?![0-9])")
 PATIENT = (r"menin[oa]|garot[oa]|paciente|crianca|lactente|bebe|adolescente|escolar|filh[oa]|net[oa]|sobrinh[oa]|jovem|rapaz|moca"
-           r"|gemeos|gemeas|gestante|mae|rn|recem-nascid[oa]|neonato|caso")
+           r"|gemeos|gemeas|mae|caso")
+# Of these, weeks are the gestational age: "RN de 34 semanas".
+NEWBORN = r"gestante|rn|recem-nascid[oa]|neonato"
 # What stands between the person and the age, and what makes the number a time or a group instead.
 AGE_LINKS = r"de|com|do|da|sexo|masculin[oa]|feminin[oa]|cerca|quase|apenas|so|hoje|agora|tem|tinha|fez|completou|meus?|minhas?|ja"
 NOT_AN_AGE = "".join(rf"(?<!\b{w}\s)" for w in ("ha", "por", "em", "a", "ate", "ou", "durante", "apos", "cada", "ultimos", "proximos",
@@ -89,7 +91,8 @@ WEIGHT = re.compile(rf"(?:([1-9][0-9]*|{_THOUSANDS})\s*(?:-|a|até)\s*)?([1-9][0
 MIN_WEIGHT_G = 400
 LINK = re.compile(r"[a-z][a-z0-9+.\-]*://|\bwww\.|@|\]\s*[(\[:]|\b(?:mailto|javascript):|[^\W_][\w\-]+\.[^\W\d_]{2,}"
                   r"|(?<![\w.])[^\W_]\.(?:me|co|com|br|net|org|io|ly|gl|app)\b|\barroba\b|\bponto\s+com\b|\w_\w"
-                  r"|\b(?:insta(?:gram)?|face(?:book)?|twitter|tiktok|telegram|linkedin|youtube|whats(?:app)?|zap)\s*(?:[:=]|é\b)\s*[^\W\d]"
+                  r"|\b(?:insta(?:gram)?|face(?:book)?|twitter|tiktok|telegram|linkedin|youtube|whats(?:app)?|zap)\s*[:=]\s*[^\W\d]"
+                  r"|\bmeu\s+(?:insta(?:gram)?|face(?:book)?|twitter|tiktok|telegram|linkedin|whats(?:app)?|zap)\s+é\b"
                   r"|\big\s*:\s*[^\W\d]", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_][\w'’\-]*")
 ACRONYM = re.compile(r"[A-ZÀ-ÖØ-Þ]{2,5}[0-9]*s?(?:-?[0-9]+[A-Z]?[0-9]*)?")
@@ -102,9 +105,10 @@ LETTER_HEAD = re.compile(r"\b(?:vitaminas?|hepatites?|influenza|grupo|tipo|class
 BIG_NUMERALS = ("cem", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
                 "oitocentos", "novecentos", "mil")
 GRAMS = "gramas?"
+PROFESSIONS = ("pediatr", "medic", "enferm", "neonat", "residente", "intensiv", "professor", "mae", "pai")
 CLINICAL_SUFFIX = re.compile(r"[^\W\d_]{4,}(?:ite|ose|emia|patia|oma|v[ií]rus|virose|mabe|cilina|micina|xacino|azol|olona|sona|prazol|statina|terapia)s?", re.IGNORECASE)
 # A term with its letters apart: "A B C" is read as "ABC" too.
-SPACED = re.compile(r"(?<![^\W_])(?:[^\W\d_][\s.\-]+){2,}[^\W\d_](?![^\W_])")
+SPACED = re.compile(r"(?<![^\W_])(?:[A-Za-z][\s.\-]+){2,}[A-Za-z](?![^\W_])")
 # "unidades" of a hospital, not of insulin.
 WARDS = (r"(?:neonata|basica|intensiva|hospital|pediatr|publica|privada|movei|do sus|da rede"
          r"|de (?:saude|terapia|internacao|atend|pronto|cuidad|emerg|urg|referencia))")
@@ -156,7 +160,7 @@ class CommentCheck:
             # Digits before "gramas" are in the dose patterns; "mil gramas" is a weight.
             quantity=re.compile(
                 rf"(?:(?:\b(?:{_any(numerals)}|metade|terco|quarto)|[0-9])[\s)\-]*(?:(?:de|do|da|ou mais|ou menos|e meio|e meia)\s+)?(?:{units})"
-                rf"|\b(?:{small})\s+{GRAMS}|(?:\b(?:{_any(numerals)})|[0-9])[\s\-]*unidades(?!\s+{WARDS}))(?![^\W_])"
+                rf"|\b(?:{small})\s+{GRAMS}|\b(?:{_any(numerals)})\s+por\s+(?:kg|quilo)|(?:\b(?:{_any(numerals)})|[0-9])[\s\-]*(?:de\s+)?unidades(?!\s+{WARDS}))(?![^\W_])"
                 r"(?!\s*(?:/|por)\s*[dm]?l\b)"),
             label=re.compile(rf"\b(?:{labels})\b[^\w]*(?:(?:n|no|numero|do sus|sus|{_any(map(bare, cfg['ufs']))})\b[^\w]*){{0,3}}[0-9]"),
             # Further apart, only a number that is not a year nor a count ("registro com 12345 pacientes").
@@ -164,8 +168,10 @@ class CommentCheck:
             state_number=re.compile(rf"[0-9]{{3,}}\s*[-/]\s*(?:{states})\b|\b(?:{states})\s*[-/]?\s*[0-9]{{5,}}"
                                     rf"|(?<![0-9.,])(?!{_YEAR}\s)[0-9]{{4,}}\s+(?:{states})\b"),
             age=re.compile(
-                rf"\b(?:{PATIENT})\b(?:[\s,(]+(?:(?:{AGE_LINKS})[\s,(]+){{0,5}}{number}\s*(?:(?:anos?|mes|meses|semanas?|dias?)\b|[am](?=[,.;)]|$))"
-                rf"|[^.!?;]{{0,30}}?\b{NOT_AN_AGE}{number}\s*(?:anos?|(?:mes|meses|dias)\s+de\s+(?:idade|vida))\b){NOT_AN_AGE_AFTER}"),
+                rf"(?:\b(?:{PATIENT}|{NEWBORN})\b[\s,(]+(?:(?:{AGE_LINKS})[\s,(]+){{0,5}}{number}\s*"
+                rf"(?:(?:anos?|mes|meses|dias?|semanas?\s+de\s+vida)\b|a\s*[0-9]+\s*m\b|[am](?=[,.;)]|$))"
+                rf"|\b(?:{PATIENT})\b[\s,(]+(?:(?:{AGE_LINKS})[\s,(]+){{0,5}}{number}\s*semanas?\b"
+                rf"|\b(?:{PATIENT}|{NEWBORN})\b[^.!?;]{{0,30}}?\b{NOT_AN_AGE}{number}\s*(?:anos?|(?:mes|meses|dias)\s+de\s+(?:idade|vida))\b){NOT_AN_AGE_AFTER}"),
             day_in_words=re.compile(rf"\b(?:{_any(numerals)}|primeiro)\s+de\s+{_MONTH}"),
             listed=re.compile(rf"(?<![\w\-])(?:{_any(cfg['palavras'] + cfg['doencas'] + cfg['vocabulario'])})(?![\w])", re.IGNORECASE),
             # "que mal Vicente" is not a disease.
@@ -267,5 +273,6 @@ class CommentCheck:
 
     def _signs(self, word: str, before: str, after: str) -> bool:
         """Whether the word closes the comment as a signature does: alone, or as in "Maria, SP"."""
-        alone = not after.strip(OPENERS + ".!?") or re.fullmatch(r"\s*,\s*[^\W\d_]+(?:\s+[^\W\d_]+)?[\s.!]*", after)
+        tail = re.fullmatch(r"\s*,\s*([^\W\d_]+)(?:\s+[^\W\d_]+)?[\s.!]*", after)
+        alone = not after.strip(OPENERS + ".!?") or tail and (tail[1][0].isupper() or bare(tail[1]).startswith(PROFESSIONS))
         return bool(before.strip(OPENERS)) and bool(alone) and bare(word) not in self.closings

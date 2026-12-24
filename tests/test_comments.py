@@ -46,7 +46,7 @@ class NumberTest(Case):
                                          "mil gramas", "o dia 7 da doença", "150000 crianças", "38,5 °C",
                                          "2/3 dos casos", "PA de 15/10", "Apgar 9/10", "2 doses da vacina", "15 unidades neonatais",
                                          "um registro com 12345 pacientes", "um registro brasileiro de 2019",
-                                         "3 horas de celular", "1.500 g de peso")):
+                                         "3 horas de celular", "a gestante com 37 semanas", "o RN de 34 semanas", "1.500 g de peso")):
             self.passes(frame.format(n))
 
     def test_dates_with_a_day_stop(self):
@@ -63,7 +63,7 @@ class NumberTest(Case):
     def test_contacts_and_documents_stop(self):
         numbers = ("(11) 91234-5678", "11 91234 5678", "+55 11 91234-5678", "3234-5678", "11912345678", "0800 123 4567",
                    "123.456.789-09", "12345678909", "12.345.678-9", "12345-678", "700 0012 3456 7890",
-                   "12345/SP", "12345-MG", "SP 123456", "12345 SP", "3050-4000", "registro é 123456", "número de registro é 123456",
+                   "12345/SP", "12345-MG", "SP 123456", "12345 SP", "3050-4000", "3050-4000 quando quiser", "registro é 123456", "número de registro é 123456",
                    "registro profissional 12345", "registro no conselho: 123456", "meu número no conselho é 12345",
                    "meu número é 12345", "inscrição 1234", "meu telefone de casa é 32345")
         for frame, n in product(FRAMES, numbers):
@@ -80,7 +80,7 @@ class NumberTest(Case):
                 self.stops(AGE, f"Atendi {who} {age} com o quadro.")
         for t in ("Paciente feminina, 7 anos", "Paciente masculina de 7 anos", "Um paciente meu de 7 anos", "Meu filho tem 7 anos",
                   "Um menino, hoje com 7 anos", "Uma jovem de 15 anos", "Atendi um menino de sete anos", "Um caso de 7 anos",
-                  "Meu filho já fez 7 anos", "Um bebê com 5 meses de idade"):
+                  "Meu filho já fez 7 anos", "Um bebê com 5 meses de idade", "Criança, 2a3m,", "Um RN com 2 semanas de vida", "Um lactente de 6 semanas"):
             self.stops(AGE, f"{t}.", f"{t} e melhorou.")
         self.passes("O paciente com asma há 3 anos muda.", "A criança melhora em 3 dias.", "O paciente usou por 7 dias.",
                     "A criança até 2 anos.", "O paciente voltou dois anos depois.", "Um lactente menor de 1 ano piora.",
@@ -94,7 +94,8 @@ class DoseTest(Case):
                  "2 g", "0.500 g", "0,5 g", "10 U de insulina", "10 U/kg", "0,1 U/kg/h", "5 gts", "1 cp de 12/12h", "5 mgs", "10 cc",
                  "2 borrifadas em cada narina", "10.000 unidades de penicilina", "um quarto de comprimido", "1/2 comprimido",
                  "metade do comprimido", "10-gotas", "dois ou mais comprimidos", "500 g de ceftriaxona", "400 gramas por dia",
-                 "400 g/dia", "uma gota e meia", "10 m\u200bg/kg", "１０ mg", "20/kg", "20 por quilo")
+                 "400 g/dia", "uma gota e meia", "15 gotinhas", "1 amp", "2 sprays", "1 medida por dose", "cinquenta por quilo",
+                 "1,2 milhão de unidades", "10 m\u200bg/kg", "１０ mg", "20/kg", "20 por quilo")
         for frame, d in product(FRAMES, doses):
             self.stops(DOSE, frame.format(d))
         self.stops(DOSE, "Segundo o artigo, 10 mg/kg/dia bastam.")
@@ -113,13 +114,16 @@ class DoseTest(Case):
 class LinkTest(Case):
     def test_every_place_a_link_can_sit_stops(self):
         links = ("https://exemplo.invalid/x", "HTTP://EXEMPLO.INVALID", "ftp://exemplo.invalid", "www.exemplo.invalid", "exemplo.com.br",
-                 "exemplo.com/x", "t.me/fulano", "x.co", "g.co/abc", "leitor arroba exemplo ponto com", "ig: fulano", "instagram é fulano",
+                 "exemplo.com/x", "t.me/fulano", "x.co", "g.co/abc", "leitor arroba exemplo ponto com", "ig: fulano", "meu instagram é fulano",
                  "fulano_silva", "[texto](https://exemplo.invalid)", "[texto](/x)", "[texto][1]", "[1]: /x",
                  "<https://exemplo.invalid>", "leitor@exemplo.invalid", "@leitor", "mailto:x", "javascript:x",
                  "exem\u200bplo.com", "ｅｘｅｍｐｌｏ.com")
         for frame, u in product(FRAMES, links):
             with self.subTest(link=u):
                 self.assertIn(CHECK.reason(frame.format(u), ITEM), (LINK, "raw HTML"))
+
+    def test_screen_time_is_not_a_contact(self):
+        self.passes("O Instagram é um problema para o sono.", "O zap é muito usado pelas mães.", "O YouTube é a principal tela.")
 
     def test_raw_html_and_look_alike_letters_stop(self):
         self.stops("raw HTML", "Oi <b>x</b>", "Oi <!-- x -->", "Oi </p>", "Oi ＜script＞")
@@ -133,7 +137,7 @@ class NameTest(Case):
             self.stops(TERM, frame.format(f"{t} X"))
             self.stops(TERM, frame.format(f"{t.lower()} x"))
         spaced = next(t for t in TERMS if len(t) == 3 and t.isupper())
-        for t in (" ".join(spaced), ".".join(spaced), ". ".join(spaced), " ".join(spaced.lower())):
+        for t in (" ".join(spaced), ".".join(spaced), ". ".join(spaced), " ".join(spaced.lower()), " ".join(spaced) + " é 12345"):
             self.stops(TERM, f"Meu {t} vem aqui.")
 
     def test_names_places_and_signatures_stop(self):
@@ -167,7 +171,7 @@ class NameTest(Case):
                     "Na Doença Renal Crônica é igual.", "A Síndrome Nefrótica é outra.", "Vi Bronquiolite e Tuberculose.",
                     "No TDAH e no VSR não muda.", "O H5N1 e a COVID-19 mudaram isso.", "Cresceu E. coli e S. aureus.",
                     "Falta vitamina C. Depois tudo muda.", "Na hepatite B. Depois tudo muda.", "A IgE e a SpO2 ajudam.",
-                    "Nas UTIs falta Mycoplasma pneumoniae no painel.", "Pensei em Zika. Depois mudei.", "Sim. Depois mudei.",
+                    "Nas UTIs falta Mycoplasma pneumoniae no painel.", "Pensei em Zika. Depois mudei.", "Sim. Depois mudei.", "Concordo. Porém, com ressalvas.", "Muito bom. Infelizmente, é raro.",
                     "No Transtorno do Espectro Autista é igual.", "No Diabetes Mellitus muda.", "Vi Coqueluche, Sarampo e Varicela.",
                     "O Rotavírus voltou.", "Na Sífilis Congênita não.", "Na Doença do Refluxo Gastroesofágico também.",
                     "Na Síndrome do Desconforto Respiratório muda.", "Na Otite Média Aguda espero.", "A Atenção Primária precisa disso.",
