@@ -48,7 +48,7 @@ interface Parts {
   readonly selects: ReadonlyMap<string, HTMLSelectElement>;
   /** Where the result names the chosen options; only a calculator with choices has it. */
   readonly chosen: HTMLElement | null;
-  /** Where a confirmed alert and compute's notes stay under the result. */
+  /** Under the result: the calculator's own lines and each confirmed alert. */
   readonly notes: HTMLElement;
   readonly confirm: HTMLElement;
   readonly warnings: HTMLElement;
@@ -102,7 +102,7 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const echo = role("inputs");
   const steps = role("steps");
   const resultHeading = role("result-heading");
-  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading || !notes) return null;
+  if (!notes || !notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
   return { notice, form, fieldset, inputs, boxes, fieldMessages, selects, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
 }
 
@@ -148,7 +148,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
   }
 
   const confirmed = new Map<F, number>();
-  /** Fields showing a refusal of `check`. It comes from several values, so a change in any of them clears it. */
+  /** The fields that carry a refusal (PDL-68). It is about several values, so a change in any of them clears it. */
   const refused = new Set<F>();
   let pending: readonly FieldWarning<F>[] = [];
   let lastStatus = "";
@@ -217,7 +217,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const f = fieldOf(e.field);
     if (e.reason === "belowMin") return withNote(messages.field.belowMin(formatEcho(e.limit!, f.unit)), f.notes?.belowMin);
     if (e.reason === "aboveMax") return withNote(messages.field.aboveMax(formatEcho(e.limit!, f.unit)), f.notes?.aboveMax);
-    if (e.reason === "refused") return e.text!;
+    if (e.reason === "refused") return e.message!;
     return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
   };
 
@@ -251,7 +251,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
         else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
           if (e.reason === "refused") refused.add(e.field as F);
-          const note = e.reason === "refused" ? e.text : fieldOf(e.field as F).notes?.[e.reason as NoteReason];
+          const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason] ?? e.message;
           if (note) notes.push(note);
         }
       }

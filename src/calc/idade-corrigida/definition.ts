@@ -108,10 +108,11 @@ export default defineCalculator({
     },
     {
       id: "dias",
-      label: "Dias além dos meses",
+      // Short: a second line would push the button off a phone's first screen.
+      label: "Dias a mais",
       unit: "dias",
       when: { choice: "modo", option: "idade" },
-      // Up to 180 for a baby known by days of life, with 0 months (check).
+      // Up to 180 for a baby known by days of life, with 0 months (refuse).
       hardLimits: { min: 0, max: 180 },
       plausible: { min: 0, max: 180 },
     },
@@ -152,24 +153,24 @@ export default defineCalculator({
       consulted: "2026-12-24",
     },
   ],
-  check: (v, { modo }) => {
+  refuse: (v, { modo }) => {
     // Without this, "28,3" (28 weeks and 3 days) would count as 28 weeks and 2 days.
     const whole = (["semanas", "diasGestacao", "meses", "dias"] as const).filter((id) => !Number.isNaN(v[id]) && !Number.isInteger(v[id]));
-    if (whole.length > 0) return whole.map((field) => ({ field, text: WHOLE }));
+    if (whole.length > 0) return whole.map((field) => ({ field, message: WHOLE }));
 
     const last = modo === "datas" ? "avaliacao" : "dias";
-    if (modo === "datas" && v.avaliacao < v.nascimento) return [{ field: last, text: "A avaliação está antes do nascimento." }];
+    if (modo === "datas" && v.avaliacao < v.nascimento) return { field: last, message: "A avaliação está antes do nascimento." };
     if (modo === "idade" && v.meses > 0 && v.dias > 30) {
-      return [{ field: last, text: "Com meses, use de 0 a 30 dias. Se só souber os dias de vida, deixe 0 em meses." }];
+      return { field: last, message: "Com meses, use de 0 a 30 dias. Se só souber os dias de vida, deixe 0 em meses." };
     }
-    if (olderThan(v, modo, MAX_MONTHS)) return [{ field: last, text: TOO_OLD }];
+    if (olderThan(v, modo, MAX_MONTHS)) return { field: last, message: TOO_OLD };
     const { chronological, corrected } = ages(v, modo);
     if (corrected < 0) {
       const postmenstrual = gestation(v) + Math.floor(chronological / 16);
       const about = modo === "idade" && v.meses > 0 ? "cerca de " : "";
-      return [{ field: last, text: `Ainda não completou 40 semanas. Idade pós-menstrual: ${about}${weeksText(postmenstrual)}.` }];
+      return { field: last, message: `Ainda não completou 40 semanas. Idade pós-menstrual: ${about}${weeksText(postmenstrual)}.` };
     }
-    return [];
+    return null;
   },
   compute: (v, { modo }) => {
     const missing = TERM_DAYS - gestation(v);

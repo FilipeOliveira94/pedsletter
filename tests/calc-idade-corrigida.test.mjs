@@ -26,7 +26,7 @@ const correctedDays = (r) => {
 };
 const refusal = (r) => {
   assert.equal(r.kind, "invalid", JSON.stringify(r));
-  return r.errors.map((e) => [e.field, e.reason === "refused" ? e.text : e.reason]);
+  return r.errors.map((e) => [e.field, e.reason === "refused" ? e.message : e.reason]);
 };
 const alerts = (r) => {
   assert.equal(r.kind, "result", JSON.stringify(r));

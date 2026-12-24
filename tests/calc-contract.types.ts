@@ -92,6 +92,18 @@ defineCalculator({
   compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
 });
 
+defineCalculator({
+  id: "tipos-recusa",
+  title: "Tipos",
+  status: "ativa",
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  // @ts-expect-error a refusal names one of the definition's fields
+  refuse: () => ({ field: "altura", message: "Texto." }),
+  compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+});
+
 // evaluate() takes only what defineCalculator returned.
 const plain = {
   id: "cru",

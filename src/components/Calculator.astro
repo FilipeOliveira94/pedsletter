@@ -261,6 +261,9 @@ const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.
     font-size: 0.875rem;
     list-style: none;
   }
+  .calc-notas > :global(li + li) {
+    margin-top: 0.35rem;
+  }
   .calc-notas:empty {
     display: none;
   }

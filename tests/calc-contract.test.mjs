@@ -29,8 +29,8 @@ test("a valid definition and the fixture pass and come back as the same object",
   assert.equal(demo.id, "demo");
 });
 
-test("the unit catalog holds the PDL-61, PDL-58 and PDL-67 units, each with a spoken name, and no dose unit", () => {
-  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "data", "dias", "kg", "kg/m²", "mL/dia", "mL/h", "meses", "m²", "semanas"]);
+test("the unit catalog holds the PDL-61, PDL-58, PDL-68 and PDL-67 units, each with a spoken name, and no dose unit", () => {
+  assert.deepEqual(Object.keys(UNITS).sort(), ["%", "cm", "data", "dias", "kg", "kg/m²", "mL/dia", "mL/h", "meses", "m²", "semanas"]);
   for (const [symbol, { spoken }] of Object.entries(UNITS)) assert.ok(spoken.trim(), symbol);
   for (const symbol of Object.keys(UNITS)) assert.doesNotMatch(symbol, /mg|mcg|µg|UI|mEq|mmol/i);
 });
@@ -60,6 +60,7 @@ const invalid = [
   ["plausible below the hard min", { fields: [field({ plausible: { min: 0.1, max: 120 } })] }, /plausible/],
   ["plausible above the hard max", { fields: [field({ plausible: { min: 1, max: 200 } })] }, /plausible/],
   ["a note for a limit that does not exist", { fields: [field({ notes: { above: "Texto." } })] }, /unknown note/],
+  ["a refuse that is not a function", { refuse: "nunca" }, /refuse/],
   ["an empty note", { fields: [field({ notes: { aboveMax: " " } })] }, /empty note/],
   ["an output without a unit", { outputs: [output({ unit: undefined })] }, /unit/],
   ["duplicate output ids", { outputs: [output(), output()] }, /duplicate/],
@@ -93,7 +94,6 @@ invalid.push(
   ["a field for a choice that does not exist", { choices: [choice()], fields: [field({ when: { choice: "outro", option: "um" } })] }, /when names no option/],
   ["a field for an option when there are no choices", { fields: [field({ when: { choice: "modo", option: "um" } })] }, /when names no option/],
   ["a number that starts today", { fields: [field({ startsToday: true })] }, /only a date/],
-  ["a check that is not a function", { check: [] }, /check/],
   ["a choice with the id of a field", { choices: [choice({ id: "peso" })] }, /duplicate/],
 );
 

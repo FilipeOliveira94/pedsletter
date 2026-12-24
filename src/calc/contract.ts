@@ -38,7 +38,7 @@ export interface NumericField<F extends string = string> {
   /**
    * The field exists only while this choice has this option (PDL-67). The form
    * hides it otherwise, and the runtime neither checks nor echoes it: compute
-   * and check get NaN for it, so using it by mistake gives no result.
+   * and refuse get NaN for it, so using it by mistake gives no result.
    */
   readonly when?: { readonly choice: string; readonly option: string };
   /** A date field that the form starts on today's date (PDL-67). */
@@ -93,15 +93,15 @@ export type CalculatorStatus = "ativa" | "suspensa";
 export interface Computation<O extends string> {
   readonly values: Readonly<Record<O, number>>;
   readonly steps: readonly Step[];
-  /** pt-BR text shown under the result and announced with it (PDL-67). */
+  /** pt-BR lines shown under the result, before the fields' own notes: a published threshold, for example (PDL-68). */
   readonly notes?: readonly string[];
 }
 
-/** Why the values cannot go together, shown as the error of one field (PDL-67). */
-export interface Refusal<F extends string> {
+/** Values that are fine one by one but not together (PDL-68). */
+export interface Refusal<F extends string = string> {
+  /** The field that carries the message. */
   readonly field: F;
-  /** pt-BR. */
-  readonly text: string;
+  readonly message: string;
 }
 
 export interface CalculatorDefinition<
@@ -119,16 +119,20 @@ export interface CalculatorDefinition<
   readonly outputs: readonly OutputSpec<O>[];
   readonly references: readonly Reference[];
   /**
+   * Refuses values that do not fit together, such as a current weight above the
+   * birth weight (PDL-68): a field error and no result, or one error per field
+   * when it returns a list (PDL-67). Called with what compute would get, every
+   * field inside its hard limits, before any confirmation; null accepts them.
+   */
+  refuse?(
+    values: Readonly<Record<F, number>>,
+    choices: Readonly<Record<C, V>>,
+  ): Refusal<NoInfer<F>> | readonly Refusal<NoInfer<F>>[] | null;
+  /**
    * Called only with every field present, finite, inside its hard limits and
    * confirmed when implausible, and with one valid option id per choice.
    */
   compute(values: Readonly<Record<F, number>>, choices: Readonly<Record<C, V>>): Computation<O>;
-  /**
-   * Refuses values that each pass their own limits but not together, or that
-   * must be whole (PDL-67). Called with what compute would get, before any
-   * confirmation. An empty list accepts them.
-   */
-  check?(values: Readonly<Record<F, number>>, choices: Readonly<Record<C, V>>): readonly Refusal<F>[];
 }
 
 /** One reference case; inputs, expected and tolerance use the definition's units. */
@@ -266,7 +270,7 @@ export function defineCalculator<
   if (!nonEmpty(def.title)) fail("empty title");
   if (!STATUSES.includes(def.status)) fail(`unknown status "${String(def.status)}"`);
   if (typeof def.compute !== "function") fail("compute must be a function");
-  if (def.check !== undefined && typeof def.check !== "function") fail("check must be a function");
+  if (def.refuse !== undefined && typeof def.refuse !== "function") fail("refuse must be a function");
 
   if (!Array.isArray(def.fields) || def.fields.length === 0) fail("needs at least one field");
   if (def.choices !== undefined && !Array.isArray(def.choices)) fail("choices must be a list");

@@ -8,7 +8,7 @@ import { evaluate, formatNumber, formatValue } from "../src/calc/runtime.ts";
 import demo from "./fixtures/calc/demo/definition.ts";
 
 // weight: hard 0.3–150 kg, plausible 1–120 kg; height: hard 20–250 cm, plausible 40–220 cm.
-function calc({ status = "ativa", compute } = {}) {
+function calc({ status = "ativa", compute, refuse } = {}) {
   const calls = [];
   const def = defineCalculator({
     id: "teste",
@@ -20,6 +20,7 @@ function calc({ status = "ativa", compute } = {}) {
     ],
     outputs: [{ id: "razao", label: "Razão", unit: "kg/m²", decimals: 1 }],
     references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-19" }],
+    ...(refuse && { refuse }),
     compute: (values) => {
       calls.push(values);
       if (compute) return compute(values);
@@ -272,9 +273,9 @@ test("a numeric-only calculator has no choices in its result", () => {
   assert.deepEqual(evaluate(def, ok).choices, []);
 });
 
-// ---- Fields of one option, dates, check and compute's notes (PDL-67) --------
+// ---- Fields of one option and dates (PDL-67) --------------------------------
 
-function withModes({ check, notes } = {}) {
+function withModes({ refuse } = {}) {
   const calls = [];
   const def = defineCalculator({
     id: "teste",
@@ -288,11 +289,11 @@ function withModes({ check, notes } = {}) {
     ],
     outputs: [{ id: "total", label: "Total", unit: "dias", decimals: 0 }],
     references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
-    ...(check ? { check: (values, choices) => (calls.push("check"), check(values, choices)) } : {}),
+    ...(refuse ? { refuse: (values, choices) => (calls.push("refuse"), refuse(values, choices)) } : {}),
     compute: (values, { modo }) => {
       calls.push(values);
       const total = modo === "dia" ? values.quando + values.dias : values.kg;
-      return { values: { total }, steps: [{ description: "Data", value: modo === "dia" ? total : 0, unit: "data", decimals: 0 }], ...(notes ? { notes } : {}) };
+      return { values: { total }, steps: [{ description: "Data", value: modo === "dia" ? total : 0, unit: "data", decimals: 0 }] };
     },
   });
   return { def, calls };
@@ -313,35 +314,22 @@ test("a compute that reads a field of the other option gives no result", () => {
   assert.deepEqual(evaluate(def, { quando: 1, dias: 1 }, new Set(), { modo: "dia" }), { kind: "failed" });
 });
 
-test("check refuses values in a field's error, before the confirmation, and compute never runs", () => {
-  const { def, calls } = withModes({ check: ({ kg, dias }) => (dias > kg ? [{ field: "dias", text: "Dias demais." }] : []) });
-  // 35 days would also ask for a confirmation.
-  const r = evaluate(def, { kg: 10, dias: 35 }, new Set(), { modo: "peso" });
-  assert.deepEqual(r, { kind: "invalid", errors: [{ field: "dias", reason: "refused", text: "Dias demais." }] });
-  assert.deepEqual(calls, ["check"]);
+test("refuse gets the choices and may refuse several fields; an empty list accepts the values", () => {
+  const { def, calls } = withModes({
+    refuse: ({ kg, dias }, { modo }) => (modo === "peso" && dias > kg ? ["kg", "dias"].map((field) => ({ field, message: `${field}: não.` })) : []),
+  });
+  const errors = ["kg", "dias"].map((field) => ({ field, reason: "refused", message: `${field}: não.` }));
+  assert.deepEqual(evaluate(def, { kg: 10, dias: 35 }, new Set(), { modo: "peso" }), { kind: "invalid", errors });
+  assert.deepEqual(calls, ["refuse"]);
   assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(), { modo: "peso" }).kind, "confirm");
   assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(["dias"]), { modo: "peso" }).kind, "result");
+  assert.equal(evaluate(def, { quando: 1, dias: 1 }, new Set(), { modo: "dia" }).kind, "result");
 });
 
-test("check runs only on values that pass their own limits", () => {
-  const { def, calls } = withModes({ check: () => [] });
-  assert.equal(evaluate(def, { kg: 10 }, new Set(), { modo: "peso" }).kind, "invalid");
-  assert.equal(evaluate(def, { kg: 10, dias: 41 }, new Set(), { modo: "peso" }).kind, "invalid");
-  assert.deepEqual(calls, []);
-});
-
-test("a check that throws, or refuses a field the form does not show, gives no result", () => {
-  const throws = withModes({ check: () => { throw new Error("x"); } });
-  const hidden = withModes({ check: () => [{ field: "quando", text: "x" }] });
-  for (const { def, calls } of [throws, hidden]) {
-    assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }), { kind: "failed" });
-    assert.deepEqual(calls, ["check"]);
-  }
-});
-
-test("compute's notes come after a confirmed value's own alert", () => {
-  const { def } = withModes({ notes: ["Nota da conta."] });
-  assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }).notes, ["Nota da conta."]);
+test("a refusal on a field the form does not show gives no result", () => {
+  const { def, calls } = withModes({ refuse: () => ({ field: "quando", message: "x" }) });
+  assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }), { kind: "failed" });
+  assert.deepEqual(calls, ["refuse"]);
 });
 
 test("a unit that is a word takes the singular after 1 alone", () => {
@@ -350,4 +338,46 @@ test("a unit that is a word takes the singular after 1 alone", () => {
   assert.equal(formatValue(2, 0, "semanas"), "2 semanas");
   assert.equal(formatValue(1, 1, "dias"), "1,0 dias");
   assert.equal(formatValue(1, 0, "kg"), "1 kg");
+});
+
+// PDL-68: values that are fine one by one but not together.
+const REFUSAL = { field: "altura", message: "Não combinam." };
+
+test("a refusal gives its field error before any confirmation, and compute never runs", () => {
+  const seen = [];
+  const { def, calls } = calc({ refuse: (v) => (seen.push(v), REFUSAL) });
+  const errors = [{ field: "altura", reason: "refused", message: "Não combinam." }];
+  assert.deepEqual(evaluate(def, ok), { kind: "invalid", errors });
+  assert.deepEqual(evaluate(def, { peso: 130, altura: 175 }), { kind: "invalid", errors });
+  assert.deepEqual(seen, [ok, { peso: 130, altura: 175 }]);
+  assert.equal(calls.length, 0);
+});
+
+test("refuse sees only values inside the hard limits, and null accepts them", () => {
+  const seen = [];
+  const { def } = calc({ refuse: (v) => (seen.push(v), null) });
+  assert.equal(evaluate(def, { peso: 151, altura: 175 }).errors[0].reason, "aboveMax");
+  assert.equal(seen.length, 0);
+  assert.equal(evaluate(def, { peso: 130, altura: 175 }).kind, "confirm");
+  assert.equal(evaluate(def, ok).kind, "result");
+  assert.equal(seen.length, 2);
+});
+
+for (const [name, refuse] of [
+  ["throws", () => { throw new Error("x"); }],
+  ["names an unknown field", () => ({ field: "idade", message: "Texto." })],
+  ["has an empty message", () => ({ field: "peso", message: " " })],
+]) {
+  test(`a refuse that ${name} fails with no value, and compute never runs`, () => {
+    let ran = 0;
+    const { def, calls } = calc({ refuse: () => (ran += 1, refuse()) });
+    assert.deepEqual(evaluate(def, ok), { kind: "failed" });
+    assert.deepEqual([ran, calls.length], [1, 0]);
+  });
+}
+
+test("compute's own notes come with the result; without them the list is empty", () => {
+  const compute = () => ({ values: { razao: 1 }, steps: [], notes: ["Limiar."] });
+  assert.deepEqual(evaluate(calc({ compute }).def, ok).notes, ["Limiar."]);
+  assert.deepEqual(evaluate(calc().def, ok).notes, []);
 });

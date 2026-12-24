@@ -53,6 +53,7 @@ export const calculadoras = [
   { id: "superficie-corporal", label: "Superfície corporal" },
   { id: "imc", label: "IMC" },
   { id: "hidratacao-manutencao", label: "Hidratação de manutenção" },
+  { id: "perda-de-peso-rn", label: "Perda de peso do recém-nascido" },
   { id: "idade-corrigida", label: "Idade corrigida" },
 ] as const;
 
