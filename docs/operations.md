@@ -15,7 +15,7 @@ Something wrong is on the site, or a run is about to publish something wrong. In
 
 ## Schedule
 
-The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). The external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below), starts the scheduled runs; they are titled "Generate edition (external schedule)". The workflow has no GitHub cron: GitHub started its crons hours late or not at all, and on 2026-12-12 a Friday cron that started at 01:31 Brasília on Saturday passed the guard as a new day and published an extra edition, so the crons were removed.
+The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 07:17, and by manual dispatch (F2-09). The external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below), starts the scheduled runs; they are titled "Generate edition (external schedule)". The workflow has no GitHub cron: GitHub started its crons hours late or not at all, and on 2026-12-12 a Friday cron that started at 01:31 Brasília on Saturday passed the guard as a new day and published an extra edition, so the crons were removed.
 
 If the day's edition PR has not opened when you need it, check `gh run list --workflow generate.yml` for a scheduled run still queued or running, then dispatch by hand (below). When the manual run publishes, a scheduled run that starts later stops in the guard, because the edition or its branch exists; when it spends without publishing (no valid item, the cap), a later scheduled run is paid too, within the per-run cap.
 
@@ -46,7 +46,7 @@ gh pr close <number> --delete-branch     # the edition never reaches main
 
 ## External trigger
 
-A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons are the schedule (06:17 and 08:47 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
+A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons are the schedule (06:17 and 07:17 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
 
 Wrangler, Cloudflare's CLI, deploys it. It is not a project dependency: run it pinned through `npx` from `workers/schedule-trigger/`. `WRANGLER_SEND_METRICS=false` turns off its telemetry.
 
@@ -78,15 +78,15 @@ $W secret put GITHUB_TOKEN       # paste the token at the prompt
 
 ### Check a slot, and see a failed dispatch
 
-A few minutes after 06:17 (and 08:47):
+A few minutes after 06:17 (and 07:17):
 
 ```sh
 gh run list --workflow generate.yml --limit 5 --json displayTitle,event,createdAt,conclusion
 ```
 
-The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 08:47 run ends green in the guard ("scheduled run #N already ran").
+The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 07:17 run ends green in the guard ("scheduled run #N already ran").
 
-If no such run appears, the dispatch failed. The 08:47 Worker cron tries again; if it fails too, there is no other schedule. To see why:
+If no such run appears, the dispatch failed. The 07:17 Worker cron tries again; if it fails too, there is no other schedule. To see why:
 
 - Cloudflare dashboard → Workers & Pages → `pedsletter-schedule-trigger` → Logs (Workers Logs, kept 7 days): each cron event with its "dispatched … HTTP 204" line or its error. Settings → Trigger Events → View events lists the last 100 cron events. `$W tail` streams the next ones live.
 - The error names GitHub's answer: `HTTP 401: Bad credentials` (token expired or revoked: renew it); `HTTP 403` or `HTTP 404` (the token lacks Actions write or this repository: create it again as above); `HTTP 422` (the workflow is disabled, or the input changed); `no answer` (GitHub or the network was down); `GITHUB_TOKEN not set` (the secret is missing).

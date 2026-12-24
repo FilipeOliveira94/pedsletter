@@ -18,6 +18,7 @@ Runs the path from a validated edition file to the live site: App PR, auto-merge
 - 2026-12-07: a Cloudflare Worker cron starts the scheduled runs, because GitHub's scheduler started few of them in the F2-09 trial. It dispatches `generate.yml` on `main` at 06:17 and 08:47 Brasília with `trigger=schedule`, which the run guard counts as a scheduled run; GitHub's crons stay as the fallback. Its token is fine-grained, this repository and Actions read and write only, and lives only as a Worker secret. Cost none, on the Workers Free plan ([ADR-005](../decisions/0005-external-schedule-trigger.md), approved 2026-12-09 after its first slot; PDL-117). Operation: [`docs/operations.md`](../operations.md), "External trigger".
 - 2026-12-12: GitHub's crons are removed from `generate.yml`; the Worker is the only schedule (Filipe). Friday 2026-12-11's cron started at 01:31 Brasília on Saturday, the guard took it as a new day, and it published an extra 2026-12-12 edition (App PR #130), deleted in the same PR as the crons.
 - 2026-12-19: the F2-09 trial closes (PDL-42) and ADR-003 is approved (Filipe). The acceptance's "runs on schedule" is met by the Worker's dispatches (ADR-005), which replaced the cron inside `generate.yml`; the workflow's only trigger is `workflow_dispatch`, from the Worker or by hand.
+- 2026-12-24: the backup moves from 08:47 to 07:17 Brasília, and Dependabot to Saturday (Filipe). It takes effect when Filipe deploys the Worker.
 
 ## Reports
 
