@@ -95,12 +95,12 @@ const links = [
     /* More links past the edge: an arrow (::after) sticks to the right edge and
        fades the pills under it. A blank cover (::before) waits over the arrow's
        own place, after the last pill, so the arrow is hidden once the row is
-       scrolled to its end, or when every link fits. */
+       scrolled to its end, or when every link fits. A tap on the arrow does
+       nothing: it must not open the calculator hidden under it. */
     .calc-nav ul::before,
     .calc-nav ul::after {
       flex: none;
       width: var(--fim);
-      pointer-events: none;
     }
     .calc-nav ul::after {
       content: "›";

@@ -872,6 +872,13 @@ describe("the real calculators, from the production build (PDL-61)", () => {
           await page.keyboard.press("Tab");
         }
         assert.ok(!(await row(page)).links.some((l) => l.focused), "Tab leaves the row after the last link");
+        for (const { text } of [...start.links].reverse()) {
+          await page.keyboard.press("Shift+Tab");
+          const now = await row(page);
+          const l = now.links.find((x) => x.focused);
+          assert.equal(l?.text, text);
+          assert.ok(l.left >= now.left - 0.5 && l.right <= now.clear + 0.5, `back to ${text}: ${l.left} to ${l.right}`);
+        }
         await ctx.context.close();
       });
     }
@@ -890,6 +897,10 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     const ctx = await open("imc", { viewport: { width: 360, height: 740 } }, realUrl("imc"));
     const { page } = ctx;
     assert.equal(await arrowShows(page), true);
+    const edge = await page.locator(".calc-nav ul").boundingBox();
+    await page.mouse.click(edge.x + edge.width - 6, edge.y + edge.height / 2);
+    await page.waitForTimeout(200);
+    assert.equal(page.url(), realUrl("imc"), "a tap on the arrow opens nothing");
     const scrollTo = (x) => page.locator(".calc-nav ul").evaluate((ul, left) => (ul.scrollLeft = left), x);
     assert.equal(await scrollTo(90), 90, "with nothing focused, the row stays where it is scrolled");
     assert.equal(await arrowShows(page), true);
