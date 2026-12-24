@@ -47,8 +47,12 @@ export interface ChoiceField<C extends string = string, V extends string = strin
   readonly label: string;
   /** At least two. */
   readonly options: readonly ChoiceOption<V>[];
-  /** The option the form starts on. Only the form uses it: evaluate() refuses a missing choice. */
-  readonly initial: NoInfer<V>;
+  /**
+   * The option the form starts on. Without it the form starts unselected and
+   * asks (PDL-69), for a choice whose wrong option gives a plausible number.
+   * Only the form uses it: evaluate() refuses a missing choice.
+   */
+  readonly initial?: NoInfer<V>;
 }
 
 export interface OutputSpec<O extends string = string> {
@@ -244,7 +248,7 @@ export function defineCalculator<
     const options: readonly ChoiceOption[] = c.options;
     unique(options.map((o) => o.id), `choice "${c.id}" option`, fail, VALUE_ID);
     unique(options.map((o) => o.label), `choice "${c.id}" option label`, fail);
-    if (!options.some((o) => o.id === c.initial)) fail(`choice "${c.id}": initial "${String(c.initial)}" is not one of its options`);
+    if (c.initial !== undefined && !options.some((o) => o.id === c.initial)) fail(`choice "${c.id}": initial "${String(c.initial)}" is not one of its options`);
   }
   for (const f of def.fields) {
     if (!nonEmpty(f.label)) fail(`field "${f.id}": empty label`);

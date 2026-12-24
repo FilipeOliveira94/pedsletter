@@ -15,6 +15,7 @@
 // no typed value anywhere (AGENTS.md §5).
 // A choice, such as the formula (PDL-172), is a native <select> above the
 // fields: radio buttons need a name to work as a group, and nothing here has one.
+// Without an initial option it starts on a prompt that cannot be picked again (PDL-69).
 // The result shows its number large, with the chosen options under it; the values used and the math sit in a
 // closed <details> below it (PDL-61). mount.ts only toggles the region's
 // `hidden`. A full page uses src/layouts/CalculatorPage.astro, which adds the
@@ -42,12 +43,18 @@ const suspended = def.status !== "ativa";
           <div class="calc-campo calc-escolha">
             <label for={`${p}-${c.id}`}>{c.label}</label>
             <select id={`${p}-${c.id}`} autocomplete="off" data-choice={c.id}>
+              {c.initial === undefined && (
+                <option value="" disabled hidden selected>
+                  {messages.choosePrompt}
+                </option>
+              )}
               {c.options.map((o) => (
                 <option value={o.id} selected={o.id === c.initial}>
                   {o.label}
                 </option>
               ))}
             </select>
+            <p class="calc-erro" id={`${p}-${c.id}-msg`} data-role="message" data-for={c.id} hidden />
           </div>
         ))
       }
@@ -172,6 +179,7 @@ const suspended = def.status !== "ativa";
     color: var(--suave);
     pointer-events: none;
   }
+  .calc-escolha select[aria-invalid="true"],
   .calc-entrada input[aria-invalid="true"] {
     border-color: var(--alerta);
     border-width: 2px;

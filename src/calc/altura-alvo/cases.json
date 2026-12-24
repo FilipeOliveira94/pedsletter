@@ -1,0 +1,61 @@
+{
+  "calculator": "altura-alvo",
+  "references": [
+    {
+      "id": "sbp-2023",
+      "citation": "Sociedade Brasileira de Pediatria (SBP), Departamento Científico de Endocrinologia. Avaliação do crescimento: o quê o pediatra precisa saber. Manual de Orientação nº 64, 8 de maio de 2023.",
+      "url": "https://www.sbp.com.br/fileadmin/user_upload/24038c-ManOrient_-_AvalCrescim_o_que_PediatraPrecisaSaber.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "sms-rio-2026",
+      "citation": "Secretaria Municipal de Saúde do Rio de Janeiro. Guia rápido: acompanhamento da criança na APS. 1ª ed. Rio de Janeiro; 2026.",
+      "url": "https://subpav.org/aps/uploads/publico/repositorio/Livro_GuiaRapido-AcompanhamentoDaCriancaNaAPS_PDFDigital_20260807.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "sbp-2016",
+      "citation": "Sociedade Brasileira de Pediatria (SBP), Departamento Científico de Endocrinologia. Crescimento. Atualizado em 20 de outubro de 2016.",
+      "url": "https://www.sbp.com.br/fileadmin/user_upload/2016/09/CrescimentoVe8.pdf",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Menino com pai de 175 cm e mãe de 165 cm",
+      "reference": "sbp-2023",
+      "location": "p. 9, \"Por exemplo: menino cujo pai tenha altura de 175 cm\"",
+      "choices": { "sexo": "menino" },
+      "inputs": { "pai": 175, "mae": 165 },
+      "expected": { "alvo": 176.5, "inferior": 171.5, "superior": 181.5 },
+      "tolerance": { "alvo": 0.05, "inferior": 0.05, "superior": 0.05 }
+    },
+    {
+      "description": "Menino com pai de 184 cm e mãe de 163 cm",
+      "reference": "sms-rio-2026",
+      "location": "p. 55, Quadro 8, exemplo do menino",
+      "choices": { "sexo": "menino" },
+      "inputs": { "pai": 184, "mae": 163 },
+      "expected": { "alvo": 180, "inferior": 175, "superior": 185 },
+      "tolerance": { "alvo": 0.05, "inferior": 0.05, "superior": 0.05 }
+    },
+    {
+      "description": "Menina com pai de 184 cm e mãe de 163 cm",
+      "reference": "sms-rio-2026",
+      "location": "p. 55, Quadro 8, exemplo da menina",
+      "choices": { "sexo": "menina" },
+      "inputs": { "pai": 184, "mae": 163 },
+      "expected": { "alvo": 167, "inferior": 162, "superior": 172 },
+      "tolerance": { "alvo": 0.05, "inferior": 0.05, "superior": 0.05 }
+    },
+    {
+      "description": "Menina com pai de 173 cm e mãe de 160 cm",
+      "reference": "sbp-2016",
+      "location": "p. 1, \"O que é a estatura-alvo ou altura-alvo?\"",
+      "choices": { "sexo": "menina" },
+      "inputs": { "pai": 173, "mae": 160 },
+      "expected": { "alvo": 160, "inferior": 155, "superior": 165 },
+      "tolerance": { "alvo": 0.05, "inferior": 0.05, "superior": 0.05 }
+    }
+  ]
+}
