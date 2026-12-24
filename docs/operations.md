@@ -210,11 +210,44 @@ The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in
 
 1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository, except a comment you publish ("Publish a reader comment").
 2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason names nobody, and a response that holds personal or patient data is deleted ("Reader feedback").
-3. Once the deploy shows the withdrawal, request removal of the URL from Google's results in Search Console (PDL-150 sets this up; until then, the page drops out when Google crawls it again).
-4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404.
+3. Once the deploy shows the withdrawal, request removal of the URL from Google's results ("Request a removal from Google" below).
+4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404. Then request its removal from Google as in step 3.
 5. Last resort, when indexing itself is the problem: set `indexavel` to `false` in `src/config/indexing.json`, put `X-Robots-Tag: noindex, nofollow` back on `/*` in `public/_headers` (`make site-check` fails until both agree), open a PR and merge it. Every page then carries `noindex` and the sitemap is gone.
 
 `noarchive` keeps search engines that cache pages from showing a copy; it does not reach the Wayback Machine or copies made before the withdrawal.
+
+### Request a removal from Google
+
+A removal request hides a page from Google's results, usually within a day, for about six months. It does not take the page down: the `noindex` of a withdrawn edition, or the 404 of a deleted one, is what keeps it out after that. Never block the URL in `robots.txt`, or Google cannot read the `noindex`.
+
+1. Check that the live URL shows "Edição retirada" (withdrawn) or "Página não encontrada" (deleted or rolled back).
+2. In [Search Console](https://search.google.com/search-console), property `pedsletter.com.br`: Removals → **Temporary Removals** → **New Request** → **Temporarily remove URL**.
+3. Enter the edition's exact address, with the final slash: `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`. Keep **Remove this URL only**; the prefix option would hide other pages. Confirm.
+4. Search Google for the edition's title. When the home page's result still shows the withdrawn text, make a second request with **Clear snippet in search** for `https://pedsletter.com.br/`. Never request the removal of the home page itself.
+5. Check the request's status in the same tab the next day.
+
+When the edition comes back, open the request's menu and choose **Cancel request**. Other search engines are not covered: there the page drops out when they crawl it again.
+
+### Set up Search Console
+
+The site is a Domain property, verified by one TXT record in the Cloudflare zone (PDL-150). Follow these steps to set it up again, or from step 3 when Search Console says the verification lapsed.
+
+Keep the TXT value and the Google account's name or address out of files, issues, PRs, logs and agent threads, screenshots included.
+
+1. Cloudflare → zone `pedsletter.com.br` → DNS → Records → **Import and Export** → **Export**. Keep the file outside the repository; it is the backup for step 4.
+2. Search Console → **+ Add property** → Domain property → `pedsletter.com.br`, with no `https://` or `www`.
+3. Choose **Any DNS provider** and record type **TXT**, and copy the value. Do not choose Cloudflare or click **Start verification**: a Cloudflare Pages user reported in 2023 that this automatic path deleted the apex CNAME and took the site down (error 522). Leave the tab open.
+4. Cloudflare → DNS → Records → **Add record**: type TXT, name `@`, the copied value as content, TTL Auto, **Save**. Change nothing else. The CNAME records of the apex and of `www` must still be listed. If one is gone, add it back at once: type CNAME, name `@` or `www`, target `pedsletter.pages.dev`, Proxied.
+5. Check the record without printing its value, then the site:
+
+   ```sh
+   dig +short TXT pedsletter.com.br | grep -c google-site-verification=
+   make domain-check
+   ```
+
+   The first prints 1 (0 means the record is not public yet; wait and repeat), and every probe of the second passes.
+6. Search Console → **Verify**. Keep the record for good: without it, Google ends the ownership after a grace period.
+7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. While it says **Couldn't fetch**, run `make domain-check`, which reads the live sitemap; when it passes, wait a day and submit the same address again.
 
 ## Reader feedback
 
