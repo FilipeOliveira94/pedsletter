@@ -1,6 +1,6 @@
 // Preterm corrected age (PDL-67): the age counted from the date the baby would
 // have completed 40 weeks. It counts days and does not use the shortcut "4 weeks
-// = 1 month", which takes off up to about 10 days too many (Filipe, Q1).
+// = 1 month", which takes off up to 11 days too many (Filipe, Q1).
 //   - From dates, months are calendar months.
 //   - From an age in months and days the calendar is unknown, so a month is
 //     365.25 ÷ 12 = 30.4375 days = 487/16. The math runs in sixteenths of a day,
