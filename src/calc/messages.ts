@@ -23,6 +23,8 @@ export const messages = {
     missing: "Preencha este campo.",
     notChosen: "Escolha uma opção.",
     invalid: "Digite só o número, com vírgula ou ponto para decimais (ex.: 12,5).",
+    missingDate: "Preencha a data completa: dia, mês e ano.",
+    invalidDate: "Data inválida.",
     ambiguous: "Separador ambíguo: use vírgula para decimais (ex.: 3,45) e não use separador de milhar.",
     belowMin: (limit: string) => `Abaixo do mínimo aceito (${limit}).`,
     aboveMax: (limit: string) => `Acima do máximo aceito (${limit}).`,

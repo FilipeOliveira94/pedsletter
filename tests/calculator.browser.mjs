@@ -59,6 +59,25 @@ const REAL = [
     volumes: /\d+ mL\/kg por dia|\d+ mL\/dia/g,
   },
   {
+    id: "idade-corrigida",
+    title: "Idade corrigida do prematuro",
+    chosen: ["Calcular a partir de: Datas"],
+    fill: { semanas: "32", diasGestacao: "0", nascimento: "2026-08-01", avaliacao: "2026-11-01" },
+    outputs: ["1 mês"],
+    inputs: [
+      "Idade gestacional ao nascer: 32 semanas",
+      "Dias além das semanas (0 a 6): 0 dias",
+      "Nascimento: 01/08/2026",
+      "Avaliação: 01/11/2026",
+    ],
+    steps: [
+      "Faltaram para 40 semanas = 280 dias − 224 dias de gestação: 56 dias",
+      "Data em que completaria 40 semanas = nascimento + 56 dias: 26/09/2026",
+      "Dessa data até a avaliação: 36 dias",
+      "Meses completos no calendário: 1 mês",
+    ],
+  },
+  {
     id: "perda-de-peso-rn",
     title: "Perda de peso do recém-nascido",
     // Field id, label, text typed and unit, for a calculator without "peso" and "altura".
@@ -456,8 +475,8 @@ describe("<Calculator> in Chromium", () => {
 
 // PDL-57: no typed value leaves the browser (AGENTS.md §5). The typed values
 // carry marker digits that no fixture text holds, so a leak anywhere shows them.
-// The last two are the chosen option (PDL-172), by id and by label.
-const MARKERS = ["3291", "6017", "gehanGeorge", "Gehan-George", "menina", "Menina"];
+// Also the chosen options (PDL-172, PDL-69), by id and by label, and the dates (PDL-67).
+const MARKERS = ["3291", "6017", "gehanGeorge", "Gehan-George", "2026-03-17", "17/03/2026", "2026-11-29", "29/11/2026", "menina", "Menina"];
 const A = "187,3291";
 const B = "54,6017";
 const LOW_A = "5,3291"; // inside the hard limits, below the plausible range: asks for confirmation
@@ -733,6 +752,12 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     if (altura !== undefined) await typeIn(page, "altura", altura);
     await page.keyboard.press("Enter");
   };
+  /** Fills the fields by id, a date as ISO text, and submits by keyboard. */
+  const enter = async (page, values) => {
+    for (const [f, v] of Object.entries(values)) await field(page, f).fill(v);
+    await tabTo(page, 'button[type="submit"]');
+    await page.keyboard.press("Enter");
+  };
   /** Types each [field, text] and submits. */
   const typedIn = async (page, pairs) => {
     for (const [f, text] of pairs) await typeIn(page, f, text);
@@ -751,7 +776,8 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.deepEqual(hrefs.sort(), PAGES.map((c) => `/calculadoras/${c.id}/`).sort());
       assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]').allInnerTexts(), ["IMC"]);
       // On the left of the calculator on a desktop, above it on a phone.
-      const nav = await page.locator(".calc-nav").boundingBox();
+      // By its name, which a phone keeps for screen readers only.
+      const nav = await page.getByRole("navigation", { name: "Calculadoras", exact: true }).boundingBox();
       const calc = await root$(page, "imc").boundingBox();
       if (viewport.width > 960) assert.ok(nav.x + nav.width <= calc.x);
       else assert.ok(nav.y + nav.height <= calc.y);
@@ -802,15 +828,16 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       test(`${c.id}: the published example gives the printed result and passes axe (${colorScheme})`, async () => {
         const ctx = await open(c.id, { colorScheme }, realUrl(c.id));
         const { page } = ctx;
-        if (c.fields) await typedIn(page, c.fields.map(([id, , text]) => [id, text]));
+        if (c.fill) await enter(page, c.fill);
+        else if (c.fields) await typedIn(page, c.fields.map(([id, , text]) => [id, text]));
         else await typed(page, c.peso, c.altura);
         assert.equal(await hidden(page, c.id, "result"), false);
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
         assert.deepEqual(await texts(page, c.id, "inputs"), [
           ...(c.chosen ?? []),
-          ...(c.fields
-            ? c.fields.map(([, label, text, unit]) => `${label}: ${text} ${unit}`)
-            : [`Peso: ${c.peso} kg`, ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`])]),
+          ...(c.inputs ??
+            c.fields?.map(([, label, text, unit]) => `${label}: ${text} ${unit}`) ??
+            [`Peso: ${c.peso} kg`, ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`])]),
         ]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
         assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
@@ -1055,6 +1082,199 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
     assert.deepEqual(report, CLEAN);
     await ctx.context.close();
+  });
+
+  // PDL-67: the corrected age page.
+  const IC = "idade-corrigida";
+  const statusOf = (page) => root$(page, IC).locator('[data-role="status"]').textContent();
+  const BY_AGE = "Idade em meses e dias";
+  const PAST_TWO =
+    "Mais de 2 anos de idade cronológica: a Caderneta da Criança usa a idade corrigida só até 2 anos, ou até 3 anos para quem nasceu com menos de 28 semanas.";
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${IC}: from an age, its published case; the alert after 2 years; each kind of refusal (${colorScheme})`, async () => {
+      const ctx = await open(IC, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(IC));
+      const { page } = ctx;
+      const visible = async () => page.locator("[data-field-box]:visible").evaluateAll((all) => all.map((b) => b.dataset.fieldBox));
+      assert.deepEqual(await visible(), ["semanas", "diasGestacao", "nascimento", "avaliacao"]);
+      await pick(page, "modo", BY_AGE);
+      assert.deepEqual(await visible(), ["semanas", "diasGestacao", "meses", "dias"]);
+
+      // Caderneta da Criança 2025, p. 90.
+      await enter(page, { semanas: "28", diasGestacao: "0", meses: "6", dias: "0" });
+      assert.deepEqual(await texts(page, IC, "outputs"), ["3 meses"]);
+      const note = "Cerca de 3 meses e 7 dias. Com as datas, a conta é exata.";
+      assert.deepEqual(await texts(page, IC, "notes"), [note]);
+      assert.equal(await root$(page, IC).locator('[data-role="notes"] li').isVisible(), true);
+      assert.equal(await statusOf(page), `Resultado: Idade corrigida (meses completos) 3 meses; Calcular a partir de: ${BY_AGE}. ${note}`);
+      assert.deepEqual(await axe(page), []);
+
+      await enter(page, { semanas: "32", meses: "30" });
+      assert.deepEqual(await texts(page, IC, "outputs"), ["28 meses"]);
+      assert.deepEqual(await texts(page, IC, "notes"), ["Cerca de 28 meses e 4 dias. Com as datas, a conta é exata.", PAST_TWO]);
+      assert.deepEqual(await axe(page), []);
+
+      const eve = "Ainda não completou 40 semanas. Idade pós-menstrual: 35 semanas e 0 dias.";
+      for (const [values, f, text] of [
+        [{ semanas: "28,5", meses: "6" }, "semanas", "Use só números inteiros. Ex.: 28 semanas e 5 dias, não 28,5."],
+        [{ semanas: "37" }, "semanas", "Acima do máximo aceito (36 semanas). A idade corrigida é só para quem nasceu antes de 37 semanas. Digite semanas completas e use o campo de dias."],
+        [{ semanas: "32", meses: "4", dias: "31" }, "dias", "Com meses, use de 0 a 30 dias. Se só souber os dias de vida, deixe 0 em meses."],
+        [{ meses: "36", dias: "1" }, "dias", "A idade corrigida é usada no máximo até 3 anos (36 meses) de idade cronológica."],
+        [{ meses: "0", dias: "21" }, "dias", eve],
+      ]) {
+        await enter(page, values);
+        assert.equal(await hidden(page, IC, "result"), true, text);
+        assert.equal(await message(page, IC, f), text);
+        assert.equal(await field(page, f).getAttribute("aria-invalid"), "true");
+        assert.equal(await field(page, f).evaluate((n) => n === document.activeElement), true);
+        assert.ok((await statusOf(page)).startsWith("1 campo precisa de correção."), text);
+        assert.deepEqual(await axe(page), [], text);
+      }
+      // The reason is announced too, since focus may already be in the field.
+      assert.equal(await statusOf(page), `1 campo precisa de correção. ${eve}`);
+
+      // Changing the option clears the error of a field it hides.
+      await pick(page, "modo", "Datas");
+      assert.equal(await message(page, IC, "dias"), "");
+      await pick(page, "modo", BY_AGE);
+      assert.equal(await field(page, "dias").getAttribute("aria-invalid"), null);
+
+      await enter(page, { semanas: "22", meses: "12", dias: "0" });
+      assert.deepEqual(await texts(page, IC, "warnings"), [
+        "Idade gestacional ao nascer: 22 semanas está fora da faixa usual (23 semanas a 36 semanas). Confira o valor.",
+      ]);
+      await page.keyboard.press("Enter");
+      assert.equal(await hidden(page, IC, "result"), false);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${IC}: an empty or impossible date, an assessment before birth or before 40 weeks give no result`, async () => {
+    const ctx = await open(IC, {}, realUrl(IC));
+    const { page } = ctx;
+    await enter(page, { semanas: "32", diasGestacao: "0", avaliacao: "2026-11-01" });
+    assert.equal(await message(page, IC, "nascimento"), "Preencha a data completa: dia, mês e ano.");
+    assert.equal(await hidden(page, IC, "result"), true);
+    for (const [values, text] of [
+      [{ nascimento: "2026-11-02" }, "A avaliação está antes do nascimento."],
+      [{ nascimento: "2026-08-01", avaliacao: "2026-08-22" }, "Ainda não completou 40 semanas. Idade pós-menstrual: 35 semanas e 0 dias."],
+      [{ nascimento: "2023-08-01", avaliacao: "2026-08-02" }, "A idade corrigida é usada no máximo até 3 anos (36 meses) de idade cronológica."],
+    ]) {
+      await enter(page, values);
+      assert.equal(await hidden(page, IC, "result"), true, text);
+      assert.equal(await message(page, IC, "avaliacao"), text);
+    }
+    assert.deepEqual(await axe(page), []);
+    // The reason comes from several values, so a change in any of them clears it.
+    const postmenstrual = { semanas: "32", nascimento: "2026-08-01", avaliacao: "2026-08-22" };
+    for (const [f, v] of [["semanas", "24"], ["diasGestacao", "3"], ["nascimento", "2026-01-01"], ["avaliacao", "2026-08-23"]]) {
+      await enter(page, { diasGestacao: "0", ...postmenstrual });
+      assert.match(await message(page, IC, "avaliacao"), /35 semanas e 0 dias/);
+      await field(page, f).fill(v);
+      assert.equal(await message(page, IC, "avaliacao"), "", f);
+      assert.equal(await field(page, "avaliacao").getAttribute("aria-invalid"), null, f);
+    }
+    await enter(page, { diasGestacao: "0", ...postmenstrual });
+    await pick(page, "modo", BY_AGE);
+    await pick(page, "modo", "Datas");
+    assert.equal(await message(page, IC, "avaliacao"), "");
+    // A field's own limit does not depend on the others, so it stays until that field changes.
+    await enter(page, { semanas: "37" });
+    await field(page, "nascimento").fill("2026-01-01");
+    assert.match(await message(page, IC, "semanas"), /^Acima do máximo aceito/);
+    await field(page, "semanas").fill("32");
+    // A corrected date clears the error and gives the result.
+    await enter(page, { nascimento: "2026-01-01", avaliacao: "2026-12-26" });
+    assert.deepEqual(await texts(page, IC, "outputs"), ["10 meses"]);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test(`${IC}: the assessment starts on the device's own date, near midnight too, and the birth date is typed by keyboard`, async () => {
+    // 01:30 on the 25th in UTC is still the 24th in Brasília.
+    const context = await browser.newContext({ locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-12-25T01:30:00Z"));
+    await page.goto(realUrl(IC));
+    assert.equal(await field(page, "avaliacao").inputValue(), "2026-12-24");
+    assert.equal(await field(page, "nascimento").inputValue(), "");
+    await tabTo(page, 'input[data-field="semanas"]');
+    await page.keyboard.type("30");
+    await tabTo(page, 'input[data-field="diasGestacao"]');
+    await page.keyboard.type("0");
+    await tabTo(page, 'input[data-field="nascimento"]');
+    // The same digits for day and month, so the browser's date order does not matter.
+    await page.keyboard.type("06062026");
+    assert.equal(await field(page, "nascimento").inputValue(), "2026-06-06");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await texts(page, IC, "outputs"), ["4 meses"]);
+    await context.close();
+  });
+
+  test(`${IC}: the form fits a phone's first screen, with labels tied to each field`, async () => {
+    const ctx = await open(IC, { viewport: { width: 360, height: 800 } }, realUrl(IC));
+    const { page } = ctx;
+    for (const name of ["Datas", BY_AGE]) {
+      await pick(page, "modo", name);
+      const button = await page.locator('button[type="submit"]').boundingBox();
+      assert.ok(button.y + button.height <= 800, `${name}: submit button ends at ${button.y + button.height}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      for (const box of await page.locator("[data-field-box]:visible input").all()) assert.ok((await box.boundingBox()).height >= 44);
+    }
+    // The two dates sit side by side, aligned, and the label names each one.
+    await pick(page, "modo", "Datas");
+    const [birth, on] = await Promise.all(["Nascimento", "Avaliação"].map((l) => page.getByLabel(l, { exact: true }).boundingBox()));
+    assert.ok(birth.y === on.y && birth.x + birth.width <= on.x);
+    await ctx.context.close();
+  });
+
+  test(`${IC}: no typed date leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(IC));
+    const { page } = ctx;
+    await enter(page, { semanas: "30", diasGestacao: "5", nascimento: "2026-03-17", avaliacao: "2026-11-29" });
+    assert.equal(await hidden(page, IC, "result"), false);
+    await enter(page, { avaliacao: "2026-03-18" }); // before 40 weeks: refused
+    assert.equal(await hidden(page, IC, "result"), true);
+    await enter(page, { avaliacao: "2026-11-29" });
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await field(page, "nascimento").inputValue(), "");
+    assert.equal(await field(page, "semanas").inputValue(), "");
+    assert.notEqual(await field(page, "avaliacao").inputValue(), "2026-11-29");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  test("positive control: a request carrying a typed date is recorded", async () => {
+    const ctx = await openPrivate(realUrl(IC));
+    const { page } = ctx;
+    await field(page, "nascimento").fill("2026-03-17");
+    const sent = page.waitForRequest(/x\.png/);
+    await page.evaluate(() => {
+      window.__img = new Image();
+      window.__img.src = `/x.png?d=${document.querySelector('input[data-field="nascimento"]').value}`;
+    });
+    await sent;
+    assert.deepEqual((await privacyReport(ctx)).markers, ["2026-03-17"]);
+    await ctx.context.close();
+  });
+
+  test(`${IC}: the page says until when to correct, by which source, and what an age in months costs`, () => {
+    const text = readFileSync(join(prod, "calculadoras", IC, "index.html"), "utf8").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const sentence of [
+      "Idade corrigida = idade cronológica − (40 semanas − idade gestacional ao nascer).",
+      "a Caderneta da Criança usa a idade corrigida até 2 anos de idade cronológica, ou até 3 anos para quem nasceu com menos de 28 semanas.",
+      "A AAP usa o termo até 3 anos.",
+      "4 semanas valem 1 mês.",
+      "o resultado pode ficar até 3 dias distante do calendário",
+      "As vacinas seguem a idade cronológica, e não a corrigida",
+    ]) {
+      assert.ok(text.includes(sentence), sentence);
+    }
   });
 
   // PDL-172: the choice of formula on the production page.

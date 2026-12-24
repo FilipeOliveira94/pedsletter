@@ -66,6 +66,19 @@ const { atual } = Astro.props;
     color: var(--artigo);
     font-weight: 600;
   }
+  /* On a phone the title gives its space to the form (five calculators take four
+     rows). It stays the name of the nav for screen readers. */
+  @media (max-width: 30rem) {
+    .calc-nav-titulo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
   @media (min-width: 60rem) {
     .calc-nav {
       position: sticky;
