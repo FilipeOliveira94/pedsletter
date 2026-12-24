@@ -263,7 +263,8 @@ class Comentarios(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / NAME
             for block, why in (("artigos:\n- comentarios:\n  - texto: Segredo um\n  comentarios:\n  - texto: b", "line 5: the same key twice"),
-                               ("artigos:\n- texto: Segredo: um", "line 3: mapping values")):
+                               ("artigos:\n- texto: Segredo: um", "line 3: "),
+                               ("artigos:\n- texto: *Segredo da Silva*", "line 3: "), ("artigos:\n- texto: !Segredo x", "line 3: ")):
                 path.write_text(f"---\n{block}\n---\n", encoding="utf-8")
                 got, problem = vp.read_frontmatter(path)
                 self.assertIsNone(got)

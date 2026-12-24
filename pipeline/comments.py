@@ -53,28 +53,40 @@ DATE = re.compile(
     rf"|{_M}\s*([./\-⁄∕])\s*{_D}\s*\2\s*[0-9]{{4}}|[0-9]{{4}}\s*([./\-⁄∕])\s*{_M}\s*\3\s*{_D})(?![0-9])"
     rf"|(?<![0-9]){_D}\.?[º°ªo]?(?:\s*de\s+|[\s/.\-]*){_MONTH}"
     r"|(?<![0-9/])[0-3]?[0-9]/0[1-9](?![0-9/])"
-    rf"|\bdia\s+{_D}/{_M}(?![0-9/])",
+    r"|(?<![0-9/])(?:1[3-9]|2[0-9]|3[01])/1[0-2](?![0-9/])"
+    # "em 12/3" is a day; "em 2/3 dos pacientes" is a share.
+    rf"|\b(?:em|dia|desde|até|entre)\s+{_D}/{_M}(?![0-9/])"
+    r"(?!\s+(?:d[aeo]s?\b|casos|pacientes|crianças|lactentes|estudos|serviços|mmhg|cmhg))",
     re.IGNORECASE)
+PRESSURE = re.compile(r"\b(?:PA|press[ãa]o(?:\s+arterial)?)\s+(?:(?:de|em|era|é)\s+)?[0-9]{1,3}\s*/\s*[0-9]{1,3}(?![0-9/])", re.IGNORECASE)
 # Digits joined by separators a phone or a document uses. It counts from eight digits up when one
 # group has four, so blood pressures and short ranges pass; a year range, round numbers and dotted
 # thousands are plain numbers.
 RUN = re.compile(r"[0-9](?:[\s.()/\-]{0,3}[0-9])+")
 _THOUSANDS = r"[1-9][0-9]{0,2}(?:[. ][0-9]{3})+"
 _YEAR = r"(?:19|20)[0-9]{2}"
-PLAIN_RUN = re.compile(rf"{_THOUSANDS}(?:\s*[-/]\s*{_THOUSANDS})?|{_YEAR}\s*[-/]\s*{_YEAR}|[0-9]{{2}}[05]0\s*-\s*[0-9]{{2}}[05]0")
+PLAIN_RUN = re.compile(rf"{_THOUSANDS}(?:\s*[-/]\s*{_THOUSANDS})?|{_YEAR}\s*[-/]\s*{_YEAR}")
+# "1500-2500 casos", but not "Ligue 3050-4000".
+ROUND_RANGE = re.compile(r"[0-9]{2}[05]0\s*-\s*[0-9]{2}[05]0(?=\s*(?:g\b|[^\W\d_]{4,}))")
 DOCUMENT = re.compile(r"(?<![0-9.,])(?:[0-9]{7,}|[0-9]{3}[. ]?[0-9]{3}[. ]?[0-9]{3}\s*[-/ ]\s*[0-9]{2}"
                       r"|[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}-[0-9Xx]|[0-9]{2}\.?[0-9]{3}-[0-9]{3})(?![0-9])")
-PATIENT = (r"menin[oa]|garot[oa]|paciente|crianca|lactente|bebe|adolescente|escolar|filh[oa]|net[oa]|sobrinh[oa]"
-           r"|gestante|mae|rn|recem-nascid[oa]|neonato")
-AGE = re.compile(
-    rf"\b(?:{PATIENT})[\s,(]+(?:(?:de|com|do|da|sexo|masculino|feminino|cerca|quase|apenas|so)[\s,(]+){{0,4}}"
-    r"[0-9]+(?:[.,][0-9]+)?\s*(?:(?:anos?|mes|meses|semanas?|dias?)\b|[am](?=[,.;)]|$))"
-    r"(?!\s+a\s+[0-9]|\s+de\s+(?!idade\b|vida\b))")
+PATIENT = (r"menin[oa]|garot[oa]|paciente|crianca|lactente|bebe|adolescente|escolar|filh[oa]|net[oa]|sobrinh[oa]|jovem|rapaz|moca"
+           r"|gemeos|gemeas|gestante|mae|rn|recem-nascid[oa]|neonato|caso")
+# What stands between the person and the age, and what makes the number a time or a group instead.
+AGE_LINKS = r"de|com|do|da|sexo|masculin[oa]|feminin[oa]|cerca|quase|apenas|so|hoje|agora|tem|tinha|fez|completou|meus?|minhas?|ja"
+NOT_AN_AGE = "".join(rf"(?<!\b{w}\s)" for w in ("ha", "por", "em", "a", "ate", "ou", "durante", "apos", "cada", "ultimos", "proximos",
+                                                "primeiros", "menos de", "menor de", "mais de", "maior de", "acima de", "abaixo de",
+                                                "partir de"))
+NOT_AN_AGE_AFTER = r"(?!\s+(?:a\s+[0-9]|depois|antes|apos|atras|de\s+(?!idade\b|vida\b)))"
 PER_KILO = re.compile(r"[0-9]\s*(?:/|por)\s*(?:kg|quilos?)\b", re.IGNORECASE)
+# After a weight in grams: "500 g de ceftriaxona" and "400 gramas por dia" are doses all the same.
+GIVEN = re.compile(r"\s*(?:/|de\s+(?!peso|idade|nascimento)|por\s+(?:dia|dose|kg|quilo)|ao\s+dia)", re.IGNORECASE)
 WEIGHT = re.compile(rf"(?:([1-9][0-9]*|{_THOUSANDS})\s*(?:-|a|até)\s*)?([1-9][0-9]*|{_THOUSANDS})\s*(?:g|gramas)", re.IGNORECASE)
 MIN_WEIGHT_G = 400
-LINK = re.compile(r"[a-z][a-z0-9+.\-]*://|\bwww\.|@|\]\s*[(\[:]|\b(?:mailto|javascript):"
-                  r"|[^\W_][\w\-]+\.[^\W\d_]{2,}", re.IGNORECASE)
+LINK = re.compile(r"[a-z][a-z0-9+.\-]*://|\bwww\.|@|\]\s*[(\[:]|\b(?:mailto|javascript):|[^\W_][\w\-]+\.[^\W\d_]{2,}"
+                  r"|(?<![\w.])[^\W_]\.(?:me|co|com|br|net|org|io|ly|gl|app)\b|\barroba\b|\bponto\s+com\b|\w_\w"
+                  r"|\b(?:insta(?:gram)?|face(?:book)?|twitter|tiktok|telegram|linkedin|youtube|whats(?:app)?|zap)\s*(?:[:=]|é\b)\s*[^\W\d]"
+                  r"|\big\s*:\s*[^\W\d]", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_][\w'’\-]*")
 ACRONYM = re.compile(r"[A-ZÀ-ÖØ-Þ]{2,5}[0-9]*s?(?:-?[0-9]+[A-Z]?[0-9]*)?")
 # "H5N1", "IgE", "SpO2", "HbA1c": no name is written so.
@@ -86,8 +98,12 @@ LETTER_HEAD = re.compile(r"\b(?:vitaminas?|hepatites?|influenza|grupo|tipo|class
 BIG_NUMERALS = ("cem", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
                 "oitocentos", "novecentos", "mil")
 GRAMS = "gramas?"
-CLINICAL_SUFFIX = re.compile(r"[^\W\d_]{4,}(?:ite|ose|emia|patia|oma)s?", re.IGNORECASE)
-ADJECTIVE = re.compile(r"[\w\-]{2,}(?:ic[ao]|al|ar|[óo]ri[ao]|iv[ao]|os[ao]|ante|ente|ad[ao]|id[ao]|ável|ível)s?", re.IGNORECASE)
+CLINICAL_SUFFIX = re.compile(r"[^\W\d_]{4,}(?:ite|ose|emia|patia|oma|v[ií]rus|virose|mabe|cilina|micina|xacino|azol|olona|sona|prazol|statina|terapia)s?", re.IGNORECASE)
+# A term with its letters apart: "A B C" is read as "ABC" too.
+SPACED = re.compile(r"(?<![^\W_])(?:[^\W\d_][\s.\-]+){2,}[^\W\d_](?![^\W_])")
+# "unidades" of a hospital, not of insulin.
+WARDS = (r"(?:neonata|basica|intensiva|hospital|pediatr|publica|privada|movei|do sus|da rede"
+         r"|de (?:saude|terapia|internacao|atend|pronto|cuidad|emerg|urg|referencia))")
 OPENERS = " \t\"'“”‘’«»()[]-*_…"
 
 
@@ -110,9 +126,13 @@ class CommentCheck:
     dose: re.Pattern[str]
     quantity: re.Pattern[str]
     label: re.Pattern[str]
+    label_apart: re.Pattern[str]
+    age: re.Pattern[str]
+    day_in_words: re.Pattern[str]
     state_number: re.Pattern[str]
     listed: re.Pattern[str]
     clinical: re.Pattern[str]
+    heads: frozenset[str]
     closings: frozenset[str]
     terms: ac.Rules
 
@@ -122,17 +142,31 @@ class CommentCheck:
         terms = json.loads(ac.CONFIG.read_text(encoding="utf-8"))["terms"]
         units, states = _any(map(bare, cfg["unidades"])), _any(cfg["ufs"])
         numerals = list(map(bare, cfg["numerais"]))
+        number = rf"(?:[0-9]+(?:[.,][0-9]+)?|(?:{_any(numerals)}))"
+        labels = _any(map(bare, cfg["rotulosSensiveis"]))
+        heads = cfg["termosClinicos"]
         small = _any(n for n in numerals if n not in BIG_NUMERALS)
         return cls(
             dose=gt.load_dose(),
             # Digits before "gramas" are in the dose patterns; "mil gramas" is a weight.
-            quantity=re.compile(rf"(?:(?:\b(?:{_any(numerals)})|[0-9])[\s)]*(?:{units})|\b(?:{small})\s+{GRAMS})(?![^\W_])"
-                                r"(?!\s*(?:/|por)\s*[dm]?l\b)"),
-            label=re.compile(rf"\b(?:{_any(map(bare, cfg['rotulosSensiveis']))})\b[^\w]*"
-                             rf"(?:(?:n|no|numero|do sus|sus|{_any(map(bare, cfg['ufs']))})\b[^\w]*){{0,3}}[0-9]"),
-            state_number=re.compile(rf"[0-9]{{3,}}\s*[-/]\s*(?:{states})\b|\b(?:{states})\s*[-/]?\s*[0-9]{{5,}}"),
-            listed=re.compile(rf"(?<![\w\-])(?:{_any(cfg['palavras'] + cfg['doencas'])})(?![\w])", re.IGNORECASE),
-            clinical=re.compile(rf"\b(?:{_any(cfg['termosClinicos'])})(?:\s+de)?\s+$", re.IGNORECASE),
+            # Digits before "gramas" are in the dose patterns; "mil gramas" is a weight.
+            quantity=re.compile(
+                rf"(?:(?:\b(?:{_any(numerals)}|metade|terco|quarto)|[0-9])[\s)\-]*(?:(?:de|do|da|ou mais|ou menos|e meio|e meia)\s+)?(?:{units})"
+                rf"|\b(?:{small})\s+{GRAMS}|(?:\b(?:{_any(numerals)})|[0-9])[\s\-]*unidades(?!\s+{WARDS}))(?![^\W_])"
+                r"(?!\s*(?:/|por)\s*[dm]?l\b)"),
+            label=re.compile(rf"\b(?:{labels})\b[^\w]*(?:(?:n|no|numero|do sus|sus|{_any(map(bare, cfg['ufs']))})\b[^\w]*){{0,3}}[0-9]"),
+            # Further apart, only a number that is not a year nor a count ("registro com 12345 pacientes").
+            label_apart=re.compile(rf"\b(?:{labels})\b[^.!?;]{{0,30}}?(?<![0-9.,])(?!{_YEAR}(?![0-9]))[0-9]{{3,}}(?![0-9])(?!\s+[a-z]{{4,}}s\b)"),
+            state_number=re.compile(rf"[0-9]{{3,}}\s*[-/]\s*(?:{states})\b|\b(?:{states})\s*[-/]?\s*[0-9]{{5,}}"
+                                    rf"|(?<![0-9.,])(?!{_YEAR}\s)[0-9]{{4,}}\s+(?:{states})\b"),
+            age=re.compile(
+                rf"\b(?:{PATIENT})\b(?:[\s,(]+(?:(?:{AGE_LINKS})[\s,(]+){{0,5}}{number}\s*(?:(?:anos?|mes|meses|semanas?|dias?)\b|[am](?=[,.;)]|$))"
+                rf"|[^.!?;]{{0,30}}?\b{NOT_AN_AGE}{number}\s*(?:anos?|(?:mes|meses|dias)\s+de\s+(?:idade|vida))\b){NOT_AN_AGE_AFTER}"),
+            day_in_words=re.compile(rf"\b(?:{_any(numerals)}|primeiro)\s+de\s+{_MONTH}"),
+            listed=re.compile(rf"(?<![\w\-])(?:{_any(cfg['palavras'] + cfg['doencas'] + cfg['vocabulario'])})(?![\w])", re.IGNORECASE),
+            # "que mal Vicente" is not a disease.
+            clinical=re.compile(rf"\b(?:(?:{_any(h for h in heads if h != 'mal')})(?:\s+de)?|mal\s+de)\s+$", re.IGNORECASE),
+            heads=frozenset(map(bare, heads)),
             closings=frozenset(map(bare, cfg["fechos"])),
             terms=ac.Rules(terms=tuple(ac.compile_term(t) for t in terms), names=()),
         )
@@ -146,28 +180,31 @@ class CommentCheck:
         plain = " ".join(gt.normalized(text).translate(_DASHES).split())
         if LINK.search(plain):
             return "link or contact"
-        if ac.scan_text(text, "comment", self.terms) or ac.scan_text(plain, "comment", self.terms):
+        joined = SPACED.sub(lambda m: re.sub(r"[\s.\-]", "", m[0]), plain)
+        if any(ac.scan_text(t, "comment", self.terms) for t in (text, plain, joined)):
             return "authorship term"
-        if self._dose(plain):
-            return "dose"
         if why := self._sensitive_number(plain):
             return why
+        if self._dose(plain):
+            return "dose"
         if n := self.name_like(plain, item_text):
             return f"{n} name-like word(s)"
         return None
 
     def _dose(self, plain: str) -> bool:
-        return (any(not _is_weight(m[0]) for m in self.dose.finditer(plain))
+        return (any(not _is_weight(m[0]) or GIVEN.match(plain, m.end()) for m in self.dose.finditer(plain))
                 or bool(self.quantity.search(bare(plain)) or PER_KILO.search(plain)))
 
     def _sensitive_number(self, plain: str) -> str | None:
-        if DATE.search(plain):
+        low = bare(plain)
+        if DATE.search(PRESSURE.sub(" ", plain)) or self.day_in_words.search(low):
             return "date with its day"
-        if AGE.search(bare(plain)):
+        if self.age.search(low):
             return "a patient's age"
-        if self.label.search(bare(plain)) or self.state_number.search(plain) or DOCUMENT.search(plain):
+        if any(p.search(low) for p in (self.label, self.label_apart)) or self.state_number.search(plain) or DOCUMENT.search(plain):
             return "document, record or contact number"
         if any(len(re.sub(r"\D", "", m[0])) >= 8 and re.search("[0-9]{4}", m[0]) and not PLAIN_RUN.fullmatch(m[0])
+               and not ((r := ROUND_RANGE.match(plain, m.start())) and r.end() == m.end())
                for m in RUN.finditer(plain)):
             return "document, record or contact number"
         return None
@@ -178,13 +215,10 @@ class CommentCheck:
         listed = [m.span() for m in self.listed.finditer(plain)]
         words = list(WORD.finditer(plain))
         found = 0
-        chain = -1  # where a disease's name ends so far: "Doença" goes on with "Renal Crônica"
         for i, m in enumerate(words):
             w, before, after = m[0], plain[:m.start()], plain[m.end():]
-            if self.clinical.search(f"{w} ") or (
-                    w[0].isupper() and chain >= 0 and plain[chain:m.start()].isspace() and ADJECTIVE.fullmatch(w)):
-                chain = m.end()
-            elif not w[0].isupper() or w in known or any(a <= m.start() and m.end() <= b for a, b in listed):
+            if (not w[0].isupper() or w in known or bare(w) in self.heads
+                    or any(a <= m.start() and m.end() <= b for a, b in listed)):
                 continue
             elif CLINICAL_SUFFIX.fullmatch(w) or MARKER.fullmatch(w) or self.clinical.search(before):
                 continue
@@ -228,5 +262,6 @@ class CommentCheck:
         return bare(last[0]) not in ABBREVIATIONS and not (letter and self._initial(head[:-1].removesuffix(last[0]), "."))
 
     def _signs(self, word: str, before: str, after: str) -> bool:
-        """Whether a lone capitalized word closes the comment, as a signature does."""
-        return bool(before.strip(OPENERS)) and not after.strip(OPENERS + ".!?") and bare(word) not in self.closings
+        """Whether the word closes the comment as a signature does: alone, or as in "Maria, SP"."""
+        alone = not after.strip(OPENERS + ".!?") or re.fullmatch(r"\s*,\s*[^\W\d_]+(?:\s+[^\W\d_]+)?[\s.!]*", after)
+        return bool(before.strip(OPENERS)) and bool(alone) and bare(word) not in self.closings

@@ -334,6 +334,9 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
     return errors
 
 
+TWICE = "the same key twice"
+
+
 class _Loader(yaml.SafeLoader):
     """The safe loader, but a repeated key is an error."""
 
@@ -343,7 +346,7 @@ class _Loader(yaml.SafeLoader):
             if not isinstance(key, yaml.ScalarNode):
                 continue
             if key.value in seen:
-                raise yaml.constructor.ConstructorError(None, None, "the same key twice", key.start_mark)
+                raise yaml.constructor.ConstructorError(None, None, TWICE, key.start_mark)
             seen.add(key.value)
         return super().construct_mapping(node, deep)
 
@@ -360,10 +363,11 @@ def read_frontmatter(path: Path) -> tuple[object, str | None]:
     try:
         return yaml.load(block.group(1), Loader=_Loader), None  # a SafeLoader
     except yaml.YAMLError as exc:
-        # str(exc) quotes the line, which could be a reader's comment (PDL-160).
+        # The library's message can quote the line, which could be a reader's comment (PDL-160).
         mark = getattr(exc, "problem_mark", None)
         where = f"line {mark.line + 2}: " if mark else ""
-        return None, f"{path.name}: frontmatter is not valid YAML: {where}{getattr(exc, 'problem', None) or 'unreadable'}"
+        why = TWICE if getattr(exc, "problem", None) == TWICE else "check the quotes, the colons and the indentation"
+        return None, f"{path.name}: frontmatter is not valid YAML: {where}{why}"
 
 
 def validate_file(path: Path, posts: dict, sources: dict) -> list[str]:
