@@ -73,20 +73,27 @@ test("no floating-point error shows: two-decimal heights match integer arithmeti
     const tenths = Math.floor((n + 10) / 20);
     return `${Math.floor(tenths / 10)},${tenths % 10} cm`;
   };
-  let pairs = 0;
-  // Steps of 0.31 and 0.37 cm are coprime with 100, so every pair of last digits comes up.
-  for (let pai = 10000; pai <= 25000; pai += 31) {
-    for (let mae = 10000; mae <= 25000; mae += 37) {
-      const sexo = pairs % 2 === 0 ? "menino" : "menina";
-      const n = pai + mae + (sexo === "menino" ? 1300 : -1300);
-      const got = shown(sexo, pai / 100, mae / 100);
-      if (got[0] !== text(n) || got[1] !== text(n - 1000) || got[2] !== text(n + 1000)) {
-        assert.fail(`${sexo} ${pai / 100} ${mae / 100}: ${got}`);
+  const plain = (n) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+  const digits = [new Set(), new Set()];
+  const caught = { menino: 0, menina: 0 };
+  // Steps of 1.51 and 1.49 cm, coprime with 100, so the last two digits of each height all come up.
+  for (let pai = 10000; pai <= 25000; pai += 151) {
+    for (let mae = 10000; mae <= 25000; mae += 149) {
+      digits[0].add(pai % 100);
+      digits[1].add(mae % 100);
+      for (const [sexo, adjustment] of [["menino", 13], ["menina", -13]]) {
+        const n = pai + mae + adjustment * 100;
+        const got = shown(sexo, pai / 100, mae / 100);
+        if (got[0] !== text(n) || got[1] !== text(n - 1000) || got[2] !== text(n + 1000)) {
+          assert.fail(`${sexo} ${pai / 100} ${mae / 100}: ${got}`);
+        }
+        if (`${plain((pai / 100 + mae / 100 + adjustment) / 2)} cm` !== text(n)) caught[sexo] += 1;
       }
-      pairs += 1;
     }
   }
-  assert.ok(pairs > 190_000, String(pairs));
+  assert.deepEqual(digits.map((d) => d.size), [100, 100]);
+  // The sweep holds pairs that plain floating point gets wrong, so it can fail.
+  assert.ok(caught.menino > 0 && caught.menina > 0, JSON.stringify(caught));
   // Pairs that plain floating point rounds the wrong way, for both sexes.
   assert.equal(shown("menino", 150.07, 152.23)[0], "157,7 cm");
   assert.equal(shown("menina", 150.07, 152.23)[0], "144,7 cm");
