@@ -27,6 +27,11 @@ function shown(value: number, unit: Unit): string {
   return `${text} ${unit}`;
 }
 
+/** The form's message, then the definition's own alert for that limit, if any (PDL-58). */
+function withNote(text: string, note: string | undefined): string {
+  return note ? `${text} ${note}` : text;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -178,8 +183,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
 
   const errorText = (e: FieldError<F>): string => {
     const f = fieldOf(e.field);
-    if (e.reason === "belowMin") return messages.field.belowMin(shown(e.limit!, f.unit));
-    if (e.reason === "aboveMax") return messages.field.aboveMax(shown(e.limit!, f.unit));
+    if (e.reason === "belowMin") return withNote(messages.field.belowMin(shown(e.limit!, f.unit)), f.notes?.belowMin);
+    if (e.reason === "aboveMax") return withNote(messages.field.aboveMax(shown(e.limit!, f.unit)), f.notes?.aboveMax);
     return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
   };
 
@@ -228,17 +233,17 @@ function mount<F extends string, O extends string, C extends string, V extends s
     }
     if (outcome.kind === "confirm") {
       pending = outcome.warnings;
+      const notes: string[] = [];
       for (const w of outcome.warnings) {
         const f = fieldOf(w.field);
-        parts.warnings.append(
-          el(
-            "li",
-            messages.warning(f.label, shown(values[w.field]!, f.unit), shown(f.plausible.min, f.unit), shown(f.plausible.max, f.unit)),
-          ),
-        );
+        const text = messages.warning(f.label, shown(values[w.field]!, f.unit), shown(f.plausible.min, f.unit), shown(f.plausible.max, f.unit));
+        const note = f.notes?.[w.reason];
+        if (note) notes.push(note);
+        parts.warnings.append(el("li", withNote(text, note)));
       }
       parts.confirm.hidden = false;
-      announce(messages.status.confirm);
+      // Focus moves past the list to the button, so a note is announced too.
+      announce([messages.status.confirm, ...notes].join(" "));
       parts.confirmButton.focus();
       return;
     }

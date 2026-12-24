@@ -15,6 +15,10 @@ export interface Range {
   readonly max: number;
 }
 
+/** The limits of a field that may carry an alert of its own, by the reason runtime.ts gives. */
+export const NOTE_REASONS = ["belowMin", "belowPlausible", "abovePlausible", "aboveMax"] as const;
+export type NoteReason = (typeof NOTE_REASONS)[number];
+
 export interface NumericField<F extends string = string> {
   readonly id: F;
   /** pt-BR label, shown next to the unit. */
@@ -24,6 +28,8 @@ export interface NumericField<F extends string = string> {
   readonly hardLimits: Range;
   /** Outside it (and inside hardLimits): the result only after confirmation. Inside hardLimits. */
   readonly plausible: Range;
+  /** pt-BR text the form adds after its own message when a value crosses that limit (PDL-58). */
+  readonly notes?: Readonly<Partial<Record<NoteReason, string>>>;
 }
 
 export interface ChoiceOption<V extends string = string> {
@@ -244,6 +250,10 @@ export function defineCalculator<
     if (!range(f.plausible)) fail(`field "${f.id}": plausible needs finite min < max`);
     if (f.plausible.min < f.hardLimits.min || f.plausible.max > f.hardLimits.max) {
       fail(`field "${f.id}": plausible must lie inside hardLimits`);
+    }
+    for (const [reason, text] of Object.entries(f.notes ?? {})) {
+      if (!(NOTE_REASONS as readonly string[]).includes(reason)) fail(`field "${f.id}": unknown note "${reason}"`);
+      if (!nonEmpty(text)) fail(`field "${f.id}": empty note "${reason}"`);
     }
   }
 

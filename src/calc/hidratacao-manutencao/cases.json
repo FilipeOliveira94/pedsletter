@@ -1,0 +1,57 @@
+{
+  "calculator": "hidratacao-manutencao",
+  "references": [
+    {
+      "id": "enherts-2018",
+      "citation": "East and North Hertfordshire NHS Trust. Intravenous Fluids in Term Neonates and Children up to 16th birthday (CGSG 177). Fevereiro de 2018, com validade até fevereiro de 2021.",
+      "url": "https://www.enherts-trformulary.nhs.uk/docs/Intravenous%20Fluids%20in%20Term%20Neonates%20and%20Children%20up%20to%2016th%20birthday%20CGSG%20177.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "comsep-2019",
+      "citation": "Council on Medical Student Education in Pediatrics (COMSEP). Fluid and Electrolyte Management Cases.",
+      "url": "https://media.comsep.org/wp-content/uploads/2019/01/28163334/FluidandElectrolyteCases.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "preregexamprep",
+      "citation": "PreRegExamPrep. Maintenance fluids by weight (exercícios de cálculo para o exame de farmácia do Reino Unido).",
+      "url": "https://www.preregexamprep.com/gphc-calculations/maintenance-fluids-by-weight",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Criança de 23 kg",
+      "reference": "enherts-2018",
+      "location": "p. 4, exemplo \"A 23kg child\"",
+      "inputs": { "peso": 23 },
+      "expected": { "dia": 1560, "hora": 65 },
+      "tolerance": { "dia": 0.5, "hora": 0.5 }
+    },
+    {
+      "description": "Menina de 6 anos e 21 kg",
+      "reference": "comsep-2019",
+      "location": "Case #1, p. 141",
+      "inputs": { "peso": 21 },
+      "expected": { "dia": 1520, "hora": 63 },
+      "tolerance": { "dia": 0.5, "hora": 0.5 }
+    },
+    {
+      "description": "Criança de 14 kg",
+      "reference": "preregexamprep",
+      "location": "Questão 1",
+      "inputs": { "peso": 14 },
+      "expected": { "dia": 1200, "hora": 50 },
+      "tolerance": { "dia": 0.5, "hora": 0.5 }
+    },
+    {
+      "description": "Criança de 25 kg",
+      "reference": "preregexamprep",
+      "location": "Questão 2",
+      "inputs": { "peso": 25 },
+      "expected": { "dia": 1600, "hora": 67 },
+      "tolerance": { "dia": 0.5, "hora": 0.5 }
+    }
+  ]
+}
