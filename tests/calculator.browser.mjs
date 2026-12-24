@@ -978,7 +978,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       const eve = "Ainda não completou 40 semanas. Idade pós-menstrual: 35 semanas e 0 dias.";
       for (const [values, f, text] of [
         [{ semanas: "28,5", meses: "6" }, "semanas", "Use só números inteiros. Ex.: 28 semanas e 5 dias, não 28,5."],
-        [{ semanas: "37" }, "semanas", "Acima do máximo aceito (36 semanas). A idade corrigida é só para quem nasceu antes de 37 semanas."],
+        [{ semanas: "37" }, "semanas", "Acima do máximo aceito (36 semanas). A idade corrigida é só para quem nasceu antes de 37 semanas. Digite semanas completas e use o campo de dias."],
         [{ semanas: "32", meses: "4", dias: "31" }, "dias", "Com meses, use de 0 a 30 dias. Se só souber os dias de vida, deixe 0 em meses."],
         [{ meses: "36", dias: "1" }, "dias", "A idade corrigida é usada no máximo até 3 anos (36 meses) de idade cronológica."],
         [{ meses: "0", dias: "21" }, "dias", eve],
@@ -1028,6 +1028,24 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.equal(await message(page, IC, "avaliacao"), text);
     }
     assert.deepEqual(await axe(page), []);
+    // The reason comes from several values, so a change in any of them clears it.
+    const postmenstrual = { semanas: "32", nascimento: "2026-08-01", avaliacao: "2026-08-22" };
+    for (const [f, v] of [["semanas", "24"], ["diasGestacao", "3"], ["nascimento", "2026-01-01"], ["avaliacao", "2026-08-23"]]) {
+      await enter(page, { diasGestacao: "0", ...postmenstrual });
+      assert.match(await message(page, IC, "avaliacao"), /35 semanas e 0 dias/);
+      await field(page, f).fill(v);
+      assert.equal(await message(page, IC, "avaliacao"), "", f);
+      assert.equal(await field(page, "avaliacao").getAttribute("aria-invalid"), null, f);
+    }
+    await enter(page, { diasGestacao: "0", ...postmenstrual });
+    await pick(page, "modo", BY_AGE);
+    await pick(page, "modo", "Datas");
+    assert.equal(await message(page, IC, "avaliacao"), "");
+    // A field's own limit does not depend on the others, so it stays until that field changes.
+    await enter(page, { semanas: "37" });
+    await field(page, "nascimento").fill("2026-01-01");
+    assert.match(await message(page, IC, "semanas"), /^Acima do máximo aceito/);
+    await field(page, "semanas").fill("32");
     // A corrected date clears the error and gives the result.
     await enter(page, { nascimento: "2026-01-01", avaliacao: "2026-12-26" });
     assert.deepEqual(await texts(page, IC, "outputs"), ["10 meses"]);

@@ -71,7 +71,7 @@ export default defineCalculator({
       unit: "semanas",
       hardLimits: { min: 22, max: 36 },
       plausible: { min: 23, max: 36 },
-      notes: { aboveMax: "A idade corrigida é só para quem nasceu antes de 37 semanas." },
+      notes: { aboveMax: "A idade corrigida é só para quem nasceu antes de 37 semanas. Digite semanas completas e use o campo de dias." },
     },
     {
       id: "diasGestacao",

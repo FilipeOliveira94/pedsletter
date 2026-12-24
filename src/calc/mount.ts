@@ -148,6 +148,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
   }
 
   const confirmed = new Map<F, number>();
+  /** Fields showing a refusal of `check`. It comes from several values, so a change in any of them clears it. */
+  const refused = new Set<F>();
   let pending: readonly FieldWarning<F>[] = [];
   let lastStatus = "";
 
@@ -185,6 +187,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
     parts.warnings.replaceChildren();
     parts.status.textContent = "";
     pending = [];
+    for (const id of refused) setMessage(id, null);
+    refused.clear();
   };
 
   const chosenOptions = () => {
@@ -246,6 +250,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
         if (choices.some((c) => c.id === e.field)) choiceRefused = true;
         else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
+          if (e.reason === "refused") refused.add(e.field as F);
           const note = e.reason === "refused" ? e.text : fieldOf(e.field as F).notes?.[e.reason as NoteReason];
           if (note) notes.push(note);
         }
