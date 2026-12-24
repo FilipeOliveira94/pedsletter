@@ -1,5 +1,6 @@
 import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
+import commentsJson from "./comments.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
 import feedbackJson from "./feedback.json";
@@ -27,6 +28,9 @@ export const feedback = feedbackJson;
 
 // Feature requests and polls form (PDL-164), linked from the footer.
 export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias" } as const;
+
+// Curated reader comments under an item (PDL-160): the texts and the states.
+export const comentarios = commentsJson;
 
 export const site = {
   title: "PedsLetter",

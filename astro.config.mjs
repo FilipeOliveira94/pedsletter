@@ -1,12 +1,13 @@
 // @ts-check
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
-import { DOSE, doseAviso, feed, feedback, fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
+import { comentarios, DOSE, doseAviso, feed, feedback, fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
 import { marcarDoses } from "./src/lib/feed.ts";
 import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
 import { feedbackLinks } from "./src/markdown/feedback-links.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
+import { readerComments } from "./src/markdown/reader-comments.ts";
 import { shareButtons } from "./src/markdown/share-buttons.ts";
 
 // `astro build --mode fixtures` (make fixture-check). The config has no other
@@ -50,7 +51,8 @@ const sitemap = {
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
 // an item with its category badge (F3-10); it runs before markDoses, which
 // would otherwise change the heading text it matches against the frontmatter. Each
-// item then gets its share icons (PDL-162) and ends with a link to the feedback form (PDL-158). Sätteri is Astro 7's default
+// item then gets its share icons (PDL-162), the reader comments of its entry
+// (PDL-160) and a link to the feedback form (PDL-158). Sätteri is Astro 7's default
 // processor; raw HTML stays off (rawHtml: false is its default). Footnotes are
 // off: editions have none, and their labels would render in English.
 // Scripts are never inlined (PDL-54): Astro inlines a script under Vite's
@@ -60,6 +62,7 @@ const sitemap = {
 /** @param {string} texto */
 const marcar = (texto) => marcarDoses(texto, DOSE, doseAviso);
 const linksDeFeedback = feedbackLinks({ feedback, siteUrl: feed.siteUrl, marcar });
+const comentariosDeLeitores = readerComments(comentarios);
 const compartilhar = shareButtons({ siteUrl: feed.siteUrl, marcar });
 
 export default defineConfig({
@@ -68,7 +71,7 @@ export default defineConfig({
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],
-      hastPlugins: [categorizeItems, compartilhar, linksDeFeedback, markDoses],
+      hastPlugins: [categorizeItems, compartilhar, comentariosDeLeitores, linksDeFeedback, markDoses],
       features: { gfm: { footnotes: false } },
     }),
   },

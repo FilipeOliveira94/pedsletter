@@ -28,6 +28,10 @@ output that:
 - each item's share icons sit above its source and carry its title, the dose
   marked, and its own address, and the withdrawn page has none (PDL-162);
 - no item's feedback link reads like the edition's, right below it (PDL-190);
+- reader comments show under their item, between its source and its feedback
+  link, as text: markup, Markdown and addresses are escaped or left as typed, a
+  dose is marked, and only a comment with a state says "médico"; no other built
+  file holds one, and the withdrawn edition's shows nowhere (PDL-160);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
 - the corrections log lists the withdrawn edition's date and reason and each
   correction of a published one, latest first, and only the footer of each page
@@ -488,16 +492,34 @@ def check(dist: Path) -> list[str]:
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
         for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com",
-                       "wa.me", "compartilhar"):
+                       "wa.me", "compartilhar", "comentario"):
             need(marker not in gone.replace(requests_form, ""), f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
-                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c", "MARCADOR-CORRECAO-RETIRADA")
+                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c", "MARCADOR-CORRECAO-RETIRADA",
+                         "MARCADOR-COMENTARIO-RETIRADO")
     for path in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")):
         text = path.read_text(encoding="utf-8")
         for marker in withdrawn_content:
             need(marker not in text, f"{path.relative_to(dist)}: withdrawn content {marker!r} present")
+
+    # Reader comments (PDL-160): the block's place, label, note and links are
+    # site_check's job for every build; here, how the fixture's text comes out.
+    com_rel = "edicoes/2026-11-11-resumo/index.html"
+    com_page = (dist / com_rel).read_text(encoding="utf-8")
+    com_item = region(com_page, 'id="Item-2"', "</section>")
+    need("comentario" not in region(com_page, 'id="Item-1"', "</section>"), "comments: shown under another item")
+    need(-1 < com_item.find('class="item-fonte"') < com_item.find('class="comentarios"') < com_item.find('class="item-feedback"'),
+         "comments: not between the item's source and its feedback link")
+    need(re.findall(r"<figcaption>([^<]*)</figcaption>", com_item)
+         == ["Comentário de leitor — médico, SP", "Comentário de leitor"], "comments: wrong labels")
+    need("&lt;b&gt;HTML&lt;/b&gt;, [link](https://exemplo.invalid/a) e https://exemplo.invalid/b." in com_item,
+         "comments: markup, Markdown or an address did not come out as text")
+    need('5 mg/kg</span> <span class="dose-aviso">' in com_item, "comments: a dose without the mark")
+    holders = [str(p.relative_to(dist)) for p in sorted(dist.rglob("*")) if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")
+               and "MARCADOR-COMENTARIO" in p.read_text(encoding="utf-8")]
+    need(holders == [com_rel], f"comments: text found in {holders}")
 
     # Corrections log (PDL-163): built from the frontmatter, linked once per page
     # and only from the footer. It names the withdrawn edition by its date and

@@ -23,6 +23,12 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-23: feature requests and polls have a form of their own, linked from the footer (PDL-164). Its poll questions are replaced each round, which the feedback form cannot take: its links depend on fixed entry IDs. The link fills in nothing, and `make site-check` fails on one that does. The state question is the feedback form's.
 - 2026-12-23: the corrections log (`/correcoes/`, PDL-163) is built from the editions' frontmatter: `motivoRetirada`, and `correcoes`, an optional list of `data` and `motivo` added for it. It is `noindex`, linked only by a small footer link (Filipe, 2026-12-21). A withdrawn edition appears by date and reason with no link, because nothing on the site links a withdrawn page (F2-07), and its earlier corrections are not shown.
 - 2026-12-23: a typo is corrected without a log entry; any other correction gets one (`docs/operations.md`, "Correct an edition"). The eight editions corrected in PDL-174 were entered when the log was created.
+- 2026-12-23: a comment Filipe approves is published in its item's frontmatter (`comentarios`), by a PR he opens by hand, and shows under the item as "Comentário de leitor — médico, <UF>", below a note that it is an unverified opinion (PDL-160). [`docs/operations.md`](../operations.md), "Publish a reader comment", has the steps.
+  - The label says "médico" only with a state, because the form asks the state only of physicians. A comment without one is "Comentário de leitor" (Filipe).
+  - Numbers pass, the reader's own included, except sensitive ones: a dose, a date with its day, a contact, a document or record number and one patient's age (Filipe).
+  - A capitalized word in mid-sentence is read as a name unless it is in the item, a disease, an acronym or listed in `src/config/comments.json`. Disease names must pass (Filipe).
+  - The check runs in the commit hook as well as in CI, because a comment is public from the push on.
+  - PDL-165 can reuse the shape, `pipeline/comments.py` and the block for answers to an edition's question.
 
 ## User feedback
 
@@ -41,9 +47,13 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The corrections log shows a withdrawn edition's own date, not the day it was withdrawn: the frontmatter does not record that day (PDL-163).
 - No check notices a correction made without a `correcoes` entry, or with the field's name misspelled (PDL-163).
 - A deleted edition file leaves no trace in the corrections log, such as the 2026-12-12 edition, deleted in PR #131 (PDL-163).
+- The comment check misses a single name that opens a sentence, a name or city in lower case, a name written like an acronym or right after a clinical term ("doença de Maria"), a city the item names, a day written "23.12" and a frequency with no amount ("de 8/8h"). It reads only `comentarios`, not a YAML `#` comment or text under a made-up key. Filipe's read is the guard (PDL-160).
+- The comment check stops some harmless text: an unlisted proper word, "30 mg/g" and any other lab value the dose patterns read as a dose, "5 unidades" when no word such as "neonatais" follows, and a general statement about one child that gives an age ("a criança de 1 ano já aceita bem"; "crianças de 1 ano" passes). A weight such as "1.500 g" passes and still gets the site's "confira no artigo" mark (PDL-160).
+- "médico" under a comment is what the reader declared in the form; nobody verifies it (PDL-160).
 
 ## Risks
 
 - A reader may type a name, a contact or patient data in the message. It lands in the private Sheet, and Filipe deletes it at triage (`hi:personal-data`).
 - Anyone can submit, with no sign-in, so spam is possible. Filipe can stop accepting responses ("Reader feedback").
 - Google shows respondents its own "contact the form owner" link. It sends Filipe the reader's name and e-mail, and a reply would show Filipe's (`hi:personal-data`).
+- A published comment stays in the repository's history after it is removed from the site (`hi:content-rules`, PDL-160).

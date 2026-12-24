@@ -1262,6 +1262,56 @@ class IndexingOnTest(unittest.TestCase):
         self.assertFails("edicoes/e1/index.html", "clinical-judgement line missing")
 
 
+class CommentsTest(unittest.TestCase):
+    """Reader comments on the built page (PDL-160)."""
+    CFG = json.loads((ROOT / "src/config/comments.json").read_text(encoding="utf-8"))
+    NOTE = f'<p class="comentarios-nota">{CFG["nota"]}</p>'
+
+    def figure(self, uf="SP", text="Boa.", label=None):
+        label = label or (self.CFG["rotuloMedico"].replace("{uf}", uf) if uf else self.CFG["rotulo"])
+        return f'<figure class="comentario"><blockquote><p>{text}</p></blockquote><figcaption>{label}</figcaption></figure>'
+
+    def block(self, *figures, note=NOTE):
+        return f'<div class="comentarios"><h3>Comentários</h3>{note}{"".join(figures)}</div>'
+
+    def check(self, inside, outside="", rel="edicoes/e1/index.html", corpo=True):
+        parser = sc.PageParser(RULES.ai_notice_body_class)
+        body = f'<section class="item" id="Item-1"><h2>T</h2>{inside}<p><a href="/x">x</a></p></section>{outside}'
+        parser.feed(f'<body><div class="{"corpo" if corpo else "outro"}">{body}</div></body>')
+        parser.close()
+        return [f.message for f in sc.check_comments(rel, parser, RULES)]
+
+    def test_every_label_of_the_config_passes(self):
+        self.assertEqual(self.check(self.block(self.figure(None), *(self.figure(uf) for uf in self.CFG["ufs"]))), [])
+        self.assertEqual(self.check(self.block(self.figure(text='<span class="dose">1 mg</span>'))), [])
+        self.assertEqual(self.check(""), [])
+
+    def test_a_wrong_block_fails(self):
+        ok = self.figure()
+        for inside, outside, why in (
+                (self.block(ok, note=""), "", "without the opinion note"),
+                (self.block(ok, note='<p hidden>' + self.CFG["nota"] + "</p>"), "", "without the opinion note"),
+                (self.block(ok + self.NOTE, note=""), "", "without the opinion note"),
+                (self.block(self.figure(label="Comentário de leitor — médico, Recife")), "", "needs a label"),
+                (self.block(self.figure(label="Comentário de leitor — médico, XX")), "", "needs a label"),
+                (self.block(ok.replace("figcaption", "p")), "", "needs a label"), (self.block(), "", "needs a label"),
+                (self.block(self.figure(text='<a href="https://exemplo.invalid">x</a>')), "", "more than text"),
+                (self.block(self.figure(text='<img src="x">')), "", "more than text"),
+                (self.block(ok) * 2, "", "two blocks"), (ok, "", "outside its item's block"),
+                ("", self.block(ok), "outside its item's block")):
+            with self.subTest(why=why, inside=inside[:80]):
+                self.assertIn(why, " ".join(self.check(inside, outside)))
+
+    def test_only_a_published_edition_shows_one(self):
+        why = ["reader comment outside a published edition"]
+        self.assertEqual(self.check(self.block(self.figure()), rel="index.html"), why)
+        self.assertEqual(self.check(self.block(self.figure()), corpo=False), why)
+
+    def test_check_page_runs_it(self):
+        found = [f.message for f in sc.check_page("sobre/index.html", page(self.block(self.figure())), OFF)]
+        self.assertIn("reader comment outside a published edition", found)
+
+
 class RealConfigTest(unittest.TestCase):
     def test_indexing_config(self):
         self.assertTrue(RULES.indexing.on)
