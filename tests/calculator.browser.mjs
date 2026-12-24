@@ -996,6 +996,13 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.equal(await field(page, f).evaluate((n) => n === document.activeElement), true);
       assert.deepEqual(await axe(page), [], text);
     }
+    // The refusal is about both weights, so editing either clears it.
+    await loss(page, "3,15", "3,5", "5");
+    assert.equal(await message(page, PP, "atual"), SWAPPED);
+    await field(page, "nascimento").focus();
+    await page.keyboard.type("1");
+    assert.equal(await message(page, PP, "atual"), "");
+    assert.equal(await field(page, "atual").getAttribute("aria-invalid"), null);
     // A low birth weight asks first, and its note stays after the threshold.
     await loss(page, "2,4", "2,3", "3");
     assert.equal(await hidden(page, PP, "result"), true);

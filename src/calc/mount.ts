@@ -146,6 +146,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
   const confirmed = new Map<F, number>();
   let pending: readonly FieldWarning<F>[] = [];
   let lastStatus = "";
+  /** The field that carries a refusal (PDL-68). It is about several values, so editing any of them clears it. */
+  let refused: F | null = null;
 
   // A live region may stay silent when it gets the same text again (a second
   // submit with the same error), so a repeat gets a trailing no-break space.
@@ -220,6 +222,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const notes: string[] = [];
     if (outcome.kind === "invalid") {
       for (const e of outcome.errors) {
+        if (e.reason === "refused") refused = e.field as F;
         if (choices.some((c) => c.id === e.field)) choiceRefused = true;
         else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
@@ -295,6 +298,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
       clearOutcome();
       confirmed.delete(f.id);
       setMessage(f.id, null);
+      if (refused !== null) setMessage(refused, null);
+      refused = null;
       parts.notice.textContent = "";
     });
   }

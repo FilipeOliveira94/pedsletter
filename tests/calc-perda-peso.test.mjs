@@ -62,6 +62,14 @@ describe("the threshold follows the age and the percentage shown (derived, not p
   }
 });
 
+test("an exact half of a tenth rounds up in the number and in the comparison", () => {
+  for (const [atual, idade, shown] of [[3.598, 4, "10,1 %"], [3.682, 5, "8,0 %"]]) { // 10.05% and 7.95%
+    const r = result(4, atual, idade);
+    assert.equal(r.outputs[0].text, shown);
+    assert.equal(r.notes.at(-1), REACHED);
+  }
+});
+
 test("the number and the text always agree: whole-gram pairs match integer arithmetic", () => {
   let n = 0;
   for (let b = 500; b <= 6500; b += 37) {

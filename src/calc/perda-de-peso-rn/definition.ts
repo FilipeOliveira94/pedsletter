@@ -65,7 +65,7 @@ export default defineCalculator({
     {
       id: "ms-recem-nascido-2014",
       citation:
-        "Ministério da Saúde. Atenção à saúde do recém-nascido: guia para os profissionais de saúde. Volume 1, Cuidados gerais. 2ª ed. atual. Brasília; 2014. p. 89 e 181.",
+        "Ministério da Saúde. Atenção à saúde do recém-nascido: guia para os profissionais de saúde. Volume 1, Cuidados gerais. 2ª ed. atual. Brasília; 2014. p. 89 e 182.",
       url: "https://bvsms.saude.gov.br/bvs/publicacoes/atencao_saude_recem_nascido_v1.pdf",
       consulted: "2026-12-24",
     },
