@@ -5,7 +5,8 @@
 // sends one case through evaluate(), the path the page takes, and compares each
 // output with the source's value. tests/calc-cases.test.mjs turns every case
 // into a test. Only the tests import this file, so it never reaches a page.
-import { checkReferences, MAX_DECIMALS, type Calculator, type Case, type CaseFile } from "./contract.ts";
+import { activeFields, checkReferences, MAX_DECIMALS, type Calculator, type Case, type CaseFile } from "./contract.ts";
+import { parseIsoDate } from "./dates.ts";
 import { evaluate, formatNumber } from "./runtime.ts";
 
 export interface OutputCheck {
@@ -71,6 +72,12 @@ function checkChoices(def: Calculator, value: unknown, fail: (msg: string) => ne
   }
 }
 
+/** The inputs as evaluate() takes them: a date field's "YYYY-MM-DD" becomes a day number (PDL-67). */
+export function caseValues(def: Calculator, c: { readonly inputs: Readonly<Partial<Record<string, unknown>>> }): Record<string, unknown> {
+  const isDate = (id: string) => def.fields.some((f) => f.id === id && f.unit === "data");
+  return Object.fromEntries(Object.entries(c.inputs).map(([id, v]) => [id, isDate(id) ? parseIsoDate(v) : v]));
+}
+
 /** Checks a parsed cases.json against its definition; throws naming the calculator and the item. */
 export function checkCaseFile(def: Calculator, raw: unknown): CaseFile {
   const fail = (msg: string): never => {
@@ -83,7 +90,6 @@ export function checkCaseFile(def: Calculator, raw: unknown): CaseFile {
   const refIds = new Set((file.references as CaseFile["references"]).map((r) => r.id));
   if (!Array.isArray(file.cases) || file.cases.length === 0) fail("no cases (AGENTS.md §6: every calculator has them)");
 
-  const fieldIds = def.fields.map((f) => f.id);
   const outputIds = def.outputs.map((o) => o.id);
   const descriptions = new Set<string>();
   (file.cases as unknown[]).forEach((c, i) => {
@@ -100,7 +106,11 @@ export function checkCaseFile(def: Calculator, raw: unknown): CaseFile {
     }
     if (!nonEmpty(item.location)) at("empty location (table, page or worked example in the source)");
     checkChoices(def, item.choices, at);
-    numbers(item.inputs, fieldIds, "inputs", at);
+    if (!isObject(item.inputs)) at("inputs must be an object");
+    // A date that is not a real "YYYY-MM-DD" becomes null, which numbers() refuses.
+    const inputs = caseValues(def, item as { inputs: Record<string, unknown> });
+    const active = activeFields(def, (item.choices ?? {}) as Record<string, unknown>);
+    numbers(inputs, active.map((f) => f.id), "inputs", at);
     numbers(item.expected, outputIds, "expected", at);
     const tolerance = numbers(item.tolerance, outputIds, "tolerance", at);
     for (const o of def.outputs) {
@@ -146,12 +156,12 @@ function compare(def: Calculator, c: Case, values: Readonly<Record<string, numbe
 export function runCase(def: Calculator, c: Case): CaseRun {
   if (def.status !== "ativa") {
     try {
-      return { kind: "suspended", checks: compare(def, c, def.compute(Object.freeze({ ...c.inputs }), Object.freeze({ ...c.choices })).values) };
+      return { kind: "suspended", checks: compare(def, c, def.compute(Object.freeze(caseValues(def, c) as Record<string, number>), Object.freeze({ ...c.choices })).values) };
     } catch (e) {
       return { kind: "blocked", detail: `suspended, and compute threw: ${(e as Error).message}` };
     }
   }
-  const r = evaluate(def, c.inputs, new Set(def.fields.map((f) => f.id)), c.choices);
+  const r = evaluate(def, caseValues(def, c), new Set(def.fields.map((f) => f.id)), c.choices);
   if (r.kind === "invalid") {
     return { kind: "blocked", detail: `invalid: ${r.errors.map((e) => `${e.field} ${e.reason}`).join(", ")}` };
   }
