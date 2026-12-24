@@ -39,7 +39,7 @@ New technology (AGENTS.md §5):
 ## Consequences
 
 - Scheduled runs start at the slot, as long as Cloudflare's cron and GitHub's dispatch API answer.
-- A failed dispatch starts nothing: the 08:47 Worker cron tries again; when both fail, the owner dispatches by hand. The owner sees the failure as a missing "(external schedule)" run in the Actions list and the error in Workers Logs; the Worker sends no alert of its own.
+- A failed dispatch starts nothing: the backup Worker cron tries again; when both fail, the owner dispatches by hand. The owner sees the failure as a missing "(external schedule)" run in the Actions list and the error in Workers Logs; the Worker sends no alert of its own.
 - A failed run started by the Worker still counts as the day's scheduled run, as a failed GitHub cron run did before: later scheduled runs stop in the guard, and the owner dispatches by hand.
 - The token expires (the owner sets about one year) and must be renewed before then; an expired token makes the dispatches fail with HTTP 401, and no scheduled run starts until it is renewed.
 - A leaked token can dispatch this repository's workflows, manual runs included, and cancel or disable them; each run is bounded by the guard, the per-run cap and the API account's monthly limit. Revocation is in the operations guide.

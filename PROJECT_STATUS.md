@@ -21,6 +21,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## Waiting on Filipe
 
+- Deploy the schedule Worker, so the backup runs at 07:17 instead of 08:47 (`docs/operations.md`, "Deploy").
 - [PDL-83](https://github.com/FilipeOliveira94/pedsletter/issues/83) (`needs:filipe`): the clinical review starts the public release, only on Filipe's decision.
 - Milestone v0.4.0: close it after PDL-61's PR merges.
 
