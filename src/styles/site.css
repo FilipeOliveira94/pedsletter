@@ -442,8 +442,17 @@ main > ul {
 .rodape p {
   margin: 0 auto;
 }
-.voltar,
-.rodape a {
+.rodape-link {
+  font-size: 0.8125rem;
+}
+.rodape-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 1.25rem;
+  color: inherit;
+}
+.voltar {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

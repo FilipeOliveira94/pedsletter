@@ -15,6 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import test_gate as tgate  # helpers only: its test classes are not re-exported
+
 CONFIG = Path(__file__).resolve().parent.parent / "src" / "config" / "dose-patterns.json"
 
 # Text -> the matches expected, in order.
@@ -45,7 +47,35 @@ CASES: dict[str, list[str]] = {
     "5 mg/kg/semana": ["5 mg/kg/semana"],
     "15 mg/kg/tomada": ["15 mg/kg"],
     "15 mg/kg e 1 g/dia": ["15 mg/kg", "1 g/dia"],
+    # PDL-193: no zero before the decimal point.
+    "recebeu .5 mg/kg": [".5 mg/kg"],
+    ".5-.8 mg": [".5-.8 mg"],
+    ".5–.8 mg/kg/dia": [".5–.8 mg/kg/dia"],
+    "de .5 a .8 mg": [".5 a .8 mg"],
+    ".5-8 mg": [".5-8 mg"],
+    "0.5-.8 mg": ["0.5-.8 mg"],
+    "(.5 mg/kg)": [".5 mg/kg"],
+    ".5 mg/kg/24h e .1 mcg/kg/min": [".5 mg/kg/24h", ".1 mcg/kg/min"],
+    ".5 g/semana": [".5 g/semana"],
+    "0,5 mg/kg": ["0,5 mg/kg"],
+    "0.5 mg/kg": ["0.5 mg/kg"],
+    "12.5 mg": ["12.5 mg"],
+    ".5/.8 mg": [".8 mg"],
+    # A full stop, not a decimal mark. Only a second bare decimal or a whole number after it is read.
+    "fim.5 mg": [],
+    "(RSV).5 mg": [],
+    "fase 2a.5 mg/kg": [],
+    "v .18.2 mg": [],
+    "fim.5-8 mg": ["8 mg"],
+    "fim.5-.8 mg": [".8 mg"],
+    "fim.5 a .8 mg": [".8 mg"],
+    "fim.5,.8 mg": [".8 mg"],
+    "fim.2026-11-30 e .30/11/2026 e .2026/11/30": [],
     # Not doses.
+    ".5 g/dL": [],
+    ".5-.8 g/dL": [],
+    ".5 mg/mL": [],
+    ".5 mmol/L": [],
     "Participaram 120 crianças": [],
     "95% completaram": [],
     "hemoglobina de 10 g/dL": [],
@@ -78,6 +108,51 @@ def load() -> re.Pattern[str]:
     return re.compile("|".join(f"(?:{p})" for p in data["patterns"]), re.IGNORECASE)
 
 
+def node_matches(texts: list[str]) -> dict[str, list[str]]:
+    node = shutil.which("node")
+    assert node, "node is required: the site applies these patterns in JavaScript"
+    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as f:
+        json.dump(texts, f, ensure_ascii=False)
+    try:
+        run = subprocess.run([node, "-e", NODE, str(CONFIG), f.name], capture_output=True, text=True, check=True)
+    finally:
+        Path(f.name).unlink()
+    return json.loads(run.stdout)
+
+
+def units() -> list[str]:
+    """Every unit in the pattern, the written-out ones in singular and plural."""
+    [pattern] = json.loads(CONFIG.read_text(encoding="utf-8"))["patterns"]
+    found = re.search(r"\(\?:(mg\|[^()]*)\)", pattern)
+    assert found, "the unit group is not in the pattern"
+    return [form for u in found[1].split("|") for form in ([u[:-2], u[:-1]] if u.endswith("s?") else [u])]
+
+
+# PDL-193: a bare decimal alone, or first in a range, and what is left of it after a full stop.
+SINGLE = (".5", ".25", ".05")
+RANGES = {".5-.8": ".8", ".5–.8": ".8", ".5 a .8": ".8", ".5 até .8": ".8", ".5-8": "8", ".5-0.8": "0.8", ".5 a 0,8": "0,8"}
+
+
+def bare_decimals() -> dict[str, list[str]]:
+    """What the gate's tests put before a decimal or a full stop, by every number and unit, with the matches expected."""
+    out: dict[str, list[str]] = {}
+    for unit in units():
+        for number in (*SINGLE, *RANGES):
+            dose = f"{number} {unit}"
+            for before in tgate.BEFORE_DECIMAL:
+                # ".12-" and ".5" are one range.
+                whole = before + dose if before in (".12-", ".12–") and number in SINGLE else dose
+                out[f"{before}{dose} em"] = [whole]
+                for per in ("dL", "L", "mL"):
+                    out[f"{before}{dose}/{per} em"] = []
+            for before in tgate.BEFORE_FULL_STOP:
+                if before[-1].isdigit():  # one token with the number before it, as today
+                    out[f"{before}{dose} em"] = [f"{before.split()[-1]}{dose}"]
+                else:
+                    out[f"{before}{dose} em"] = [f"{RANGES[number]} {unit}"] if number in RANGES else []
+    return out
+
+
 class DosePatternTest(unittest.TestCase):
     def test_python(self) -> None:
         rx = load()
@@ -86,18 +161,42 @@ class DosePatternTest(unittest.TestCase):
                 self.assertEqual([m.group(0) for m in rx.finditer(text)], expected)
 
     def test_node_matches_the_same(self) -> None:
-        node = shutil.which("node")
-        self.assertIsNotNone(node, "node is required: the site applies these patterns in JavaScript")
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as f:
-            json.dump(list(CASES), f, ensure_ascii=False)
-        try:
-            run = subprocess.run([node, "-e", NODE, str(CONFIG), f.name], capture_output=True, text=True, check=True)
-        finally:
-            Path(f.name).unlink()
-        got = json.loads(run.stdout)
+        got = node_matches(list(CASES))
         for text, expected in CASES.items():
             with self.subTest(text=text):
                 self.assertEqual(got[text], expected)
+
+    def test_a_bare_decimal_after_everything_with_every_unit(self) -> None:
+        """PDL-193: marked once and whole, or left as a full stop, the same in Python and Node."""
+        cases = bare_decimals()
+        numbers = len(SINGLE) + len(RANGES)
+        before = 4 * len(tgate.BEFORE_DECIMAL) + len(tgate.BEFORE_FULL_STOP)
+        self.assertEqual(len(units()), 17)
+        self.assertEqual(len(cases), 17 * numbers * before)
+        rx = load()
+        python = {text: [m.group(0) for m in rx.finditer(text)] for text in cases}
+        self.assertEqual({t: (python[t], want) for t, want in cases.items() if python[t] != want}, {})
+        self.assertEqual({t: got for t, got in node_matches(list(cases)).items() if got != python[t]}, {})
+
+    def test_the_pattern_and_the_gate_take_the_same_characters_before_a_decimal(self) -> None:
+        """PDL-193: the character list is written in dose-patterns.json and in the gate's BARE_DECIMAL."""
+        rx = load()
+        # Not the digits: "7.5" is one number.
+        chars = [chr(n) for n in range(0x10000) if not 0xD800 <= n <= 0xDFFF and chr(n) not in "0123456789"]
+        site = {c for c in chars if rx.search(f"{c}.5 mg/kg")}
+        self.assertEqual(site, {c for c in chars if tgate.gt.BARE_DECIMAL.search(f"{c}.5 mg/kg")})
+        self.assertIn(" ", site)
+        self.assertNotIn(")", site)
+
+    def test_the_site_marks_what_the_gate_reads(self) -> None:
+        """PDL-193: the gate reads the text with its zeros written, the site reads it raw; both find the same doses."""
+        rx = load()
+        for text, want in bare_decimals().items():
+            gate = [m.group(0) for m in rx.finditer(tgate.gt.normalized(text))]
+            if ",." in text:  # "3,.5" is one number to the gate and two to the site
+                self.assertEqual(bool(gate), bool(want), text)
+            else:
+                self.assertEqual(gate, [tgate.gt.normalized(m) for m in want], text)
 
 
 if __name__ == "__main__":

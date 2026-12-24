@@ -628,6 +628,13 @@ class SiteCheckTest(unittest.TestCase):
         self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia e 10 mg/kg (confira no artigo).")))
         self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
 
+    def test_feed_dose_with_no_leading_zero(self):
+        """PDL-193"""
+        self.write(FEED, rss(item(1, resumo="Usou .5 mg/kg e .5-.8 mg (confira no artigo).")))
+        self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
+        self.write(FEED, rss(item(1, resumo="Usou .5 mg/kg (confira no artigo); .5 g/dL. No fim.5 mg")))
+        self.assertEqual(self.findings(), [])
+
     def test_feed_dose_with_mark_passes(self):
         self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia (confira no artigo); 10 g/dL.")))
         self.assertEqual(self.findings(), [])

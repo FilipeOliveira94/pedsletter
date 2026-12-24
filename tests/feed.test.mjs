@@ -95,6 +95,12 @@ test("a dose in the title gets the visible mark once; the date beside it does no
   assert.equal(field(item, "title"), `Edição de 05/10/2026: 20 mg/kg/dia (${MARCA}) &lt;b&gt;&amp;&lt;/b&gt;`);
 });
 
+test("a dose with no leading zero gets the mark in the title and the summary (PDL-193)", () => {
+  const [item] = items(montarFeed([edicao(5, { titulo: "Dose de .5 mg/kg", resumo: "Usou .5-.8 mg; albumina de .5 g/dL. No fim.5 mg" })], opcoes));
+  assert.equal(field(item, "title"), `Dose de .5 mg/kg (${MARCA})`);
+  assert.equal(field(item, "description"), `Usou .5-.8 mg (${MARCA}); albumina de .5 g/dL. No fim.5 mg ${avisos.curadoriaIA}`);
+});
+
 test("same-day editions sort by id, so the order is stable", () => {
   const xml = montarFeed([edicao(5, { id: "a" }), edicao(5, { id: "b" })], opcoes);
   assert.deepEqual(items(xml).map((i) => field(i, "link").split("/").at(-2)), ["b", "a"]);
