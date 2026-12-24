@@ -273,6 +273,73 @@ test("a numeric-only calculator has no choices in its result", () => {
   assert.deepEqual(evaluate(def, ok).choices, []);
 });
 
+// ---- Fields of one option and dates (PDL-67) --------------------------------
+
+function withModes({ refuse } = {}) {
+  const calls = [];
+  const def = defineCalculator({
+    id: "teste",
+    title: "Teste",
+    status: "ativa",
+    choices: [{ id: "modo", label: "Modo", options: [{ id: "peso", label: "Peso" }, { id: "dia", label: "Dia" }], initial: "peso" }],
+    fields: [
+      { id: "kg", label: "Peso", unit: "kg", when: { choice: "modo", option: "peso" }, hardLimits: { min: 1, max: 150 }, plausible: { min: 2, max: 120 } },
+      { id: "quando", label: "Quando", unit: "data", when: { choice: "modo", option: "dia" }, hardLimits: { min: 0, max: 30000 }, plausible: { min: 0, max: 30000 } },
+      { id: "dias", label: "Dias", unit: "dias", hardLimits: { min: 0, max: 40 }, plausible: { min: 0, max: 30 } },
+    ],
+    outputs: [{ id: "total", label: "Total", unit: "dias", decimals: 0 }],
+    references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+    ...(refuse ? { refuse: (values, choices) => (calls.push("refuse"), refuse(values, choices)) } : {}),
+    compute: (values, { modo }) => {
+      calls.push(values);
+      const total = modo === "dia" ? values.quando + values.dias : values.kg;
+      return { values: { total }, steps: [{ description: "Data", value: modo === "dia" ? total : 0, unit: "data", decimals: 0 }] };
+    },
+  });
+  return { def, calls };
+}
+
+test("only the fields of the chosen option are needed, checked and echoed; compute gets NaN for the others", () => {
+  const { def, calls } = withModes();
+  const r = evaluate(def, { quando: 20301, dias: 1, kg: 9999 }, new Set(), { modo: "dia" });
+  assert.equal(r.kind, "result");
+  assert.deepEqual(r.inputs.map((i) => i.text), ["01/08/2025", "1 dia"]);
+  assert.deepEqual(r.steps.map((s) => s.text), ["02/08/2025"]);
+  assert.deepEqual({ ...calls[0] }, { kg: NaN, quando: 20301, dias: 1 });
+  assert.deepEqual(evaluate(def, { dias: 1 }, new Set(), { modo: "dia" }).errors, [{ field: "quando", reason: "missing" }]);
+});
+
+test("a compute that reads a field of the other option gives no result", () => {
+  const def = defineCalculator({ ...withModes().def, compute: ({ kg }) => ({ values: { total: kg }, steps: [] }) });
+  assert.deepEqual(evaluate(def, { quando: 1, dias: 1 }, new Set(), { modo: "dia" }), { kind: "failed" });
+});
+
+test("refuse gets the choices and may refuse several fields; an empty list accepts the values", () => {
+  const { def, calls } = withModes({
+    refuse: ({ kg, dias }, { modo }) => (modo === "peso" && dias > kg ? ["kg", "dias"].map((field) => ({ field, message: `${field}: não.` })) : []),
+  });
+  const errors = ["kg", "dias"].map((field) => ({ field, reason: "refused", message: `${field}: não.` }));
+  assert.deepEqual(evaluate(def, { kg: 10, dias: 35 }, new Set(), { modo: "peso" }), { kind: "invalid", errors });
+  assert.deepEqual(calls, ["refuse"]);
+  assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(), { modo: "peso" }).kind, "confirm");
+  assert.equal(evaluate(def, { kg: 40, dias: 35 }, new Set(["dias"]), { modo: "peso" }).kind, "result");
+  assert.equal(evaluate(def, { quando: 1, dias: 1 }, new Set(), { modo: "dia" }).kind, "result");
+});
+
+test("a refusal on a field the form does not show gives no result", () => {
+  const { def, calls } = withModes({ refuse: () => ({ field: "quando", message: "x" }) });
+  assert.deepEqual(evaluate(def, { kg: 10, dias: 1 }, new Set(), { modo: "peso" }), { kind: "failed" });
+  assert.deepEqual(calls, ["refuse"]);
+});
+
+test("a unit that is a word takes the singular after 1 alone", () => {
+  assert.equal(formatValue(1, 0, "meses"), "1 mês");
+  assert.equal(formatValue(0, 0, "meses"), "0 meses");
+  assert.equal(formatValue(2, 0, "semanas"), "2 semanas");
+  assert.equal(formatValue(1, 1, "dias"), "1,0 dias");
+  assert.equal(formatValue(1, 0, "kg"), "1 kg");
+});
+
 // PDL-68: values that are fine one by one but not together.
 const REFUSAL = { field: "altura", message: "Não combinam." };
 
@@ -290,6 +357,7 @@ test("refuse sees only values inside the hard limits, and null accepts them", ()
   const seen = [];
   const { def } = calc({ refuse: (v) => (seen.push(v), null) });
   assert.equal(evaluate(def, { peso: 151, altura: 175 }).errors[0].reason, "aboveMax");
+  assert.equal(evaluate(def, { peso: 70 }).errors[0].reason, "missing");
   assert.equal(seen.length, 0);
   assert.equal(evaluate(def, { peso: 130, altura: 175 }).kind, "confirm");
   assert.equal(evaluate(def, ok).kind, "result");

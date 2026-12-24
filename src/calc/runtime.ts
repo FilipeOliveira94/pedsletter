@@ -7,12 +7,14 @@
 //   2. a missing, non-finite or out-of-hard-limit value, or a missing or
 //      unknown option of a choice (PDL-172)  → invalid, per field
 //   3. the definition's refuse() finds that the values do not fit together
-//      (PDL-68)                              → invalid, on the field it names
+//      (PDL-68)                              → invalid, on each field it names
 //   4. a value outside plausible, not confirmed → confirm, per field
 //   5. compute or refuse throws, or compute returns a non-finite value → failed
 //   6. otherwise                              → result, each value with its unit
-import { isDefined, validDecimals, type Calculator } from "./contract.ts";
-import { isUnit, UNITS, type Unit } from "./units.ts";
+// A field of an option not chosen is left out of every step (PDL-67).
+import { activeFields, isDefined, validDecimals, type Calculator } from "./contract.ts";
+import { formatDate } from "./dates.ts";
+import { isUnit, unitAfter, type Unit } from "./units.ts";
 
 export interface FieldError<F extends string> {
   /** A field's id, or a choice's. */
@@ -83,17 +85,20 @@ export function formatNumber(value: number, decimals: number): string {
   return format(value, decimals, decimals);
 }
 
-/** formatNumber plus the unit: "1,81 m²". Throws on a unit outside the catalog. */
+/** formatNumber plus the unit: "1,81 m²"; a date as "01/08/2026". Throws on a unit outside the catalog. */
 export function formatValue(value: number, decimals: number, unit: Unit): string {
   if (!isUnit(unit)) throw new Error("unit outside the catalog");
-  return `${formatNumber(value, decimals)} ${unit}`;
+  if (unit === "data") return formatDate(value);
+  const shown = formatNumber(value, decimals);
+  return `${shown} ${unitAfter(shown, unit)}`;
 }
 
-/** An input echoed as typed, up to 6 decimals, with its unit: "12,5 cm". */
+/** An input or a limit as typed, up to 6 decimals, with its unit: "12,5 cm"; a date as "01/08/2026". */
 export function formatEcho(value: number, unit: Unit): string {
   if (!isUnit(unit)) throw new Error("unit outside the catalog");
-  const names = UNITS[unit];
-  return `${format(value, 0, ECHO_DECIMALS)} ${value === 1 && "one" in names ? names.one : unit}`;
+  if (unit === "data") return formatDate(value);
+  const shown = format(value, 0, ECHO_DECIMALS);
+  return `${shown} ${unitAfter(shown, unit)}`;
 }
 
 export function evaluate<F extends string, O extends string, C extends string = string, V extends string = string>(
@@ -123,7 +128,10 @@ export function evaluate<F extends string, O extends string, C extends string = 
       errors.push({ field: c.id, reason: v === undefined || v === null ? "missing" : "notAnOption" });
     }
   }
-  for (const f of def.fields) {
+  for (const f of def.fields) checked[f.id] = Number.NaN;
+  // While a choice has no valid option its fields are unknown; the choice's error is enough.
+  const active = activeFields(def, chosen);
+  for (const f of active) {
     const v = values[f.id];
     if (v === undefined || v === null) errors.push({ field: f.id, reason: "missing" });
     else if (typeof v !== "number" || !Number.isFinite(v)) errors.push({ field: f.id, reason: "notFinite" });
@@ -140,13 +148,14 @@ export function evaluate<F extends string, O extends string, C extends string = 
     }
   }
   if (errors.length > 0) return { kind: "invalid", errors };
-
+  // Frozen copies: neither refuse nor compute can change the values echoed back below.
+  const [given, options] = [Object.freeze({ ...checked }), Object.freeze({ ...chosen })];
   try {
-    const refusal = def.refuse?.(Object.freeze({ ...checked })) ?? null;
-    if (refusal) {
-      const { field, message } = refusal;
-      if (!def.fields.some((f) => f.id === field) || !message.trim()) return { kind: "failed" };
-      return { kind: "invalid", errors: [{ field, reason: "refused", message }] };
+    const refusals = [def.refuse?.(given, options) ?? []].flat();
+    // A refusal on a field the form does not show, or without a text, could not be read.
+    if (refusals.some((r) => !active.some((f) => f.id === r.field) || !r.message.trim())) return { kind: "failed" };
+    if (refusals.length > 0) {
+      return { kind: "invalid", errors: refusals.map(({ field, message }) => ({ field, reason: "refused", message })) };
     }
   } catch {
     return { kind: "failed" };
@@ -154,8 +163,7 @@ export function evaluate<F extends string, O extends string, C extends string = 
   if (warnings.length > 0) return { kind: "confirm", warnings };
 
   try {
-    // Frozen copies: compute cannot change the values echoed back below.
-    const { values: out, steps, notes: own = [] } = def.compute(Object.freeze({ ...checked }), Object.freeze({ ...chosen }));
+    const { values: out, steps, notes: own = [] } = def.compute(given, options);
     const outputs = def.outputs.map((o) => {
       const value = out[o.id];
       return { id: o.id, label: o.label, value, unit: o.unit, text: formatValue(value, o.decimals, o.unit) };
@@ -166,7 +174,7 @@ export function evaluate<F extends string, O extends string, C extends string = 
       unit: s.unit,
       text: formatValue(s.value, s.decimals, s.unit),
     }));
-    const inputs = def.fields.map((f) => {
+    const inputs = active.map((f) => {
       const value = checked[f.id];
       return { field: f.id, label: f.label, value, unit: f.unit, text: formatEcho(value, f.unit) };
     });
