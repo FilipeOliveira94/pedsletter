@@ -74,7 +74,7 @@ Gives pediatricians non-drug reference tools on the site: the calculator engine,
     - The Cancer Care Ontario statement and the four BMI case pages are cited from the Internet Archive, because the live pages are gone or refused the download.
     - Mosteller's 1987 paper is paywalled. The formula was read in INCA and Cancer Care Ontario, not in the paper.
 - 2026-12-24, PDL-172, the choice of formula for body surface area (plan approved by Filipe):
-  - A definition may have `choices`, a list apart from `fields`, so a field is still always a number with a unit and a numeric-only calculator needs no change. Each choice has at least two options and an `initial` one for the form. A sex field for BMI (PDL-63, PDL-66) is another entry; if it must start empty, that issue relaxes `initial`.
+  - A definition may have `choices`, a list apart from `fields`, so a field is still always a number with a unit and a numeric-only calculator needs no change. Each choice has at least two options and an `initial` one for the form. A sex field for BMI (PDL-63, PDL-66) is another entry; if it must start empty, that issue relaxes `initial`. All choices of one calculator share one option type, so a calculator with two of them needs that type split first; none has two.
   - `evaluate()` refuses a missing or unknown option and never falls back to `initial`. The result carries the chosen option's label, and the page shows and announces it.
   - The control is a native `<select>`. Radio buttons need a `name` to work as a group, and no input here has one. Changing it clears the result and an open confirmation. A value already confirmed stays confirmed.
   - The case runner fails a case that does not name its option, and an option that no case covers.
