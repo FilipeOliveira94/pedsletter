@@ -38,8 +38,8 @@ docs-lint: ## Check Markdown tables (no empty header)
 island-size: ## Bundle each calculator island and fail above the 30 kB gzip budget (PDL-53; needs make install)
 	node scripts/island_size.mjs
 
-calc-browser: ## Drive the calculators, the theme switch and the share icons in Chromium, keyboard only, with axe and the shipped CSP (PDL-54, PDL-173, PDL-162; needs make build, make fixture-check and npx playwright install chromium)
-	node --test tests/calculator.browser.mjs tests/theme.browser.mjs tests/share.browser.mjs
+calc-browser: ## Drive the calculators, the theme switch, the share icons and the edition list in Chromium, keyboard only, with axe and the shipped CSP (PDL-54, PDL-173, PDL-162, PDL-183; needs make build, make fixture-check and npx playwright install chromium)
+	node --test tests/calculator.browser.mjs tests/theme.browser.mjs tests/share.browser.mjs tests/edition-list.browser.mjs
 
 lint: ## Type-check the project (astro check; a type error fails)
 	npm run check

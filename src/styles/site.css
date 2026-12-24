@@ -583,7 +583,9 @@ main > ul {
 }
 .indice a {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* minmax(0, …), or a long word widens the column and pushes the chevron off
+     a 320 px screen; the word breaks instead (PDL-183). */
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.4rem 0.75rem;
   min-height: 44px;
