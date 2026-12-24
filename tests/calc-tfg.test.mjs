@@ -43,7 +43,7 @@ test("inputs with 6 decimals round right on both sides of a shown half", () => {
   assert.ok(near > 1000, `${near} pairs`);
   // 14.4999999995: shown as 14, with the range line.
   const r = run(70.218023, 2.000003);
-  assert.deepEqual([r.outputs[0].text, r.notes.at(-1)], ["14 mL/min/1,73 m²", RANGE]);
+  assert.deepEqual([r.outputs[0].text, r.notes[0]], ["14 mL/min/1,73 m²", RANGE]);
 });
 
 test("the math names the constant and both values with their units", () => {
@@ -102,7 +102,7 @@ describe("limits and alerts approved by Filipe", () => {
     assert.deepEqual(run(1.35, 0.5).errors, [{ field: "altura", reason: "belowMin", limit: 60 }]);
     assert.match(altura.notes.belowMin, /centímetros \(1,35 m = 135 cm\)/);
     assert.match(altura.notes.belowPlausible, /menos de 1 ano\. A fórmula não vale para menores de 1 ano\.$/);
-    assert.equal(run(70, 0.5).notes[0], altura.notes.belowPlausible);
+    assert.deepEqual(run(70, 0.5).notes, [altura.notes.belowPlausible]);
   });
 });
 
@@ -121,7 +121,7 @@ test("the result carries the range line only when the number shown is below 15 o
     assert.equal(r.outputs[0].text, `${shown} mL/min/1,73 m²`, `${c}`);
     assert.deepEqual(r.notes, notes, `${c}`);
   }
-  assert.deepEqual(run(70, 0.3).notes, [altura.notes.belowPlausible, RANGE]);
+  assert.deepEqual(run(70, 0.3).notes, [RANGE, altura.notes.belowPlausible]);
 });
 
 test("one output, a whole number that says estimate", () => {

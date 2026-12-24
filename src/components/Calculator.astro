@@ -109,6 +109,8 @@ const suspended = def.status !== "ativa";
     font-family: var(--sans);
     font-size: 1rem;
     line-height: 1.5;
+    /* The field columns and the result size follow the calculator's own width. */
+    container-type: inline-size;
   }
   .calc-aviso {
     margin: 0 0 1rem;
@@ -117,20 +119,34 @@ const suspended = def.status !== "ativa";
     display: none;
   }
   .calc-campos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+    column-gap: 1rem;
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
+  /* Fields side by side share the rows of label, input and message, so their
+     inputs line up when a label or a message takes more lines (PDL-70). */
   .calc-campo {
-    flex: 1 1 8rem;
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-content: start;
+    margin-bottom: 1rem;
+  }
+  .calc-campo label {
+    align-self: end;
   }
   .calc-escolha {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+  }
+  /* Where two columns are all that fit, a last odd field takes the whole row. */
+  @container (max-width: 25.9rem) {
+    .calc-campo:nth-child(odd of .calc-campo:not(.calc-escolha)):nth-last-child(1 of .calc-campo) {
+      grid-column: 1 / -1;
+    }
   }
   .calc-escolha select {
     width: 100%;
@@ -193,7 +209,7 @@ const suspended = def.status !== "ativa";
     cursor: pointer;
   }
   .calc-campos > .calc-botao {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
   }
   .calc-botao:disabled {
     opacity: 0.6;
@@ -227,7 +243,8 @@ const suspended = def.status !== "ativa";
   .calc-resultado :global(dd) {
     margin: 0 0 0.5rem;
     color: var(--destaque);
-    font-size: 2.5rem;
+    /* Shrinks so that the longest result, "859 mL/min/1,73 m²", keeps to one line. */
+    font-size: min(2.5rem, 10.2cqi);
     font-weight: 600;
     line-height: 1.15;
   }
@@ -243,6 +260,9 @@ const suspended = def.status !== "ativa";
     color: var(--suave);
     font-size: 0.875rem;
     list-style: none;
+  }
+  .calc-notas > :global(li + li) {
+    margin-top: 0.35rem;
   }
   .calc-notas:empty {
     display: none;
