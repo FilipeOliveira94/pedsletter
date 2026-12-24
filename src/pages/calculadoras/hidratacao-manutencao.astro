@@ -1,0 +1,64 @@
+---
+import casos from "../../calc/hidratacao-manutencao/cases.json";
+import hidratacao from "../../calc/hidratacao-manutencao/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={hidratacao}
+  cases={casos}
+  exemplo="Criança de 23 kg"
+>
+  <Fragment slot="uso">
+    <p>
+      Digite o peso em quilogramas e toque em Calcular. A página mostra a estimativa da fórmula de Holliday-Segar para o
+      volume de água de manutenção, por dia e por hora.
+    </p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>Volume por dia, somando as faixas de peso:</p>
+    <ul>
+      <li>Primeiros 10 kg: 100 mL/kg por dia.</li>
+      <li>De 10 a 20 kg: 50 mL/kg por dia.</li>
+      <li>Acima de 20 kg: 20 mL/kg por dia.</li>
+    </ul>
+    <p>Volume por hora = volume por dia ÷ 24.</p>
+    <p>
+      A regra 4-2-1 é um atalho para o volume por hora e dá números um pouco diferentes: para 15 kg, 50 mL/h em vez de
+      52 mL/h.
+    </p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>
+        Não vale para recém-nascidos (até 28 dias) nem para prematuros. A NICE usa outros volumes nos recém-nascidos a
+        termo, conforme os dias de vida.
+      </li>
+      <li>A fórmula foi feita para crianças saudáveis, com peso e altura normais. Não inclui déficit nem perdas em curso.</li>
+      <li>
+        Crianças doentes podem precisar de menos. Quando há risco de retenção de água por secreção de hormônio
+        antidiurético (ADH), a NICE sugere considerar de 50% a 80% da manutenção.
+      </li>
+      <li>
+        Na obesidade, o peso total pode levar a excesso de líquido. O protocolo da SEPHO usa o peso ideal ou a superfície
+        corporal.
+      </li>
+      <li>
+        Segundo a NICE, pacientes do sexo feminino raramente precisam de mais de 2000 mL por dia, e do sexo masculino, de
+        mais de 2500 mL. A fórmula chega a esses volumes com 45 kg e 70 kg. Por isso a calculadora pede confirmação acima
+        de 45 kg e não calcula acima de 70 kg.
+      </li>
+      <li>
+        Abaixo de 6 kg a calculadora pede confirmação, porque o bebê ainda pode ser recém-nascido: aos 28 dias, 99% dos
+        meninos pesam até 5,9 kg nas curvas da Organização Mundial da Saúde (OMS). Abaixo de 3 kg, não calcula.
+      </li>
+      <li>Esta página não indica a solução, os eletrólitos nem a via, e não recomenda tratamento.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import hidratacao from "../../calc/hidratacao-manutencao/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(hidratacao);
+</script>

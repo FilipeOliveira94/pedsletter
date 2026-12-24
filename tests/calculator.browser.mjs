@@ -43,7 +43,24 @@ const REAL = [
     outputs: ["15,2 kg/m²"],
     steps: ["Altura² = (altura ÷ 100)²: 1,1109 m²", "IMC = peso ÷ altura²: 15,2 kg/m²"],
   },
+  {
+    id: "hidratacao-manutencao",
+    title: "Hidratação de manutenção (Holliday-Segar)",
+    peso: "23",
+    outputs: ["1560 mL/dia", "65 mL/h"],
+    steps: [
+      "Primeiros 10 kg = 10 kg × 100: 1000 mL/dia",
+      "De 10 a 20 kg = 10 kg × 50: 500 mL/dia",
+      "Acima de 20 kg = 3 kg × 20: 60 mL/dia",
+      "Volume por dia = soma das faixas: 1560 mL/dia",
+      "Volume por hora = volume por dia ÷ 24: 65,0 mL/h",
+    ],
+    // Water volumes, the only per-kg or per-day text a calculator page may show (Filipe, PDL-58).
+    volumes: /\d+ mL\/kg por dia|\d+ mL\/dia/g,
+  },
 ];
+/** The calculators that take weight and height, with the same limits. */
+const WEIGHT_HEIGHT = REAL.filter((c) => c.altura !== undefined);
 /** A published case of each formula, as typed and as shown (PDL-172). */
 const FORMULAS = [
   { id: "mosteller", label: "Mosteller", peso: "18", altura: "106", output: "0,73 m²" },
@@ -197,7 +214,7 @@ describe("built pages", () => {
     assert.match(scripts[1][0], /\bsrc="\/_astro\/[^"]+\.js"/, `${id}: script without a same-site src`);
   };
 
-  for (const { id, title } of REAL) {
+  for (const { id, title, volumes } of REAL) {
     test(`${id}: noindex, out of the sitemap, badge and notices, no inline script, no named input`, () => {
       const html = readFileSync(join(prod, "calculadoras", id, "index.html"), "utf8");
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -208,7 +225,7 @@ describe("built pages", () => {
       assert.equal(text.split("Não validada clinicamente").length - 1, 1);
       assert.ok(text.includes("Não validada clinicamente. Não substitui o julgamento clínico."));
       assert.ok(text.includes("Conteúdo destinado a médicos e demais profissionais de saúde."));
-      assert.doesNotMatch(text, /mg\/|\/kg|\/dia/, "a dose unit");
+      assert.doesNotMatch(volumes ? text.replace(volumes, "") : text, /mg\/|\/kg|\/dia/, "a dose unit");
       assertScripts(html, id);
       assert.doesNotMatch(html, /<(?:input|select)\b[^>]*\bname=/i);
       assert.doesNotMatch(html, /\son[a-z]+=/i);
@@ -694,7 +711,7 @@ describe("a calculator with a choice (PDL-172), on the fictional fixture", () =>
 describe("the real calculators, from the production build (PDL-61)", () => {
   const typed = async (page, peso, altura) => {
     await typeIn(page, "peso", peso);
-    await typeIn(page, "altura", altura);
+    if (altura !== undefined) await typeIn(page, "altura", altura);
     await page.keyboard.press("Enter");
   };
   const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
@@ -764,7 +781,11 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         await typed(page, c.peso, c.altura);
         assert.equal(await hidden(page, c.id, "result"), false);
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
-        assert.deepEqual(await texts(page, c.id, "inputs"), [...(c.chosen ?? []), `Peso: ${c.peso} kg`, `Altura: ${c.altura} cm`]);
+        assert.deepEqual(await texts(page, c.id, "inputs"), [
+          ...(c.chosen ?? []),
+          `Peso: ${c.peso} kg`,
+          ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`]),
+        ]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
         assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
         assert.deepEqual(await axe(page), []);
@@ -772,7 +793,9 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         await ctx.context.close();
       });
     }
+  }
 
+  for (const c of WEIGHT_HEIGHT) {
     test(`${c.id}: outside the limits, no result; an unusual weight asks first`, async () => {
       const ctx = await open(c.id, {}, realUrl(c.id));
       const { page } = ctx;
@@ -814,6 +837,88 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await ctx.context.close();
     });
   }
+
+  // PDL-58: the alerts of the maintenance fluids page.
+  const HM = "hidratacao-manutencao";
+  const NEWBORN = "Esta fórmula não vale para recém-nascidos (até 28 dias) nem para prematuros.";
+  const FEMALE = "Acima de 45 kg, a fórmula passa de 2000 mL por dia, volume de que pacientes do sexo feminino raramente precisam (NICE).";
+  const MALE = "Acima de 70 kg, a fórmula passa de 2500 mL por dia, volume de que pacientes do sexo masculino raramente precisam (NICE).";
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${HM}: a low weight shows the newborn alert, a high one NICE's volume, each before the result (${colorScheme})`, async () => {
+      const ctx = await open(HM, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(HM));
+      const { page } = ctx;
+      for (const [peso, note, outputs] of [
+        ["3", NEWBORN, ["300 mL/dia", "13 mL/h"]],
+        ["5,9", NEWBORN, ["590 mL/dia", "25 mL/h"]],
+        ["45,1", FEMALE, ["2002 mL/dia", "83 mL/h"]],
+        ["70", FEMALE, ["2500 mL/dia", "104 mL/h"]],
+      ]) {
+        await typed(page, peso);
+        assert.equal(await hidden(page, HM, "result"), true, peso);
+        assert.deepEqual(await texts(page, HM, "warnings"), [`Peso: ${peso} kg está fora da faixa usual (6 kg a 45 kg). Confira o valor. ${note}`]);
+        const status = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(status, `Há valores fora da faixa usual. Confirme para ver o resultado. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+        await page.keyboard.press("Enter");
+        assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+        // The alert stays under the result, in smaller and muted text (Filipe, PDL-58).
+        assert.deepEqual(await texts(page, HM, "notes"), [note]);
+        const kept = root$(page, HM).locator('[data-role="notes"] li');
+        assert.equal(await kept.isVisible(), true);
+        const style = (l) => l.evaluate((n) => [parseFloat(getComputedStyle(n).fontSize), getComputedStyle(n).color]);
+        const [size, color] = await style(kept);
+        const [labelSize, labelColor] = await style(root$(page, HM).locator('[data-role="outputs"] dt').first());
+        assert.ok(size < labelSize && color !== labelColor, `${size} px, ${color}`);
+        const said = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(said, `Resultado: Volume estimado por dia ${outputs[0]}; Volume estimado por hora ${outputs[1]}. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+      }
+      for (const [peso, limit, note] of [["2,9", "Abaixo do mínimo aceito (3 kg).", NEWBORN], ["70,1", "Acima do máximo aceito (70 kg).", MALE]]) {
+        await typed(page, peso);
+        assert.equal(await hidden(page, HM, "result"), true, peso);
+        assert.equal(await hidden(page, HM, "confirm"), true, peso);
+        assert.equal(await message(page, HM, "peso"), `${limit} ${note}`);
+        const status = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(status, `1 campo precisa de correção. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${HM}: from 6 to 45 kg there is no alert; newborns stay in the closed limitations`, async () => {
+    const ctx = await open(HM, {}, realUrl(HM));
+    const { page } = ctx;
+    for (const [peso, outputs] of [["6", ["600 mL/dia", "25 mL/h"]], ["45", ["2000 mL/dia", "83 mL/h"]]]) {
+      await typed(page, peso);
+      assert.equal(await hidden(page, HM, "confirm"), true, peso);
+      assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+      assert.deepEqual(await texts(page, HM, "notes"), []);
+      assert.doesNotMatch(await page.locator("article").innerText(), /recém-nascid/);
+    }
+    assert.match(await page.locator("#limitacoes").textContent(), /recém-nascidos/);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test(`${HM}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(HM));
+    const { page } = ctx;
+    await typed(page, B); // above the usual weight: asks for confirmation
+    assert.equal(await hidden(page, HM, "confirm"), false);
+    await page.keyboard.press("Enter");
+    assert.equal(await hidden(page, HM, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await field(page, "peso").inputValue(), "");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
 
   // PDL-172: the choice of formula on the production page.
   const scUrl = () => realUrl("superficie-corporal");

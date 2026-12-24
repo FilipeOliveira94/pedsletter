@@ -3,12 +3,15 @@
 // fails the type check (AGENTS.md §6). Each unit has its spoken pt-BR name for
 // screen readers. A calculator that needs a new unit adds one line here, in its
 // own PR. No drug-dose unit (mg/kg, mg/kg/dia and the like) belongs here before
-// the drug-dosing epic and the clinical review (AGENTS.md §4, PDL-83).
+// the drug-dosing epic and the clinical review (AGENTS.md §4, PDL-83). mL/dia
+// and mL/h are water volumes (PDL-58), not drug doses.
 export const UNITS = {
   kg: { spoken: "quilogramas" },
   cm: { spoken: "centímetros" },
   "m²": { spoken: "metros quadrados" },
   "kg/m²": { spoken: "quilogramas por metro quadrado" },
+  "mL/dia": { spoken: "mililitros por dia" },
+  "mL/h": { spoken: "mililitros por hora" },
 } as const satisfies Record<string, { readonly spoken: string }>;
 
 export type Unit = keyof typeof UNITS;

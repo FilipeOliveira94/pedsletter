@@ -53,6 +53,8 @@ export type Evaluation<F extends string, O extends string, C extends string = st
       readonly inputs: readonly (Shown & { readonly field: F })[];
       readonly outputs: readonly (Shown & { readonly id: O })[];
       readonly steps: readonly (Omit<Shown, "label"> & { readonly description: string })[];
+      /** The field's own alert for each confirmed value outside its plausible range (PDL-58). */
+      readonly notes: readonly string[];
     };
 
 /** Most decimals an echoed input keeps; inputs are echoed as typed, not padded. */
@@ -101,6 +103,7 @@ export function evaluate<F extends string, O extends string, C extends string = 
 
   const errors: FieldError<F | C>[] = [];
   const warnings: FieldWarning<F>[] = [];
+  const notes: string[] = [];
   const checked = {} as Record<F, number>;
   const chosen = {} as Record<C, V>;
   const shownChoices: ShownChoice<C>[] = [];
@@ -123,9 +126,12 @@ export function evaluate<F extends string, O extends string, C extends string = 
     else if (v > f.hardLimits.max) errors.push({ field: f.id, reason: "aboveMax", limit: f.hardLimits.max });
     else {
       checked[f.id] = v;
-      if (confirmed.has(f.id)) continue;
-      if (v < f.plausible.min) warnings.push({ field: f.id, reason: "belowPlausible", limit: f.plausible.min });
-      else if (v > f.plausible.max) warnings.push({ field: f.id, reason: "abovePlausible", limit: f.plausible.max });
+      const reason = v < f.plausible.min ? "belowPlausible" : v > f.plausible.max ? "abovePlausible" : null;
+      if (!reason) continue;
+      const note = f.notes?.[reason];
+      if (!confirmed.has(f.id)) {
+        warnings.push({ field: f.id, reason, limit: reason === "belowPlausible" ? f.plausible.min : f.plausible.max });
+      } else if (note) notes.push(note);
     }
   }
   if (errors.length > 0) return { kind: "invalid", errors };
@@ -148,7 +154,7 @@ export function evaluate<F extends string, O extends string, C extends string = 
       const value = checked[f.id];
       return { field: f.id, label: f.label, value, unit: f.unit, text: formatEcho(value, f.unit) };
     });
-    return { kind: "result", choices: shownChoices, inputs, outputs, steps: shownSteps };
+    return { kind: "result", choices: shownChoices, inputs, outputs, steps: shownSteps, notes };
   } catch {
     // A throwing compute, or a missing or non-finite value, bad decimals or an
     // unknown unit in its return: formatValue throws on each, and nothing

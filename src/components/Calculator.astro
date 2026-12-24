@@ -89,6 +89,7 @@ const suspended = def.status !== "ativa";
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
     {choices.length > 0 && <ul class="calc-escolhidas" data-role="chosen" />}
+    {def.fields.some((f) => f.notes) && <ul class="calc-notas" data-role="notes" />}
     <details class="calc-contas">
       <summary>{messages.detailsSummary}</summary>
       <h3>{messages.inputsHeading}</h3>
@@ -233,6 +234,14 @@ const suspended = def.status !== "ativa";
   .calc-escolhidas {
     margin: 0 0 0.5rem;
     padding: 0;
+    list-style: none;
+  }
+  /* A confirmed alert stays under the result, subtler than the number (Filipe, PDL-58). */
+  .calc-notas {
+    margin: 0 0 0.5rem;
+    padding: 0;
+    color: var(--suave);
+    font-size: 0.875rem;
     list-style: none;
   }
   .calc-contas summary {
