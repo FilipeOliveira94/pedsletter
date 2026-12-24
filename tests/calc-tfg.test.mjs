@@ -26,6 +26,26 @@ test("no floating-point error shows: every height and creatinine step matches in
   for (let h = 10; h <= 870; h++) for (const mm of [600, 820, 1000, 1355, 1500, 1733, 2100]) check(mm, h);
 });
 
+test("inputs with 6 decimals round right on both sides of a shown half", () => {
+  // Heights and creatinines as whole millionths, so the quotient is compared exactly.
+  const wholeMicro = (h, c) => Number((2n * 413n * h + 1000n * c) / (2000n * c));
+  let near = 0;
+  for (const target of [8n, 14n, 20n, 75n, 300n]) {
+    for (let c = 200_003n; c <= 8_700_000n; c += 9_973n) {
+      const half = ((2n * target + 1n) * 1000n * c) / (2n * 413n); // the height that gives target + 0.5
+      for (const h of [half, half + 1n]) {
+        if (h < 60_000_000n || h > 210_000_000n) continue;
+        near++;
+        assert.equal(run(Number(h) / 1e6, Number(c) / 1e6).outputs[0].text, `${wholeMicro(h, c)} mL/min/1,73 m²`, `${h}, ${c}`);
+      }
+    }
+  }
+  assert.ok(near > 1000, `${near} pairs`);
+  // 14.4999999995: shown as 14, with the range line.
+  const r = run(70.218023, 2.000003);
+  assert.deepEqual([r.outputs[0].text, r.notes.at(-1)], ["14 mL/min/1,73 m²", RANGE]);
+});
+
 test("the math names the constant and both values with their units", () => {
   const r = run(117, 0.69);
   assert.deepEqual(r.steps.map((s) => `${s.description}: ${s.text}`), ["TFG estimada = 0,413 × 117 cm ÷ 0,69 mg/dL: 70 mL/min/1,73 m²"]);

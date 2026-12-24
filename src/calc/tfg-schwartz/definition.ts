@@ -2,9 +2,9 @@
 // (cm) ÷ serum creatinine (mg/dL), from children of 1 to 16 years, with an
 // enzymatic creatinine traceable to IDMS. Not the 1976 formula, whose constants
 // are for the Jaffe method. Limits approved by Filipe:
-//   - creatinine 0.1 to 8.7 mg/dL: 0.1 mg/dL is 8.84 µmol/L (8,8 printed), so any accepted
-//     value typed in µmol/L is above the maximum and never computes. Keep
-//     hardLimits.max below 88.4 × hardLimits.min;
+//   - creatinine 0.1 to 8.7 mg/dL: 0.1 mg/dL is 8.84 µmol/L (8,8 on a report),
+//     so any accepted value typed in µmol/L is above the maximum and never
+//     computes. Keep hardLimits.max below 88.4 × hardLimits.min, rounded;
 //   - above 1.8 mg/dL, the 75th percentile of the study's children, it asks
 //     first; that also catches a tenfold slip (0,5 typed as 5);
 //   - height below 82 cm may be a baby under 1 year, and below 60 cm a newborn:
@@ -17,8 +17,11 @@ const K = 0.413;
 /** The GFR range, in mL/min/1.73 m², in which the 2009 authors call the formula useful. */
 const USEFUL = { min: 15, max: 75 };
 
-/** Drops floating-point error, which could round a shown half the wrong way. */
-const exact = (value: number) => Math.round(value * 1e9) / 1e9;
+/**
+ * Drops floating-point error, which could round a shown half the wrong way. 11
+ * decimals, because inputs of 6 decimals can give a true 14.4999999995.
+ */
+const exact = (value: number) => Math.round(value * 1e11) / 1e11;
 
 export default defineCalculator({
   id: "tfg-schwartz",
