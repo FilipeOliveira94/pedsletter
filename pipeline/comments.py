@@ -12,9 +12,10 @@ What fails:
 
 - a dose, attributed to the article or not: the patterns of
   `src/config/dose-patterns.json`, a numeral or digits before a unit ("dez
-  gotas") and an amount per kilo. A weight in grams from 400 g up is not a dose;
+  gotas") and an amount per kilo. A weight in grams from 400 g up is not a dose
+  unless it is given ("500 g de ...", "400 g por dia");
 - sensitive numbers: a date with its day, a phone, document or record number, a
-  registration with its state, and one patient's age ("menino de 7 anos";
+  registration, and one patient's age ("menino de 7 anos";
   "crianças de 2 a 5 anos" passes);
 - a link, a bare domain, an e-mail, an @handle, Markdown link syntax, raw HTML;
 - a term of `src/config/authorship.json` (registration, form of address). The
@@ -25,7 +26,10 @@ What fails:
 
 By design these pass, and Filipe's read is the guard: a single name that opens a
 sentence ("Maria discorda"), a name in lower case, one written as an acronym
-("ANA discorda") and one right after a clinical term ("doença de Maria").
+("ANA discorda"), one right after a clinical term ("doença de Maria"), a day
+written "23.12", which reads as a decimal, and a frequency with no amount ("de
+8/8h"). Only `comentarios` is read: a YAML comment or a made-up key elsewhere in
+the file is not.
 
 Reasons name the check, never the text that failed it.
 """

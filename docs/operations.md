@@ -232,7 +232,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 
 **Publish a reader comment** (PDL-160). Do this yourself, by hand: no agent receives a comment before it is on the site. The repository is public and Git keeps every push, so the check has to pass before the commit. Never add a comment in GitHub's web editor, which publishes the text before any check runs.
 
-1. Read it for what the check cannot see. These pass: a single name that opens a sentence ("Maria discorda"), a name or a city in lower case, a name written like an acronym, a city the item itself names, and a number spelled out ("sete anos"). So does a clinical claim that is wrong.
+1. Read it for what the check cannot see. These pass: a single name that opens a sentence ("Maria discorda"), a name or a city in lower case, a name written like an acronym, a city the item itself names, a day written "23.12", and a frequency with no amount ("de 8/8h"). So does a clinical claim that is wrong.
 2. Publish it whole or cut sentences from it (the form says "inteiro ou em parte"). Never reword it.
 3. On a new branch, in a checkout with `make install` and `make hooks` done, add it to its item in the edition's frontmatter. Copy only the text and the state, never the city or the date. Leave `uf` out when the reader gave no state: the label is then "Comentário de leitor", without "médico". A second comment is a second `- texto:` in the same list.
 
@@ -245,7 +245,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
            uf: SP
    ```
 
-4. Run `make validate-posts` and `make content-check`. The output gives the item, the position of the comment and the reason, never the text. When it stops on a word that names nobody, add the word to `palavras` or `doencas` in `src/config/comments.json` in the same PR. For anything else, cut the sentence or drop the comment.
+4. Run `make validate-posts` and `make content-check`. The output gives the item, the position of the comment and the reason, never the text. When it stops on a word that names nobody, add the word to `palavras`, `doencas` or `vocabulario` in `src/config/comments.json` in the same PR. For anything else, cut the sentence or drop the comment.
 5. Commit (`git commit` runs the same check on the staged file), push and open the PR. Put no comment text in the branch name, the commit message or the PR. The PR text needs the line `No issue link: reader comment`. Merge it once the checks pass; the `content` job also checks the edition's links again, so a source page that died since stops the PR.
 6. Open the live edition: the comment is under its item, with the note "Opiniões de leitores, sem verificação" above it and the right label below.
 
