@@ -89,7 +89,7 @@ const suspended = def.status !== "ativa";
     <h2 tabindex="-1" data-role="result-heading">{messages.resultHeading}</h2>
     <dl data-role="outputs"></dl>
     {choices.length > 0 && <ul class="calc-escolhidas" data-role="chosen" />}
-    {def.fields.some((f) => f.notes) && <ul class="calc-notas" data-role="notes" />}
+    <ul class="calc-notas" data-role="notes"></ul>
     <details class="calc-contas">
       <summary>{messages.detailsSummary}</summary>
       <h3>{messages.inputsHeading}</h3>
@@ -243,6 +243,9 @@ const suspended = def.status !== "ativa";
     color: var(--suave);
     font-size: 0.875rem;
     list-style: none;
+  }
+  .calc-notas:empty {
+    display: none;
   }
   .calc-contas summary {
     min-height: 44px;
