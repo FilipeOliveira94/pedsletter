@@ -247,7 +247,10 @@ Keep the TXT value and the Google account's name or address out of files, issues
 
    The first prints 1 (0 means the record is not public yet; wait and repeat), and every probe of the second passes.
 6. Search Console → **Verify**. Keep the record for good: without it, Google ends the ownership after a grace period.
-7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. While it says **Couldn't fetch**, run `make domain-check`, which reads the live sitemap; when it passes, wait a day and submit the same address again.
+7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. When it says **Couldn't fetch**, as it did right after the first submission (PDL-150):
+   - Run `make domain-check`, which reads the live sitemap. Fix what fails.
+   - When it passes, paste the sitemap's address into URL Inspection and click **Test live URL**. Under **Page availability**, **Crawl allowed?** should be "Yes" and **Page fetch** "Successful". A failed fetch there points to something that stops Google only, such as a Cloudflare bot or security rule (Security → Events).
+   - When both pass, wait: Google retries for a few days. Submit the same address again only if the status has not changed after that.
 
 ## Reader feedback
 
