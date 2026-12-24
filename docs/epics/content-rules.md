@@ -24,7 +24,7 @@ Keeps everything the site publishes within the AGENTS.md §4 content rules, from
   - `/sitemap.xml` (our endpoint, injected only while the switch is on) lists exactly the indexed pages; `robots.txt` points to it and never has a `Disallow`; `/rss.xml` keeps `X-Robots-Tag: noindex`; indexed pages send `noarchive`.
   - `site_check` checks both modes: with the switch on, the sitemap and the `noindex` pages must match exactly and `/*` in `_headers` must not send `noindex`; with it off, the old rules hold. `domain_check` probes the live site in the switch's mode.
   - Mitigations: the line "Não substitui o julgamento clínico." after the AI notice, a feedback link on each published edition and item to a Google Form (PDL-158, which replaced a public GitHub issue form on 2026-12-22), the Sobre / Como funciona page, the takedown procedure and the 24 to 48 hour spot check in `docs/operations.md`.
-  - Search Console (domain verification, sitemap submission, removal requests) is PDL-150.
+- 2026-12-24: Search Console holds the site as a Domain property, verified by one TXT record added by hand in Cloudflare (PDL-150). Its automatic verification is not used: a Cloudflare Pages user reported that it deleted the apex CNAME. A withdrawn or deleted edition gets a removal request, which hides it from Google for about six months while the `noindex` or the 404 takes effect; the steps are in `docs/operations.md`, "Takedown".
 
 ## Limitations
 
@@ -35,7 +35,7 @@ Keeps everything the site publishes within the AGENTS.md §4 content rules, from
   - A clone without `make hooks` can still commit a name locally, and CI catches it on the PR.
   - Names absent from the `AUTHORSHIP_BLOCKED_NAMES` secret are not caught.
 - The final plan's appendix on associating a physician with the site is not in the repository. It comes in with F9-02 (PDL-84); until then, names, registrations and postgraduate areas stay out.
-- Indexing (PDL-86): a withdrawn edition stays in search results until the engine recrawls it; there is no 410, which Cloudflare Pages sends only through Pages Functions. `noarchive` does not reach the Wayback Machine or other archives. `public/_headers` does not follow the switch by itself; `site_check` fails the build until it matches.
+- Indexing (PDL-86): a withdrawn edition stays in search results until the engine recrawls it, or until a removal request hides it from Google (PDL-150; the request has not been exercised yet); there is no 410, which Cloudflare Pages sends only through Pages Functions. `noarchive` does not reach the Wayback Machine or other archives. `public/_headers` does not follow the switch by itself; `site_check` fails the build until it matches.
 
 ## Risks
 
