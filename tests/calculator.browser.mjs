@@ -58,6 +58,21 @@ const REAL = [
     // Water volumes, the only per-kg or per-day text a calculator page may show (Filipe, PDL-58).
     volumes: /\d+ mL\/kg por dia|\d+ mL\/dia/g,
   },
+  {
+    id: "perda-de-peso-rn",
+    title: "Perda de peso do recém-nascido",
+    // Field id, label, text typed and unit, for a calculator without "peso" and "altura".
+    fields: [
+      ["nascimento", "Peso de nascimento", "3,5", "kg"],
+      ["atual", "Peso atual", "3,15", "kg"],
+      ["idade", "Idade em dias completos (5 dias = 120 horas)", "5", "dias"],
+    ],
+    outputs: ["10,0 %"],
+    steps: [
+      "Diferença = peso de nascimento − peso atual: 0,350 kg",
+      "Perda de peso = diferença × 100 ÷ peso de nascimento: 10,00 %",
+    ],
+  },
 ];
 /** The target height page (PDL-69): the child's sex and two heights, so it has its own tests below. */
 const ALVO = { id: "altura-alvo", title: "Altura-alvo" };
@@ -718,6 +733,11 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     if (altura !== undefined) await typeIn(page, "altura", altura);
     await page.keyboard.press("Enter");
   };
+  /** Types each [field, text] and submits. */
+  const typedIn = async (page, pairs) => {
+    for (const [f, text] of pairs) await typeIn(page, f, text);
+    await page.keyboard.press("Enter");
+  };
   const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
   const hidden = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).isHidden();
   const message = (page, id, f) => root$(page, id).locator(`[data-for="${f}"]`).textContent();
@@ -782,13 +802,15 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       test(`${c.id}: the published example gives the printed result and passes axe (${colorScheme})`, async () => {
         const ctx = await open(c.id, { colorScheme }, realUrl(c.id));
         const { page } = ctx;
-        await typed(page, c.peso, c.altura);
+        if (c.fields) await typedIn(page, c.fields.map(([id, , text]) => [id, text]));
+        else await typed(page, c.peso, c.altura);
         assert.equal(await hidden(page, c.id, "result"), false);
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
         assert.deepEqual(await texts(page, c.id, "inputs"), [
           ...(c.chosen ?? []),
-          `Peso: ${c.peso} kg`,
-          ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`]),
+          ...(c.fields
+            ? c.fields.map(([, label, text, unit]) => `${label}: ${text} ${unit}`)
+            : [`Peso: ${c.peso} kg`, ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`])]),
         ]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
         assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
@@ -919,6 +941,117 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
     assert.equal(await field(page, "peso").inputValue(), "");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  // PDL-68: the threshold for the age, and the refusal of a weight gain.
+  const PP = "perda-de-peso-rn";
+  const NICE = "Limiar da NICE (NG75) nos primeiros dias de vida: perda de mais de 10% do peso de nascimento, para avaliação clínica.";
+  const SBP = "Limiar da SBP (2024) a partir do quinto dia: perda de 8% ou mais do peso de nascimento, para avaliação cuidadosa.";
+  const REACHED = "A perda calculada atinge esse limiar.";
+  const PRETERM = "Abaixo de 2,5 kg, o bebê pode ser prematuro, e a idade gestacional influi na perda de peso (Ministério da Saúde).";
+  const SWAPPED = "O peso atual é maior que o de nascimento: não há perda a calcular. Confira se os valores não estão trocados.";
+  const loss = (page, nascimento, atual, idade) => typedIn(page, [["nascimento", nascimento], ["atual", atual], ["idade", idade]]);
+  const said = (page) => root$(page, PP).locator('[data-role="status"]').textContent();
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${PP}: the threshold for the age shows and is announced, and the text says when it is reached (${colorScheme})`, async () => {
+      const ctx = await open(PP, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(PP));
+      const { page } = ctx;
+      for (const [weights, idade, output, notes] of [
+        [["2,5", "2,275"], "4", "9,0 %", [NICE]],
+        [["2,5", "2,275"], "5", "9,0 %", [SBP, REACHED]],
+        [["3,5", "3,08"], "3", "12,0 %", [NICE, REACHED]],
+        [["2,5", "2,5"], "0", "0,0 %", [NICE]],
+      ]) {
+        await loss(page, ...weights, idade);
+        assert.deepEqual(await texts(page, PP, "outputs"), [output]);
+        assert.deepEqual(await texts(page, PP, "notes"), notes);
+        for (const li of await root$(page, PP).locator('[data-role="notes"] li').all()) assert.equal(await li.isVisible(), true);
+        assert.equal(await said(page), `Resultado: Perda de peso ${output}. ${notes.join(" ")}`);
+        assert.doesNotMatch(await root$(page, PP).innerText(), /normal|excessiv/i);
+        assert.deepEqual(await axe(page), []);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${PP}: swapped weights, a wrong age and a value outside the limits give no result`, async () => {
+    const ctx = await open(PP, {}, realUrl(PP));
+    const { page } = ctx;
+    for (const [weights, idade, f, text, status] of [
+      [["3,15", "3,5"], "5", "atual", SWAPPED, SWAPPED],
+      [["3,5", "3,15"], "4,5", "idade", "Digite a idade em dias completos, sem decimais.", "Digite a idade em dias completos, sem decimais."],
+      [["3,5", "3,15"], "22", "idade", "Acima do máximo aceito (21 dias).", ""],
+      [["3500", "3,15"], "5", "nascimento", "Acima do máximo aceito (6,5 kg).", ""],
+      [["3.450", "3,15"], "5", "nascimento", "Separador ambíguo: use vírgula para decimais (ex.: 3,45) e não use separador de milhar.", ""],
+    ]) {
+      await loss(page, ...weights, idade);
+      assert.equal(await hidden(page, PP, "result"), true, text);
+      assert.equal(await hidden(page, PP, "confirm"), true, text);
+      assert.deepEqual(await texts(page, PP, "outputs"), []);
+      assert.equal(await message(page, PP, f), text);
+      assert.equal((await said(page)).trim(), `1 campo precisa de correção. ${status}`.trim());
+      assert.equal(await field(page, f).getAttribute("aria-invalid"), "true");
+      assert.equal(await field(page, f).evaluate((n) => n === document.activeElement), true);
+      assert.deepEqual(await axe(page), [], text);
+    }
+    // The refusal is about both weights, so editing either clears it.
+    await loss(page, "3,15", "3,5", "5");
+    assert.equal(await message(page, PP, "atual"), SWAPPED);
+    await field(page, "nascimento").focus();
+    await page.keyboard.type("1");
+    assert.equal(await message(page, PP, "atual"), "");
+    assert.equal(await field(page, "atual").getAttribute("aria-invalid"), null);
+    // A low birth weight asks first, and its note stays after the threshold.
+    await loss(page, "2,4", "2,3", "3");
+    assert.equal(await hidden(page, PP, "result"), true);
+    assert.deepEqual(await texts(page, PP, "warnings"), [`Peso de nascimento: 2,4 kg está fora da faixa usual (2,5 kg a 4,5 kg). Confira o valor. ${PRETERM}`]);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await texts(page, PP, "notes"), [NICE, PRETERM]);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test(`${PP}: the page names no feed, supplement, volume or dose, and says what the thresholds do not cover`, () => {
+    const html = readFileSync(join(prod, "calculadoras", PP, "index.html"), "utf8");
+    const plain = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const section = (id) => new RegExp(`<details\\b[^>]*\\bid="${id}"[\\s\\S]*?</details>`).exec(html)?.[0] ?? "";
+    // The title of a source may name what it is about; the page's own text may not.
+    const refs = section("referencias");
+    for (const source of ["(NG75)", "Guia Prático de Aleitamento Materno, atualizado. 2024", "Documento Científico nº 5", "Atenção à saúde do recém-nascido"]) {
+      assert.ok(plain(refs).includes(source), source);
+    }
+    assert.equal(plain(refs).split("consultado em 24/12/2026").length - 1, 6);
+    const main = /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
+    const own = plain(main.replace(refs, ""));
+    assert.ok(own.includes("Perda de peso (%)"));
+    assert.doesNotMatch(own, /fórmula infantil|suplement|complement|(?<!\p{L})(?:mL|mg)(?!\p{L})/iu);
+    for (const sentence of [
+      "ainda pode ser normal se não houver outros achados e o exame físico for normal",
+      "adaptado de um protocolo para recém-nascidos a termo, saudáveis e amamentados",
+      "não voltou ao peso de nascimento em 3 semanas",
+      "Uma perda abaixo do limiar não descarta problema.",
+      "perdas maiores que 7% a 10%",
+      "idade gestacional influi na perda de peso",
+    ]) {
+      assert.ok(plain(section("limitacoes")).includes(sentence), sentence);
+    }
+  });
+
+  test(`${PP}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(PP));
+    const { page } = ctx;
+    await loss(page, "3,6017", "3,3291", "5"); // the decimals are the markers
+    assert.equal(await hidden(page, PP, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(await Promise.all(["nascimento", "atual", "idade"].map((f) => field(page, f).inputValue())), ["", "", ""]);
     const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
     assert.deepEqual(report, CLEAN);
     await ctx.context.close();

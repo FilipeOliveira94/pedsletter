@@ -49,8 +49,8 @@ interface Parts {
   readonly errorLines: ReadonlyMap<string, HTMLElement>;
   /** Where the result names the chosen options; only a calculator with choices has it. */
   readonly chosen: HTMLElement | null;
-  /** Where a confirmed alert stays under the result; only a calculator with notes has it. */
-  readonly notes: HTMLElement | null;
+  /** Under the result: the calculator's own lines and each confirmed alert. */
+  readonly notes: HTMLElement;
   readonly confirm: HTMLElement;
   readonly warnings: HTMLElement;
   readonly confirmButton: HTMLButtonElement;
@@ -91,7 +91,6 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const chosen = role("chosen");
   if (choices.length > 0 && !chosen) return null;
   const notes = role("notes");
-  if (fields.some((f) => f.notes) && !notes) return null;
   const form = role("form");
   const fieldset = role("fields");
   const confirmButton = role("confirm-button");
@@ -106,7 +105,7 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const echo = role("inputs");
   const steps = role("steps");
   const resultHeading = role("result-heading");
-  if (!notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
+  if (!notes || !notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
   return { notice, form, fieldset, inputs, selects, errorLines, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
 }
 
@@ -154,6 +153,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
   const confirmed = new Map<F, number>();
   let pending: readonly FieldWarning<F>[] = [];
   let lastStatus = "";
+  /** The field that carries a refusal (PDL-68). It is about several values, so editing any of them clears it. */
+  let refused: F | null = null;
 
   // A live region may stay silent when it gets the same text again (a second
   // submit with the same error), so a repeat gets a trailing no-break space.
@@ -184,7 +185,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     parts.result.hidden = true;
     parts.outputs.replaceChildren();
     parts.chosen?.replaceChildren();
-    parts.notes?.replaceChildren();
+    parts.notes.replaceChildren();
     parts.echo.replaceChildren();
     parts.steps.replaceChildren();
     parts.confirm.hidden = true;
@@ -199,6 +200,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const f = fieldOf(e.field);
     if (e.reason === "belowMin") return withNote(messages.field.belowMin(shown(e.limit!, f.unit)), f.notes?.belowMin);
     if (e.reason === "aboveMax") return withNote(messages.field.aboveMax(shown(e.limit!, f.unit)), f.notes?.aboveMax);
+    if (e.reason === "refused") return e.message!;
     return e.reason === "missing" ? messages.field.missing : messages.field.invalid;
   };
 
@@ -230,12 +232,13 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const notes: string[] = [];
     if (outcome.kind === "invalid") {
       for (const e of outcome.errors) {
+        if (e.reason === "refused") refused = e.field as F;
         if (choices.some((c) => c.id === e.field)) {
           if (e.reason === "missing") errors.set(e.field, messages.field.notChosen);
           else choiceRefused = true;
         } else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
-          const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason];
+          const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason] ?? e.message;
           if (note) notes.push(note);
         }
       }
@@ -280,7 +283,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
       for (const i of outcome.inputs) parts.echo.append(el("li", `${i.label}: ${i.text}`));
       for (const s of outcome.steps) parts.steps.append(el("li", `${s.description}: ${s.text}`));
       parts.result.hidden = false;
-      for (const note of outcome.notes) parts.notes?.append(el("li", note));
+      for (const note of outcome.notes) parts.notes.append(el("li", note));
       announce([messages.status.result([...outcome.outputs.map((o) => `${o.label} ${o.text}`), ...chosen]), ...outcome.notes].join(" "));
       if (fromConfirm) parts.resultHeading.focus();
       return;
@@ -308,6 +311,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
       clearOutcome();
       confirmed.delete(f.id);
       setMessage(f.id, null);
+      if (refused !== null) setMessage(refused, null);
+      refused = null;
       parts.notice.textContent = "";
     });
   }
