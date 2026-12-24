@@ -970,6 +970,19 @@ a.fontes-titulo {
 .filtro a[aria-current] {
   border-color: currentColor;
 }
+/* Forced colours give every pill the same border, so the current one is
+   filled with the system's selection colours (PDL-186). */
+@media (forced-colors: active) {
+  .filtro a[aria-current] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .filtro a[aria-current]:focus-visible {
+    outline-color: CanvasText;
+  }
+}
 .filtro svg {
   flex: none;
   width: 0.8rem;
