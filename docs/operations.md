@@ -230,7 +230,7 @@ When the edition comes back, open the request's menu and choose **Cancel request
 
 ### Set up Search Console
 
-The site is a Domain property, verified by one TXT record in the Cloudflare zone (PDL-150). Follow these steps to set it up again, or from step 3 when Search Console says the verification lapsed.
+The site is a Domain property, verified by one TXT record in the Cloudflare zone (PDL-150). Follow these steps to set it up again, or when Search Console says the verification lapsed; then do step 1, open the property's verification screen instead of step 2, and go on from step 3.
 
 Keep the TXT value and the Google account's name or address out of files, issues, PRs, logs and agent threads, screenshots included.
 
@@ -247,10 +247,10 @@ Keep the TXT value and the Google account's name or address out of files, issues
 
    The first prints 1 (0 means the record is not public yet; wait and repeat), and every probe of the second passes.
 6. Search Console → **Verify**. Keep the record for good: without it, Google ends the ownership after a grace period.
-7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. When it says **Couldn't fetch**, as it did for some hours after the first submission (PDL-150):
+7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. When it says **Couldn't fetch**, as it did for some hours at first (PDL-150):
    - Run `make domain-check`, which reads the live sitemap. Fix what fails.
    - When it passes, paste the sitemap's address into URL Inspection and click **Test live URL**. Under **Page availability**, **Crawl allowed?** should be "Yes" and **Page fetch** "Successful". A failed fetch there points to something that stops Google only, such as a Cloudflare bot or security rule (Security → Events).
-   - When both pass, wait: Google retries for a few days, and the first submission cleared by itself the same day. Submit the same address again only if the status has not changed after that.
+   - When both pass, wait: [Google retries for a few days](https://support.google.com/webmasters/answer/7451001?hl=en). In PDL-150, after two submissions, the status cleared the same day. Submit the same address again only if the status has not changed after that.
 
 ## Reader feedback
 
