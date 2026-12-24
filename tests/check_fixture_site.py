@@ -514,9 +514,11 @@ def check(dist: Path) -> list[str]:
         need(entries == want, f"corrections log: entries are {entries!r}")
         need(main_html.count('href="/edicoes/2026-11-16-resumo/"') == 2, "corrections log: corrected edition not linked")
         need("noindex" in log, "corrections log: noindex missing")
+    requests_form = json.loads((ROOT / "src" / "config" / "requests.json").read_text(encoding="utf-8"))["formUrl"]
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(dist)
+        need(text[text.find("<footer"):].count(f'href="{requests_form}"') == 1, f"{rel}: footer without the requests form (PDL-164)")
         need(text.count('href="/correcoes/"') == 1, f"{rel}: corrections log not linked exactly once")
         need('href="/correcoes/"' in text[text.find("<footer"):], f"{rel}: corrections log linked outside the footer")
         if path not in (withdrawn_path, log_path):

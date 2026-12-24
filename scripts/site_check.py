@@ -625,6 +625,7 @@ def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     outside = [h for h, _ in parser.links]
     for h in inside:
         outside.remove(h)
+    outside = [h for h in outside if h != rules.requests_url]  # the footer link (PDL-164)
     if named(outside) != [None]:
         out.append(Finding(rel, "needs one link to suggest a source, with the topic and no source filled in"))
     return out

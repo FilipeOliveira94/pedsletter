@@ -25,7 +25,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import site_check as sc  # noqa: E402
 
-RULES = sc.load_rules()
+LOAD_RULES = sc.load_rules  # SiteCheckTest replaces it
+RULES = LOAD_RULES()
 # The switch in src/config/indexing.json is on (PDL-86); each mode is tested on its own.
 ON = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=True))
 OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False))
@@ -870,6 +871,13 @@ class SiteCheckTest(unittest.TestCase):
                 self.write("sobre/index.html", page(f'<a href="{RULES.requests_url}{query}">Sugira</a>'))
                 self.assertFails("sobre/index.html", "another Google Form")
 
+    def test_requests_form_link_on_the_sources_page(self):
+        link = f'<a href="{RULES.requests_url}">Sugira</a>'
+        self.sources(suggest=source_link() + link)
+        self.assertEqual(self.findings(), [])
+        self.sources(suggest=link)
+        self.assertFails("fontes/index.html", "needs one link to suggest a source")
+
     def test_requests_form_link_does_not_count_as_feedback(self):
         self.edition(after=f'<a href="{RULES.requests_url}">Sugira</a>')
         self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
@@ -883,7 +891,7 @@ class SiteCheckTest(unittest.TestCase):
                 shutil.copytree(sc.CONFIG_DIR, config)
                 (config / "requests.json").write_text(json.dumps({"formUrl": url}), encoding="utf-8")
                 with self.assertRaisesRegex(sc.SetupError, "requests.json"):
-                    sc.load_rules(config)
+                    LOAD_RULES(config)
 
     def test_feedback_link_filling_in_another_field(self):
         self.write("sobre/index.html", page(feedback(**{"entry.999": "SP"})))
