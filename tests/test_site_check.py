@@ -10,6 +10,7 @@ import contextlib
 import dataclasses
 import html
 import io
+import json
 import re
 import shutil
 import sys
@@ -852,6 +853,30 @@ class SiteCheckTest(unittest.TestCase):
             with self.subTest(base):
                 self.write("sobre/index.html", page(feedback(base=base)))
                 self.assertFails("sobre/index.html", "another Google Form")
+
+    # The feature requests and polls form (PDL-164).
+    def test_requests_form_link_only_with_nothing_filled_in(self):
+        self.write("sobre/index.html", page(f'<a href="{RULES.requests_url}">Sugira</a>'))
+        self.assertEqual(self.findings(), [])
+        for query in ("?usp=pp_url&entry.1=SP", "?usp=sharing", "#x"):
+            with self.subTest(query):
+                self.write("sobre/index.html", page(f'<a href="{RULES.requests_url}{query}">Sugira</a>'))
+                self.assertFails("sobre/index.html", "another Google Form")
+
+    def test_requests_form_link_does_not_count_as_feedback(self):
+        self.edition(after=f'<a href="{RULES.requests_url}">Sugira</a>')
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
+        self.write("edicoes/e1/index.html", page(f'<p>Edição retirada</p><a href="{RULES.requests_url}">Sugira</a>', ai=True))
+        self.assertEqual(self.findings(), [])
+
+    def test_requests_config_needs_a_public_form_of_its_own(self):
+        for url in ("", RULES.requests_url.replace("/viewform", "/edit"), "https://forms.gle/abc", FORM.form_url):
+            with self.subTest(url), tempfile.TemporaryDirectory() as tmp:
+                config = Path(tmp) / "config"
+                shutil.copytree(sc.CONFIG_DIR, config)
+                (config / "requests.json").write_text(json.dumps({"formUrl": url}), encoding="utf-8")
+                with self.assertRaisesRegex(sc.SetupError, "requests.json"):
+                    sc.load_rules(config)
 
     def test_feedback_link_filling_in_another_field(self):
         self.write("sobre/index.html", page(feedback(**{"entry.999": "SP"})))

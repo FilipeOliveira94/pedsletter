@@ -20,6 +20,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - 2026-12-23: "Sugerir nova fonte" fills in the topic and the page, and no source (Filipe). The form requires the source, so the reader has to name it.
 - 2026-12-23: the Fontes page stays `noindex` and is in the header navigation (Filipe).
 - 2026-12-23: each item of a published edition has three small share icons under its text and above its source: the phone's share sheet, WhatsApp and "Copiar link" (PDL-162). Filipe chose this place and look over a row at the end of the edition, and chose that the icons share the item, not the edition. They pass on the item's title, its doses marked, and the canonical address with the item's anchor, never the address bar, so no tracking parameter goes along. `public/compartilhar.js` follows ADR-0008, so no ADR entry or CSP change was needed.
+- 2026-12-23: feature requests and polls have a form of their own, linked from the footer (PDL-164). Its poll questions are replaced each round, which the feedback form cannot take: its links depend on fixed entry IDs. The link fills in nothing, and `make site-check` fails on one that does. The state question is the feedback form's.
 
 ## User feedback
 

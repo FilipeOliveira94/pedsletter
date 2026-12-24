@@ -6,6 +6,7 @@ import feedbackJson from "./feedback.json";
 import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
+import requestsJson from "./requests.json";
 
 // Site configuration. The single indexing switch is exported here (AGENTS.md §5);
 // its value lives in indexing.json so that scripts/site_check.py and
@@ -23,6 +24,9 @@ export const indexacao = {
 // Reader feedback form (PDL-158): a Google Form, linked from each published
 // edition and each of its items.
 export const feedback = feedbackJson;
+
+// Feature requests and polls form (PDL-164), linked from the footer.
+export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias" } as const;
 
 export const site = {
   title: "PedsLetter",

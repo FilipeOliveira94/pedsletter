@@ -442,7 +442,8 @@ main > ul {
 .rodape p {
   margin: 0 auto;
 }
-.voltar {
+.voltar,
+.rodape a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
