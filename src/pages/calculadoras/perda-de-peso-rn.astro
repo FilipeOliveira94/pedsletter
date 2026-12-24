@@ -1,0 +1,57 @@
+---
+import casos from "../../calc/perda-de-peso-rn/cases.json";
+import perda from "../../calc/perda-de-peso-rn/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={perda}
+  cases={casos}
+  exemplo="Bebê com 3,5 kg ao nascer e 3,15 kg aos 5 dias"
+>
+  <Fragment slot="uso">
+    <p>
+      Digite o peso de nascimento e o peso atual em quilogramas, a idade em dias completos, e toque em Calcular. A página
+      mostra a perda como porcentagem do peso de nascimento e o limiar publicado para a idade.
+    </p>
+    <p>Dias completos são períodos de 24 horas desde o nascimento: 5 dias são 120 horas.</p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>Perda de peso (%) = (peso de nascimento − peso atual) × 100 ÷ peso de nascimento.</p>
+    <p>Limiar mostrado, conforme a idade:</p>
+    <ul>
+      <li>De 0 a 4 dias completos: mais de 10% (NICE, NG75).</li>
+      <li>A partir de 5 dias completos: 8% ou mais (SBP, 2024).</li>
+    </ul>
+    <p>A comparação com o limiar usa a porcentagem com uma casa decimal, como aparece no resultado.</p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>
+        As fontes divergem. O Ministério da Saúde (2014) trata perdas maiores que 7% a 10% como sinal de que o bebê pode
+        não estar recebendo líquido suficiente. A SBP (2024) diz que o limite máximo é controverso.
+      </li>
+      <li>
+        A SBP indica avaliação cuidadosa entre 8% e 10% a partir do quinto dia, e também acima de 10%. Ela diz que a perda
+        de 8% a 10% ainda pode ser normal se não houver outros achados e o exame físico for normal.
+      </li>
+      <li>
+        O critério da SBP foi adaptado de um protocolo para recém-nascidos a termo, saudáveis e amamentados. A idade
+        gestacional influi na perda de peso, e os limiares podem não valer para prematuros.
+      </li>
+      <li>Uma perda abaixo do limiar não descarta problema. O peso não deve ser avaliado sozinho.</li>
+      <li>
+        A NICE também pede atenção ao bebê que não voltou ao peso de nascimento em 3 semanas, qualquer que seja a
+        porcentagem. A calculadora aceita até 21 dias.
+      </li>
+      <li>Não considera o tipo de parto nem a perda esperada hora a hora.</li>
+      <li>Os limiares são das fontes citadas. Esta página não recomenda tratamento.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import perda from "../../calc/perda-de-peso-rn/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(perda);
+</script>

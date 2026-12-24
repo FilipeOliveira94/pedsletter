@@ -83,6 +83,15 @@ export type CalculatorStatus = "ativa" | "suspensa";
 export interface Computation<O extends string> {
   readonly values: Readonly<Record<O, number>>;
   readonly steps: readonly Step[];
+  /** pt-BR lines shown under the result, before the fields' own notes: a published threshold, for example (PDL-68). */
+  readonly notes?: readonly string[];
+}
+
+/** Values that are fine one by one but not together (PDL-68). */
+export interface Refusal<F extends string = string> {
+  /** The field that carries the message. */
+  readonly field: F;
+  readonly message: string;
 }
 
 export interface CalculatorDefinition<
@@ -99,6 +108,12 @@ export interface CalculatorDefinition<
   readonly fields: readonly NumericField<F>[];
   readonly outputs: readonly OutputSpec<O>[];
   readonly references: readonly Reference[];
+  /**
+   * Refuses values that do not fit together, such as a current weight above the
+   * birth weight (PDL-68): a field error and no result. Called with every field
+   * inside its hard limits, before any confirmation; null accepts them.
+   */
+  refuse?(values: Readonly<Record<F, number>>): Refusal<NoInfer<F>> | null;
   /**
    * Called only with every field present, finite, inside its hard limits and
    * confirmed when implausible, and with one valid option id per choice.
@@ -232,6 +247,7 @@ export function defineCalculator<
   if (!nonEmpty(def.title)) fail("empty title");
   if (!STATUSES.includes(def.status)) fail(`unknown status "${String(def.status)}"`);
   if (typeof def.compute !== "function") fail("compute must be a function");
+  if (def.refuse !== undefined && typeof def.refuse !== "function") fail("refuse must be a function");
 
   if (!Array.isArray(def.fields) || def.fields.length === 0) fail("needs at least one field");
   if (def.choices !== undefined && !Array.isArray(def.choices)) fail("choices must be a list");

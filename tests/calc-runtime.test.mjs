@@ -8,7 +8,7 @@ import { evaluate, formatNumber, formatValue } from "../src/calc/runtime.ts";
 import demo from "./fixtures/calc/demo/definition.ts";
 
 // weight: hard 0.3–150 kg, plausible 1–120 kg; height: hard 20–250 cm, plausible 40–220 cm.
-function calc({ status = "ativa", compute } = {}) {
+function calc({ status = "ativa", compute, refuse } = {}) {
   const calls = [];
   const def = defineCalculator({
     id: "teste",
@@ -20,6 +20,7 @@ function calc({ status = "ativa", compute } = {}) {
     ],
     outputs: [{ id: "razao", label: "Razão", unit: "kg/m²", decimals: 1 }],
     references: [{ id: "r1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-19" }],
+    ...(refuse && { refuse }),
     compute: (values) => {
       calls.push(values);
       if (compute) return compute(values);
@@ -270,4 +271,46 @@ test("a valid choice does not skip the limits or the confirmation", () => {
 test("a numeric-only calculator has no choices in its result", () => {
   const { def } = calc();
   assert.deepEqual(evaluate(def, ok).choices, []);
+});
+
+// PDL-68: values that are fine one by one but not together.
+const REFUSAL = { field: "altura", message: "Não combinam." };
+
+test("a refusal gives its field error before any confirmation, and compute never runs", () => {
+  const seen = [];
+  const { def, calls } = calc({ refuse: (v) => (seen.push(v), REFUSAL) });
+  const errors = [{ field: "altura", reason: "refused", message: "Não combinam." }];
+  assert.deepEqual(evaluate(def, ok), { kind: "invalid", errors });
+  assert.deepEqual(evaluate(def, { peso: 130, altura: 175 }), { kind: "invalid", errors });
+  assert.deepEqual(seen, [ok, { peso: 130, altura: 175 }]);
+  assert.equal(calls.length, 0);
+});
+
+test("refuse sees only values inside the hard limits, and null accepts them", () => {
+  const seen = [];
+  const { def } = calc({ refuse: (v) => (seen.push(v), null) });
+  assert.equal(evaluate(def, { peso: 151, altura: 175 }).errors[0].reason, "aboveMax");
+  assert.equal(seen.length, 0);
+  assert.equal(evaluate(def, { peso: 130, altura: 175 }).kind, "confirm");
+  assert.equal(evaluate(def, ok).kind, "result");
+  assert.equal(seen.length, 2);
+});
+
+for (const [name, refuse] of [
+  ["throws", () => { throw new Error("x"); }],
+  ["names an unknown field", () => ({ field: "idade", message: "Texto." })],
+  ["has an empty message", () => ({ field: "peso", message: " " })],
+]) {
+  test(`a refuse that ${name} fails with no value, and compute never runs`, () => {
+    let ran = 0;
+    const { def, calls } = calc({ refuse: () => (ran += 1, refuse()) });
+    assert.deepEqual(evaluate(def, ok), { kind: "failed" });
+    assert.deepEqual([ran, calls.length], [1, 0]);
+  });
+}
+
+test("compute's own notes come with the result; without them the list is empty", () => {
+  const compute = () => ({ values: { razao: 1 }, steps: [], notes: ["Limiar."] });
+  assert.deepEqual(evaluate(calc({ compute }).def, ok).notes, ["Limiar."]);
+  assert.deepEqual(evaluate(calc().def, ok).notes, []);
 });

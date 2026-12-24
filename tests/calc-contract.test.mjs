@@ -29,8 +29,8 @@ test("a valid definition and the fixture pass and come back as the same object",
   assert.equal(demo.id, "demo");
 });
 
-test("the unit catalog holds the PDL-61 and PDL-58 units, each with a spoken name, and no dose unit", () => {
-  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "kg", "kg/m²", "mL/dia", "mL/h", "m²"]);
+test("the unit catalog holds the PDL-61, PDL-58 and PDL-68 units, each with a spoken name, and no dose unit", () => {
+  assert.deepEqual(Object.keys(UNITS).sort(), ["%", "cm", "dias", "kg", "kg/m²", "mL/dia", "mL/h", "m²"]);
   for (const [symbol, { spoken }] of Object.entries(UNITS)) assert.ok(spoken.trim(), symbol);
   for (const symbol of Object.keys(UNITS)) assert.doesNotMatch(symbol, /mg|mcg|µg|UI|mEq|mmol/i);
 });
@@ -60,6 +60,7 @@ const invalid = [
   ["plausible below the hard min", { fields: [field({ plausible: { min: 0.1, max: 120 } })] }, /plausible/],
   ["plausible above the hard max", { fields: [field({ plausible: { min: 1, max: 200 } })] }, /plausible/],
   ["a note for a limit that does not exist", { fields: [field({ notes: { above: "Texto." } })] }, /unknown note/],
+  ["a refuse that is not a function", { refuse: "nunca" }, /refuse/],
   ["an empty note", { fields: [field({ notes: { aboveMax: " " } })] }, /empty note/],
   ["an output without a unit", { outputs: [output({ unit: undefined })] }, /unit/],
   ["duplicate output ids", { outputs: [output(), output()] }, /duplicate/],
