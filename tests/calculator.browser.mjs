@@ -1008,7 +1008,16 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     await page.keyboard.press("Enter");
   };
   const status = (page) => root$(page, AA).locator('[data-role="status"]').textContent();
-  const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  /** In this state, axe finds nothing and the page does not scroll sideways on either phone width. */
+  const sound = async (page, state) => {
+    assert.deepEqual(await axe(page), [], state);
+    const { width, height } = page.viewportSize();
+    for (const w of [360, 320]) {
+      await page.setViewportSize({ width: w, height });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} at ${w} px`);
+    }
+    await page.setViewportSize({ width, height });
+  };
 
   for (const colorScheme of ["light", "dark"]) {
     test(`${AA}: no result until the sex is chosen, then the published cases, by keyboard (${colorScheme})`, async () => {
@@ -1016,7 +1025,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       const { page } = ctx;
       assert.equal(await sex(page).inputValue(), "");
       assert.equal(await sex(page).evaluate((s) => s.selectedOptions[0].textContent.trim()), "Escolha…");
-      assert.deepEqual(await axe(page), [], "empty");
+      await sound(page, "empty");
 
       await parents(page, "175", "165");
       assert.equal(await hidden(page, AA, "result"), true);
@@ -1027,7 +1036,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.equal(await sex(page).evaluate((s) => s === document.activeElement), true);
       assert.equal(await sex(page).getAttribute("aria-invalid"), "true");
       assert.equal(await sex(page).getAttribute("aria-describedby"), `calc-${AA}-sexo-msg`);
-      assert.deepEqual(await axe(page), [], "choice error");
+      await sound(page, "choice error");
 
       for (const [label, pai, mae, outputs] of [
         ["Menino", "175", "165", ["176,5 cm", "171,5 cm", "181,5 cm"]],
@@ -1049,13 +1058,12 @@ describe("the real calculators, from the production build (PDL-61)", () => {
           await status(page),
           `Resultado: Altura-alvo ${outputs[0]}; Limite inferior (− 5 cm) ${outputs[1]}; Limite superior (+ 5 cm) ${outputs[2]}; Sexo da criança: ${label}.`,
         );
-        assert.deepEqual(await axe(page), [], label);
+        await sound(page, label);
       }
 
       // Editing a height clears the result too.
       await typeIn(page, "pai", "180");
       assert.equal(await hidden(page, AA, "result"), true);
-      assert.ok(await fits(page));
       await checkClean(ctx);
       await ctx.context.close();
     });
@@ -1075,7 +1083,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.equal(await message(page, AA, "pai"), `Abaixo do mínimo aceito (100 cm). ${metres[0]}`);
       assert.equal(await message(page, AA, "mae"), `Abaixo do mínimo aceito (100 cm). ${metres[1]}`);
       assert.equal(await status(page), `2 campos precisam de correção. ${metres.join(" ")}`);
-      assert.deepEqual(await axe(page), [], "error");
+      await sound(page, "error");
 
       const notes = ["A estimativa é menos confiável quando o pai é muito alto.", "A estimativa é menos confiável quando a mãe é muito baixa."];
       await parents(page, "198,1", "143,9");
@@ -1084,14 +1092,12 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         `Altura do pai: 198,1 cm está fora da faixa usual (155 cm a 198 cm). Confira o valor. ${notes[0]}`,
         `Altura da mãe: 143,9 cm está fora da faixa usual (144 cm a 183 cm). Confira o valor. ${notes[1]}`,
       ]);
-      assert.deepEqual(await axe(page), [], "confirmation");
-      assert.ok(await fits(page));
+      await sound(page, "confirmation");
       await page.keyboard.press("Enter");
       // (198.1 + 143.9 − 13) ÷ 2, derived.
       assert.deepEqual(await texts(page, AA, "outputs"), ["164,5 cm", "159,5 cm", "169,5 cm"]);
       assert.deepEqual(await texts(page, AA, "notes"), notes);
-      assert.deepEqual(await axe(page), [], "result");
-      assert.ok(await fits(page));
+      await sound(page, "result");
       await checkClean(ctx);
       await ctx.context.close();
     });
