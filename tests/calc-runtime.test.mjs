@@ -357,6 +357,7 @@ test("refuse sees only values inside the hard limits, and null accepts them", ()
   const seen = [];
   const { def } = calc({ refuse: (v) => (seen.push(v), null) });
   assert.equal(evaluate(def, { peso: 151, altura: 175 }).errors[0].reason, "aboveMax");
+  assert.equal(evaluate(def, { peso: 70 }).errors[0].reason, "missing");
   assert.equal(seen.length, 0);
   assert.equal(evaluate(def, { peso: 130, altura: 175 }).kind, "confirm");
   assert.equal(evaluate(def, ok).kind, "result");

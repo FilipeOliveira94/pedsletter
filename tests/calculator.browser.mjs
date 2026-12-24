@@ -772,7 +772,8 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.deepEqual(hrefs.sort(), REAL.map((c) => `/calculadoras/${c.id}/`).sort());
       assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]').allInnerTexts(), ["IMC"]);
       // On the left of the calculator on a desktop, above it on a phone.
-      const nav = await page.locator(".calc-nav").boundingBox();
+      // By its name, which a phone keeps for screen readers only.
+      const nav = await page.getByRole("navigation", { name: "Calculadoras", exact: true }).boundingBox();
       const calc = await root$(page, "imc").boundingBox();
       if (viewport.width > 960) assert.ok(nav.x + nav.width <= calc.x);
       else assert.ok(nav.y + nav.height <= calc.y);
