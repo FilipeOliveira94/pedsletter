@@ -173,7 +173,7 @@ Each entry shows the badge and the title. On a phone it is the page's main list,
 
 ### Category filter (`FiltroCategorias.astro`), category page and "Relacionadas" (`Relacionadas.astro`)
 
-The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`. On the home it is a closed `<details>`, a muted "Filtrar por categoria" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. A category page is one 44rem column of rows: badge, item title, then the edition's date and title. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
+The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`, and under forced colours the system's selection colours. On the home it is a closed `<details>`, a muted "Filtrar por categoria" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. A category page is one 44rem column of rows: badge, item title, then the edition's date and title. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
 
 ### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
 
