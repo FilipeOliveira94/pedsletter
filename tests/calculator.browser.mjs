@@ -849,8 +849,8 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       const ctx = await open(HM, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(HM));
       const { page } = ctx;
       for (const [peso, note, outputs] of [
-        ["3", `${NEWBORN} Confirme só se não for o caso.`, ["300 mL/dia", "13 mL/h"]],
-        ["5,9", `${NEWBORN} Confirme só se não for o caso.`, ["590 mL/dia", "25 mL/h"]],
+        ["3", NEWBORN, ["300 mL/dia", "13 mL/h"]],
+        ["5,9", NEWBORN, ["590 mL/dia", "25 mL/h"]],
         ["45,1", FEMALE, ["2002 mL/dia", "83 mL/h"]],
         ["70", FEMALE, ["2500 mL/dia", "104 mL/h"]],
       ]) {
@@ -862,6 +862,17 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         assert.deepEqual(await axe(page), [], peso);
         await page.keyboard.press("Enter");
         assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+        // The alert stays under the result, in smaller and muted text (Filipe, PDL-58).
+        assert.deepEqual(await texts(page, HM, "notes"), [note]);
+        const kept = root$(page, HM).locator('[data-role="notes"] li');
+        assert.equal(await kept.isVisible(), true);
+        const style = (l) => l.evaluate((n) => [parseFloat(getComputedStyle(n).fontSize), getComputedStyle(n).color]);
+        const [size, color] = await style(kept);
+        const [labelSize, labelColor] = await style(root$(page, HM).locator('[data-role="outputs"] dt').first());
+        assert.ok(size < labelSize && color !== labelColor, `${size} px, ${color}`);
+        const said = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(said, `Resultado: Volume estimado por dia ${outputs[0]}; Volume estimado por hora ${outputs[1]}. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
       }
       for (const [peso, limit, note] of [["2,9", "Abaixo do mínimo aceito (3 kg).", NEWBORN], ["70,1", "Acima do máximo aceito (70 kg).", MALE]]) {
         await typed(page, peso);
@@ -885,6 +896,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await typed(page, peso);
       assert.equal(await hidden(page, HM, "confirm"), true, peso);
       assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+      assert.deepEqual(await texts(page, HM, "notes"), []);
       assert.doesNotMatch(await page.locator("article").innerText(), /recém-nascid/);
     }
     assert.match(await page.locator("#limitacoes").textContent(), /recém-nascidos/);

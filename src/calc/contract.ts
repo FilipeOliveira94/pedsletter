@@ -28,7 +28,10 @@ export interface NumericField<F extends string = string> {
   readonly hardLimits: Range;
   /** Outside it (and inside hardLimits): the result only after confirmation. Inside hardLimits. */
   readonly plausible: Range;
-  /** pt-BR text the form adds after its own message when a value crosses that limit (PDL-58). */
+  /**
+   * pt-BR text the form adds after its own message when a value crosses that
+   * limit (PDL-58). A plausible limit's note also stays under the result.
+   */
   readonly notes?: Readonly<Partial<Record<NoteReason, string>>>;
 }
 

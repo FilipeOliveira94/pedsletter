@@ -38,7 +38,7 @@ export default defineCalculator({
       plausible: { min: 6, max: 45 },
       notes: {
         belowMin: NEWBORN,
-        belowPlausible: `${NEWBORN} Confirme só se não for o caso.`,
+        belowPlausible: NEWBORN,
         abovePlausible:
           "Acima de 45 kg, a fórmula passa de 2000 mL por dia, volume de que pacientes do sexo feminino raramente precisam (NICE).",
         aboveMax:

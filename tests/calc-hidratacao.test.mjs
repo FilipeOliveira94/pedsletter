@@ -109,6 +109,10 @@ describe("limits and alerts approved by Filipe", () => {
 
   test("a low weight names newborns; a high one names NICE's volume", () => {
     for (const k of ["belowMin", "belowPlausible"]) assert.match(peso.notes[k], /recém-nascidos \(até 28 dias\) nem para prematuros/);
+    // A confirmed value keeps its alert in the result; a usual one has none.
+    assert.deepEqual(run(3).notes, [peso.notes.belowPlausible]);
+    assert.deepEqual(run(70).notes, [peso.notes.abovePlausible]);
+    for (const w of [6, 45]) assert.deepEqual(run(w).notes, []);
     assert.match(peso.notes.abovePlausible, /2000 mL por dia.*feminino.*NICE/);
     assert.match(peso.notes.aboveMax, /2500 mL por dia.*masculino.*NICE/);
   });
