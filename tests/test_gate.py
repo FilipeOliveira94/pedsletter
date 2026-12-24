@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -945,6 +947,36 @@ class CheckContentTest(unittest.TestCase):
         path.write_text(path.read_text().replace("status: publicado", "status: retirado\nmotivoRetirada: x"),
                         encoding="utf-8")
         self.assertEqual(self.run_check()[0], 0)
+
+    def comment(self, *texts, uf="SP", status="publicado") -> Path:
+        """The edition with these reader comments on its first item (PDL-160)."""
+        path = self.write(self.items())
+        fm, body = vp.read_frontmatter(path)[0], cc.body_of(path.read_text(encoding="utf-8"))
+        fm["artigos"][0]["comentarios"] = [{"texto": t, "uf": uf} for t in texts]
+        fm |= {"status": status} | ({"motivoRetirada": "x"} if status == "retirado" else {})
+        path.write_text(f"---\n{yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)}---\n{body}", encoding="utf-8")
+        return path
+
+    def test_reader_comments_are_checked_and_never_printed(self):
+        self.comment("Os 120 casos ajudam, e atendo 300 por ano.", "Boa síntese.")
+        self.assertEqual(self.run_check(), (0, ""))
+        for text, why in (("Uso 50 mg/kg/dia, segundo o artigo.", "dose"), ("Sou Maria Silva.", "2 name-like word(s)"),
+                          ("Atendo em Recife.", "1 name-like word(s)"), ("Veja www.exemplo.invalid", "link or contact"),
+                          ("Vi em 12/03/2026.", "date with its day")):
+            for status in ("publicado", "retirado"):
+                with self.subTest(text=text, status=status):
+                    self.comment("Boa síntese.", text, status=status)
+                    code, err = self.run_check()
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"2026-11-30-resumo.md: artigos[0].comentarios[1]: {why}\n", err)
+                    self.assertNotIn(text.split()[-1], err)
+
+    def test_reader_comment_shape_fails_here_too(self):
+        self.comment("Boa síntese.", uf="Recife")
+        code, err = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[0].comentarios[0].uf: must be a state", err)
+        self.assertNotIn("Recife", err)
 
     def test_dry_run_edition_passes(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, tg.NAMES_ENV):

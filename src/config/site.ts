@@ -1,5 +1,6 @@
 import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
+import commentsJson from "./comments.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
 import feedbackJson from "./feedback.json";
@@ -23,6 +24,9 @@ export const indexacao = {
 // Reader feedback form (PDL-158): a Google Form, linked from each published
 // edition and each of its items.
 export const feedback = feedbackJson;
+
+// Curated reader comments under an item (PDL-160): the texts and the states.
+export const comentarios = commentsJson;
 
 export const site = {
   title: "PedsLetter",

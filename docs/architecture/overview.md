@@ -91,6 +91,9 @@ artigos:
     tipo: "ensaio clínico randomizado"
     categoria: artigo          # artigo | diretriz | alerta | noticia
     acesso: "texto completo"   # or "apenas resumo"
+    comentarios:               # optional, by hand: reader comments Filipe approved (PDL-160)
+      - texto: "..."           # plain text, one paragraph
+        uf: SP                 # only when the reader gave a state
 ---
 
 ## Título original do artigo
@@ -115,6 +118,7 @@ The generation job checks each item before any push (F2-13: `pipeline/gate.py` a
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
 | Grounding | A journal article names a collected candidate; a tier 2 URL equals a search result of the same run. The model copies the source title into `tituloOriginal` (never published), which must match the candidate's or the search result's title, ignoring case, accents and punctuation; the write call gets the search results' URLs and titles for that. Every number in a tier 1 item's text appears in its abstract or title, read with comma, dot, space and middle dot as separators; tier 2 items carry no numbers except dates and, in `titulo`, the numbers of the source's own title, where a date gives only its year (PDL-153). Digits glued to a letter (COVID-19, H5N1) are names, not numbers. A shortened year range in the source ("2000-21", "2000–21", "2000/21") also gives its end year when the first year is from 1900 to the run's year and the end year is later; a date such as 2001-11-30 is not a range | F2-13, F2-18, PDL-153 |
 | Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title, summary or tags means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
+| Reader comments | Optional, on an item, in the frontmatter (PDL-160). `validate_posts.py` checks the shape: `texto` and `uf` only, one paragraph, one of the 27 states, and no key that looks like a misspelled `comentarios`. `pipeline/comments.py` checks the text, in withdrawn editions too: no dose, no sensitive number (a date with its day, a contact, a document or record number, one patient's age), no link, no term of `authorship.json`, no word that looks like a name. Its lists are in `src/config/comments.json`. The pre-commit hook runs it on the staged edition, before the text is public, and the `content` job runs it again. `src/markdown/reader-comments.ts` shows a comment as text only | PDL-160 |
 | Raw HTML | A `<` that could open a tag, comment or declaration in any field drops the item (the site shows raw HTML as text anyway, F1-04) | F2-13 |
 
 ### Auto-merge
