@@ -83,6 +83,8 @@ export type CalculatorStatus = "ativa" | "suspensa";
 export interface Computation<O extends string> {
   readonly values: Readonly<Record<O, number>>;
   readonly steps: readonly Step[];
+  /** pt-BR alerts about the result itself, kept under it after the fields' own notes (PDL-70). */
+  readonly notes?: readonly string[];
 }
 
 export interface CalculatorDefinition<

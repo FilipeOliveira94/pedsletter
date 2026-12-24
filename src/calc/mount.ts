@@ -47,8 +47,8 @@ interface Parts {
   readonly selects: ReadonlyMap<string, HTMLSelectElement>;
   /** Where the result names the chosen options; only a calculator with choices has it. */
   readonly chosen: HTMLElement | null;
-  /** Where a confirmed alert stays under the result; only a calculator with notes has it. */
-  readonly notes: HTMLElement | null;
+  /** Where a confirmed alert, or one about the result itself, stays under the result. */
+  readonly notes: HTMLElement;
   readonly confirm: HTMLElement;
   readonly warnings: HTMLElement;
   readonly confirmButton: HTMLButtonElement;
@@ -84,7 +84,7 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const chosen = role("chosen");
   if (choices.length > 0 && !chosen) return null;
   const notes = role("notes");
-  if (fields.some((f) => f.notes) && !notes) return null;
+  if (!notes) return null;
   const form = role("form");
   const fieldset = role("fields");
   const confirmButton = role("confirm-button");
@@ -175,7 +175,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
     parts.result.hidden = true;
     parts.outputs.replaceChildren();
     parts.chosen?.replaceChildren();
-    parts.notes?.replaceChildren();
+    parts.notes.replaceChildren();
     parts.echo.replaceChildren();
     parts.steps.replaceChildren();
     parts.confirm.hidden = true;
@@ -267,7 +267,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
       for (const i of outcome.inputs) parts.echo.append(el("li", `${i.label}: ${i.text}`));
       for (const s of outcome.steps) parts.steps.append(el("li", `${s.description}: ${s.text}`));
       parts.result.hidden = false;
-      for (const note of outcome.notes) parts.notes?.append(el("li", note));
+      for (const note of outcome.notes) parts.notes.append(el("li", note));
       announce([messages.status.result([...outcome.outputs.map((o) => `${o.label} ${o.text}`), ...chosen]), ...outcome.notes].join(" "));
       if (fromConfirm) parts.resultHeading.focus();
       return;

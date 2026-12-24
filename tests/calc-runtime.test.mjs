@@ -271,3 +271,12 @@ test("a numeric-only calculator has no choices in its result", () => {
   const { def } = calc();
   assert.deepEqual(evaluate(def, ok).choices, []);
 });
+
+test("a note from compute joins the result after the fields' own; a bad one fails with no value (PDL-70)", () => {
+  const values = { razao: 1 };
+  const noted = (notes) => evaluate(calc({ compute: () => ({ values, steps: [], notes }) }).def, ok);
+  assert.deepEqual(noted(["Fora da faixa."]).notes, ["Fora da faixa."]);
+  assert.deepEqual(noted([]).notes, []);
+  assert.deepEqual(noted(undefined).notes, []);
+  for (const bad of [[""], [" "], [1], [null], "texto"]) assert.deepEqual(noted(bad), { kind: "failed" }, JSON.stringify(bad));
+});

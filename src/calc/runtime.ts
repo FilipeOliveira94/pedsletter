@@ -53,7 +53,7 @@ export type Evaluation<F extends string, O extends string, C extends string = st
       readonly inputs: readonly (Shown & { readonly field: F })[];
       readonly outputs: readonly (Shown & { readonly id: O })[];
       readonly steps: readonly (Omit<Shown, "label"> & { readonly description: string })[];
-      /** The field's own alert for each confirmed value outside its plausible range (PDL-58). */
+      /** The field's own alert for each confirmed value outside its plausible range (PDL-58), then compute's (PDL-70). */
       readonly notes: readonly string[];
     };
 
@@ -139,7 +139,8 @@ export function evaluate<F extends string, O extends string, C extends string = 
 
   try {
     // Frozen copies: compute cannot change the values echoed back below.
-    const { values: out, steps } = def.compute(Object.freeze({ ...checked }), Object.freeze({ ...chosen }));
+    const { values: out, steps, notes: own = [] } = def.compute(Object.freeze({ ...checked }), Object.freeze({ ...chosen }));
+    if (!Array.isArray(own) || own.some((n) => typeof n !== "string" || n.trim() === "")) throw new Error("notes must be a list of texts");
     const outputs = def.outputs.map((o) => {
       const value = out[o.id];
       return { id: o.id, label: o.label, value, unit: o.unit, text: formatValue(value, o.decimals, o.unit) };
@@ -154,10 +155,10 @@ export function evaluate<F extends string, O extends string, C extends string = 
       const value = checked[f.id];
       return { field: f.id, label: f.label, value, unit: f.unit, text: formatEcho(value, f.unit) };
     });
-    return { kind: "result", choices: shownChoices, inputs, outputs, steps: shownSteps, notes };
+    return { kind: "result", choices: shownChoices, inputs, outputs, steps: shownSteps, notes: [...notes, ...own] };
   } catch {
-    // A throwing compute, or a missing or non-finite value, bad decimals or an
-    // unknown unit in its return: formatValue throws on each, and nothing
+    // A throwing compute, or a missing or non-finite value, bad decimals, an
+    // unknown unit or a bad note in its return: each one throws, and nothing
     // partial is returned.
     return { kind: "failed" };
   }

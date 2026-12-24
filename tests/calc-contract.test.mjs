@@ -29,10 +29,11 @@ test("a valid definition and the fixture pass and come back as the same object",
   assert.equal(demo.id, "demo");
 });
 
-test("the unit catalog holds the PDL-61 and PDL-58 units, each with a spoken name, and no dose unit", () => {
-  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "kg", "kg/m²", "mL/dia", "mL/h", "m²"]);
+test("the unit catalog holds the units of the shipped calculators, each with a spoken name, and no dose unit", () => {
+  assert.deepEqual(Object.keys(UNITS).sort(), ["cm", "kg", "kg/m²", "mL/dia", "mL/h", "mL/min/1,73 m²", "mg/dL", "m²"]);
   for (const [symbol, { spoken }] of Object.entries(UNITS)) assert.ok(spoken.trim(), symbol);
-  for (const symbol of Object.keys(UNITS)) assert.doesNotMatch(symbol, /mg|mcg|µg|UI|mEq|mmol/i);
+  // mg/dL is a lab concentration (PDL-70), the only symbol with "mg" allowed.
+  for (const symbol of Object.keys(UNITS)) if (symbol !== "mg/dL") assert.doesNotMatch(symbol, /mg|mcg|µg|UI|mEq|mmol/i);
 });
 
 const invalid = [

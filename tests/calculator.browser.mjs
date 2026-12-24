@@ -58,9 +58,19 @@ const REAL = [
     // Water volumes, the only per-kg or per-day text a calculator page may show (Filipe, PDL-58).
     volumes: /\d+ mL\/kg por dia|\d+ mL\/dia/g,
   },
+  {
+    id: "tfg-schwartz",
+    title: "TFG estimada (Schwartz, 1 a 16 anos)",
+    altura: "117",
+    creatinina: "0,69",
+    outputs: ["70 mL/min/1,73 m²"],
+    steps: ["TFG estimada = 0,413 × 117 cm ÷ 0,69 mg/dL: 70 mL/min/1,73 m²"],
+    // The creatinine unit, a lab concentration and not a dose (PDL-70).
+    volumes: /mg\/dL/g,
+  },
 ];
 /** The calculators that take weight and height, with the same limits. */
-const WEIGHT_HEIGHT = REAL.filter((c) => c.altura !== undefined);
+const WEIGHT_HEIGHT = REAL.filter((c) => c.peso !== undefined && c.altura !== undefined);
 /** A published case of each formula, as typed and as shown (PDL-172). */
 const FORMULAS = [
   { id: "mosteller", label: "Mosteller", peso: "18", altura: "106", output: "0,73 m²" },
@@ -714,6 +724,11 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     if (altura !== undefined) await typeIn(page, "altura", altura);
     await page.keyboard.press("Enter");
   };
+  const typedGfr = async (page, altura, creatinina) => {
+    await typeIn(page, "altura", altura);
+    await typeIn(page, "creatinina", creatinina);
+    await page.keyboard.press("Enter");
+  };
   const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
   const hidden = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).isHidden();
   const message = (page, id, f) => root$(page, id).locator(`[data-for="${f}"]`).textContent();
@@ -778,13 +793,15 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       test(`${c.id}: the published example gives the printed result and passes axe (${colorScheme})`, async () => {
         const ctx = await open(c.id, { colorScheme }, realUrl(c.id));
         const { page } = ctx;
-        await typed(page, c.peso, c.altura);
+        if (c.creatinina === undefined) await typed(page, c.peso, c.altura);
+        else await typedGfr(page, c.altura, c.creatinina);
         assert.equal(await hidden(page, c.id, "result"), false);
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
         assert.deepEqual(await texts(page, c.id, "inputs"), [
           ...(c.chosen ?? []),
-          `Peso: ${c.peso} kg`,
+          ...(c.peso === undefined ? [] : [`Peso: ${c.peso} kg`]),
           ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`]),
+          ...(c.creatinina === undefined ? [] : [`Creatinina sérica (rastreável a IDMS): ${c.creatinina} mg/dL`]),
         ]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
         assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
@@ -915,6 +932,88 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
     assert.equal(await field(page, "peso").inputValue(), "");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  // PDL-70: the unit trap and the alerts of the estimated GFR page.
+  const GFR = "tfg-schwartz";
+  const IN_UMOL = "Se o laudo está em µmol/L, divida o valor por 88,4 para ter mg/dL.";
+  const UNDER_1 = "Com esta altura, a criança pode ter menos de 1 ano. A fórmula não vale para menores de 1 ano.";
+  const OUT_OF_RANGE = "Os autores consideram a fórmula útil de 15 a 75 mL/min/1,73 m². Este resultado está fora dessa faixa.";
+  // A repeated announcement ends in a space of its own, so it is read again.
+  const spoken = async (page) => (await root$(page, GFR).locator('[data-role="status"]').textContent()).trimEnd();
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${GFR}: a creatinine in µmol/L or a height in metres gives no result and says why (${colorScheme})`, async () => {
+      const ctx = await open(GFR, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(GFR));
+      const { page } = ctx;
+      for (const umol of ["61", "18", "8,8"]) {
+        await typedGfr(page, "117", umol);
+        assert.deepEqual([await hidden(page, GFR, "result"), await hidden(page, GFR, "confirm")], [true, true], umol);
+        assert.equal(await message(page, GFR, "creatinina"), `Acima do máximo aceito (8,7 mg/dL). ${IN_UMOL}`);
+        assert.equal(await spoken(page), `1 campo precisa de correção. ${IN_UMOL}`);
+      }
+      assert.deepEqual(await axe(page), []);
+      await typedGfr(page, "1,17", "0,69");
+      assert.equal(await hidden(page, GFR, "result"), true);
+      assert.match(await message(page, GFR, "altura"), /^Abaixo do mínimo aceito \(60 cm\)\. Digite a altura em centímetros/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+
+    test(`${GFR}: the range line shows only outside 15 to 75, and a low height asks first (${colorScheme})`, async () => {
+      const ctx = await open(GFR, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(GFR));
+      const { page } = ctx;
+      for (const [altura, creatinina, output, notes] of [
+        ["117", "0,69", "70", []],
+        ["117", "0,64", "76", [OUT_OF_RANGE]], // no confirmation: the line comes from the result alone
+        ["165", "0,6", "114", [OUT_OF_RANGE]],
+      ]) {
+        await typedGfr(page, altura, creatinina);
+        assert.equal(await hidden(page, GFR, "confirm"), true);
+        assert.deepEqual(await texts(page, GFR, "outputs"), [`${output} mL/min/1,73 m²`]);
+        assert.deepEqual(await texts(page, GFR, "notes"), notes);
+        assert.equal(await spoken(page), [`Resultado: TFG estimada ${output} mL/min/1,73 m².`, ...notes].join(" "));
+        assert.deepEqual(await axe(page), []);
+      }
+      assert.equal(await root$(page, GFR).locator('[data-role="notes"] li').isVisible(), true);
+      await typedGfr(page, "81", "0,3");
+      assert.equal(await hidden(page, GFR, "result"), true);
+      assert.deepEqual(await texts(page, GFR, "warnings"), [`Altura: 81 cm está fora da faixa usual (82 cm a 190 cm). Confira o valor. ${UNDER_1}`]);
+      assert.deepEqual(await axe(page), []);
+      await page.keyboard.press("Enter");
+      assert.deepEqual(await texts(page, GFR, "notes"), [UNDER_1, OUT_OF_RANGE]);
+      // Editing a value clears the result and its notes.
+      await typeIn(page, "creatinina", "0,4");
+      assert.deepEqual([await hidden(page, GFR, "result"), await texts(page, GFR, "notes")], [true, []]);
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${GFR}: the page names the version, the assay, the ages and the range, and gives no stage or dose advice`, () => {
+    const html = readFileSync(join(prod, "calculadoras", GFR, "index.html"), "utf8");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const s of ["É a versão de 2009", "rastreável a IDMS", "de 1 a 16 anos", "de 15 a 75 mL/min/1,73 m²", "não orienta ajuste de dose de medicamentos", IN_UMOL.slice(-25)]) {
+      assert.ok(text.includes(s), s);
+    }
+    assert.doesNotMatch(text, /\bG[1-5][ab]?\b|estágio [1-5]|TFG (?:baixa|normal|reduzida)\b(?! demais)/i);
+  });
+
+  test(`${GFR}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(GFR));
+    const { page } = ctx;
+    await typedGfr(page, A, LOW_A); // an unusual creatinine: asks for confirmation
+    assert.equal(await hidden(page, GFR, "confirm"), false);
+    await page.keyboard.press("Enter");
+    assert.equal(await hidden(page, GFR, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(await Promise.all(["altura", "creatinina"].map((f) => field(page, f).inputValue())), ["", ""]);
     const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
     assert.deepEqual(report, CLEAN);
     await ctx.context.close();
