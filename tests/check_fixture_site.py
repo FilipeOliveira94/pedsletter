@@ -482,6 +482,7 @@ def check(dist: Path) -> list[str]:
     # Withdrawn edition (F2-07): its URL says "Edição retirada", the date and the
     # reason (escaped), and nothing of its content appears in any built file.
     withdrawn_path = dist / "edicoes" / WITHDRAWN / "index.html"
+    requests_form = json.loads((ROOT / "src" / "config" / "requests.json").read_text(encoding="utf-8"))["formUrl"]
     need(withdrawn_path.is_file(), f"edicoes/{WITHDRAWN}/index.html missing")
     if withdrawn_path.is_file():
         gone = withdrawn_path.read_text(encoding="utf-8")
@@ -492,7 +493,7 @@ def check(dist: Path) -> list[str]:
         need('href="/"' in gone, "withdrawn page: no link to the home page")
         for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com",
                        "wa.me", "compartilhar", "comentario"):
-            need(marker not in gone, f"withdrawn page: {marker!r} present")
+            need(marker not in gone.replace(requests_form, ""), f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
@@ -539,6 +540,7 @@ def check(dist: Path) -> list[str]:
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(dist)
+        need(text[text.find("<footer"):].count(f'href="{requests_form}"') == 1, f"{rel}: footer without the requests form (PDL-164)")
         need(text.count('href="/correcoes/"') == 1, f"{rel}: corrections log not linked exactly once")
         need('href="/correcoes/"' in text[text.find("<footer"):], f"{rel}: corrections log linked outside the footer")
         if path not in (withdrawn_path, log_path):

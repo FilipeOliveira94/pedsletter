@@ -1,7 +1,7 @@
 ---
 import Marca from "../components/Marca.astro";
 import Tema from "../components/Tema.astro";
-import { avisos, feed, indexacao, indexavel, nav, og, site } from "../config/site";
+import { avisos, feed, indexacao, indexavel, nav, og, pedidos, site } from "../config/site";
 import "../styles/site.css";
 
 interface Props {
@@ -69,7 +69,10 @@ const ogImage = `${base}/${og.image}`;
     </main>
     <footer class="rodape">
       <p>{avisos.publico}</p>
-      <p class="rodape-link"><a href="/correcoes/">Correções e retiradas</a></p>
+      <p class="rodape-link">
+        <a href={pedidos.formUrl}>{pedidos.label}</a>
+        <a href="/correcoes/">Correções e retiradas</a>
+      </p>
     </footer>
   </body>
 </html>

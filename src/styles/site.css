@@ -449,6 +449,7 @@ main > ul {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-right: 1.25rem;
   color: inherit;
 }
 .voltar {

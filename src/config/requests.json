@@ -1,0 +1,4 @@
+{
+  "_comment": "Feature requests and polls form (PDL-164): a second Google Form that Filipe owns, linked from the footer of every page. formUrl is the public responder address, never the /edit one. The link fills in nothing. A new poll round changes the form's questions, not this address. scripts/site_check.py reads this file too.",
+  "formUrl": "https://docs.google.com/forms/d/e/1FAIpQLScIr9_1ypH7bW-BPM_XJ31wLx4dEwRmVC3ClkYniCILqxAGyA/viewform"
+}

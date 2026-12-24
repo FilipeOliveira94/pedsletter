@@ -26,7 +26,8 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   feedback form of `src/config/feedback.json` with the edition's address filled
   in, and each of its items has one that also names the item; a withdrawn
   edition has none; on any page, a link to a Google Form goes to that form and
-  fills in only the page, the reference and one of the form's topics (PDL-158);
+  fills in only the page, the reference and one of the form's topics (PDL-158),
+  or is the bare address of the requests form of `src/config/requests.json` (PDL-164);
 - reader comments (PDL-160) appear only inside an item of a published edition,
   one block per item, each with the opinion note first and a label of
   `src/config/comments.json` (a state is one of its `ufs`) under each comment,
@@ -92,8 +93,8 @@ The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
 from `src/config/feed.json` and `src/config/dose-patterns.json`, the
 link-preview rules from `src/config/og.json`, the switch and its rules from
-`src/config/indexing.json`, the feedback form from `src/config/feedback.json`
-and the sources from `src/config/sources.json`.
+`src/config/indexing.json`, the feedback form from `src/config/feedback.json`,
+the requests form from `src/config/requests.json` and the sources from `src/config/sources.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
@@ -232,6 +233,8 @@ class Rules:
     indexing: IndexingRules | None = None
     # The feedback form (PDL-158); None skips that check.
     feedback: FeedbackRules | None = None
+    # The address of the feature requests and polls form (PDL-164).
+    requests_url: str = ""
     # The sources page (PDL-159); None skips that check.
     sources: SourceRules | None = None
     # Reader comments (PDL-160); None skips that check.
@@ -271,6 +274,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
         indexing = json.loads((config_dir / "indexing.json").read_text(encoding="utf-8"))
         feedback = json.loads((config_dir / "feedback.json").read_text(encoding="utf-8"))
+        requests = json.loads((config_dir / "requests.json").read_text(encoding="utf-8"))
         sources = json.loads((config_dir / "sources.json").read_text(encoding="utf-8"))
         comments = json.loads((config_dir / "comments.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
@@ -295,6 +299,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
                                    tuple(str(f) for f in feedback["campos"]["itens"]), str(feedback["campos"]["fonte"]),
                                    tuple(str(t) for t in feedback["assuntos"].values()),
                                    str(feedback["assuntos"]["fonte"])),
+            requests_url=str(requests["formUrl"]),
             sources=SourceRules(str(paths["sourcesPage"]), source_entries(sources)),
             comments=CommentRules(normalize(str(comments["nota"])), frozenset(
                 normalize(t) for t in (comments["rotulo"], *(comments["rotuloMedico"].replace("{uf}", uf)
@@ -319,6 +324,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
     if fb and not (FORM_URL.fullmatch(fb.form_url) and fb.topics and fb.pages and fb.items
                    and all(FORM_ENTRY.fullmatch(e) for e in entries) and len(set(entries)) == len(entries)):
         raise SetupError("feedback.json needs a public /viewform formUrl, distinct entry IDs for each field and the topics")
+    if not FORM_URL.fullmatch(rules.requests_url) or (fb and rules.requests_url == fb.form_url):
+        raise SetupError("requests.json needs a public /viewform formUrl of its own")
     check_calc_paths(rules)
     return rules
 
@@ -615,7 +622,7 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     allowed = {"usp", *fb.pages, *fb.items} | (set() if edition else {fb.topic, fb.source})
     found: list[tuple[str, str, str]] = []  # (item id, page, item named) of each well-formed link
     for href, item in parser.links:
-        if not is_google_form(href):
+        if not is_google_form(href) or href == rules.requests_url:  # the requests form takes no query (PDL-164)
             continue
         base, _, query = href.partition("?")
         pairs = parse_qsl(query, keep_blank_values=True)
@@ -704,6 +711,7 @@ def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     outside = [h for h, _ in parser.links]
     for h in inside:
         outside.remove(h)
+    outside = [h for h in outside if h != rules.requests_url]  # the footer link (PDL-164)
     if named(outside) != [None]:
         out.append(Finding(rel, "needs one link to suggest a source, with the topic and no source filled in"))
     return out

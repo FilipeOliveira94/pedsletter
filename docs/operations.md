@@ -259,7 +259,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 2. Sheet: delete its row.
 3. Sheet → version history: delete the older versions. Google offers this to the owner on a personal account, and it cannot be undone.
 
-**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above.
+**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above, in both forms ("Feature requests and polls" below).
 
 **Close the form**, for example against spam: in the form, Publicado → Gerenciar → stop accepting responses. Every link on the site then opens a page that says so. Open it again the same way.
 
@@ -291,6 +291,57 @@ Every section but the comment ones says that the message is not published. The c
 > Não escreva nomes, contatos nem dados de pacientes.
 >
 > PRIVACIDADE: recebemos só o que você preencher e a data e a hora do envio, não a sua conta do Google. As respostas ficam em uma planilha privada do responsável pelo site, servem para corrigir erros e melhorar o site e são apagadas em até 12 meses. Só comentários podem ser publicados, sem nome e só se você autorizar. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
+>
+> Mais detalhes: https://pedsletter.com.br/privacidade/
+
+## Feature requests and polls
+
+The footer link "Sugira melhorias" opens a second Google Form (PDL-164), with a poll and an open request. The site fills in nothing. Like the feedback form, it is on Filipe's own Google account, with its responses in a private Google Sheet of its own, shared with nobody. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+
+**When to run a poll.** When a milestone starts, or when a choice between features depends on what readers want. The poll stays open until the next round replaces it. The first round (December 2026) lists the calculators of milestone v0.6.0 and later ones, and asks about site features, the editions, a WhatsApp channel, paying support and interest in reviewing.
+
+**Start a round:**
+
+1. In the Sheet, read the results of the round that ends (below).
+2. In the form, change the title block to "Enquete: <month> de <year>". Delete the old poll questions and create the new ones, so two rounds never share a column; the Sheet keeps the old columns. No link names a question, so new entry IDs break nothing.
+3. Keep "Pedidos" and the state question as they are. Ask for no name or contact, keep every question optional, and never add a file upload.
+4. Open the footer link in a private window. It must open with no sign-in and show neither the owner's name nor e-mail.
+
+With no poll to run, delete the poll block and its questions; the link and the requests stay.
+
+**Read the results** in the form's Respostas tab (totals and charts) or in the Sheet (each response). For a request worth building, open an issue in your own words, never the reader's.
+
+**Triage and retention** follow "Reader feedback": the text is untrusted, a response with a name, a contact or patient data is deleted, and each quarterly deletion covers this form too, in the same three places. The form and the Privacidade page promise deletion within 12 months and that no response is published. A deletion request arrives through the feedback form. To close the form, stop accepting responses.
+
+**The form's settings** are the feedback form's.
+
+| Block | Question (none required) | Answers |
+| --- | --- | --- |
+| Enquete: dezembro de 2026 | Quais dessas calculadoras você usaria, se tivesse no site? (até 3) | Checkboxes, at most 3: Manutenção hídrica; Idade corrigida do prematuro; Perda de peso do recém-nascido; Estatura-alvo (altura dos pais); Taxa de filtração glomerular estimada (Schwartz); Superfície corporal com escolha da fórmula; Curvas de crescimento e escore-z; Bilirrubina; Pressão arterial; Reidratação oral; Outro |
+| Enquete: dezembro de 2026 | O que mais faria diferença para você no site? (até 3) | Checkboxes, at most 3: Usar sem internet, como um aplicativo; Avaliar se um resumo foi útil; Comentar e conversar com outros leitores; Receber as edições por e-mail; Ouvir as edições em áudio; Edições por subespecialidade; Outro |
+| Enquete: dezembro de 2026 | O que você mudaria nas edições? | Checkboxes: Nada, está bom assim; Mais edições por semana; Menos edições por semana; Mais resumos por edição; Menos resumos por edição; Resumos mais curtos; Resumos mais detalhados |
+| Enquete: dezembro de 2026 | Você seguiria um canal do PedsLetter no WhatsApp? | Sim; Talvez; Não |
+| Enquete: dezembro de 2026 | Você apoiaria o PedsLetter com dinheiro, para cobrir custos de novas funções ou de mais edições? | Sim, até R$ 10 por mês; Sim, mais de R$ 10 por mês; Sim, uma vez ou outra; Talvez; Não |
+| Enquete: dezembro de 2026 | Se você é médico, teria interesse em ajudar a revisar os resumos? | Sim, toda semana; Sim, de vez em quando; Talvez; Não |
+| Pedidos | O que mais você gostaria de ver no PedsLetter? | Paragraph |
+| Pedidos | Se você é médico, em que estado atua? | Dropdown, the 27 UFs |
+
+The help texts to keep when a question returns in a later round:
+
+- WhatsApp: "O canal ainda não existe. Não escreva seu número."
+- Money: "Só uma pergunta: não há cobrança nem doação hoje."
+- Review: "Hoje nenhum profissional de saúde revisa as edições. É só uma sondagem; não escreva nome nem contato."
+- Requests: "Um tema, uma tabela de referência, uma função do site. Não escreva nomes, contatos nem dados de pacientes."
+
+The money and review questions only measure interest: the answers are anonymous, so nobody can be called back, and review starts only on Filipe's decision (PDL-83, PDL-84).
+
+**The form's description:**
+
+> Vote na enquete e peça o que falta no PedsLetter, que publica resumos de pediatria gerados por IA, sem revisão por profissional de saúde. São ideias em estudo, não promessas. Todas as perguntas são opcionais.
+>
+> Não escreva nomes, contatos nem dados de pacientes.
+>
+> PRIVACIDADE: recebemos só o que você preencher e a data e a hora do envio, não a sua conta do Google. As respostas ficam em uma planilha privada do responsável pelo site, servem para decidir o que melhorar no site, não são publicadas e são apagadas em até 12 meses. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
 >
 > Mais detalhes: https://pedsletter.com.br/privacidade/
 
