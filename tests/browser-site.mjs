@@ -1,5 +1,6 @@
 // The built sites as the browser tests see them (calculator.browser.mjs,
-// theme.browser.mjs and share.browser.mjs): a local server that sends, for each path, the
+// theme.browser.mjs, share.browser.mjs, filter.browser.mjs and
+// edition-list.browser.mjs): a local server that sends, for each path, the
 // Content-Security-Policy the built _headers gives it as Cloudflare applies it
 // (scripts/site_check.py --csp-for, PDL-57), and axe-core.
 import assert from "node:assert/strict";

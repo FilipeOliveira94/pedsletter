@@ -28,7 +28,8 @@ const CALC_CSP = "script-src 'self'; script-src-attr 'none'; connect-src 'none';
 const REAL = [
   {
     id: "superficie-corporal",
-    title: "Superfície corporal (Mosteller)",
+    title: "Superfície corporal",
+    chosen: ["Fórmula: Mosteller"],
     peso: "18",
     altura: "106",
     outputs: ["0,73 m²"],
@@ -42,6 +43,45 @@ const REAL = [
     outputs: ["15,2 kg/m²"],
     steps: ["Altura² = (altura ÷ 100)²: 1,1109 m²", "IMC = peso ÷ altura²: 15,2 kg/m²"],
   },
+  {
+    id: "hidratacao-manutencao",
+    title: "Hidratação de manutenção (Holliday-Segar)",
+    peso: "23",
+    outputs: ["1560 mL/dia", "65 mL/h"],
+    steps: [
+      "Primeiros 10 kg = 10 kg × 100: 1000 mL/dia",
+      "De 10 a 20 kg = 10 kg × 50: 500 mL/dia",
+      "Acima de 20 kg = 3 kg × 20: 60 mL/dia",
+      "Volume por dia = soma das faixas: 1560 mL/dia",
+      "Volume por hora = volume por dia ÷ 24: 65,0 mL/h",
+    ],
+    // Water volumes, the only per-kg or per-day text a calculator page may show (Filipe, PDL-58).
+    volumes: /\d+ mL\/kg por dia|\d+ mL\/dia/g,
+  },
+  {
+    id: "perda-de-peso-rn",
+    title: "Perda de peso do recém-nascido",
+    // Field id, label, text typed and unit, for a calculator without "peso" and "altura".
+    fields: [
+      ["nascimento", "Peso de nascimento", "3,5", "kg"],
+      ["atual", "Peso atual", "3,15", "kg"],
+      ["idade", "Idade em dias completos (5 dias = 120 horas)", "5", "dias"],
+    ],
+    outputs: ["10,0 %"],
+    steps: [
+      "Diferença = peso de nascimento − peso atual: 0,350 kg",
+      "Perda de peso = diferença × 100 ÷ peso de nascimento: 10,00 %",
+    ],
+  },
+];
+/** The calculators that take weight and height, with the same limits. */
+const WEIGHT_HEIGHT = REAL.filter((c) => c.altura !== undefined);
+/** A published case of each formula, as typed and as shown (PDL-172). */
+const FORMULAS = [
+  { id: "mosteller", label: "Mosteller", peso: "18", altura: "106", output: "0,73 m²" },
+  { id: "dubois", label: "DuBois", peso: "74", altura: "166", output: "1,82 m²" },
+  { id: "haycock", label: "Haycock", peso: "14,2", altura: "92", output: "0,61 m²" },
+  { id: "gehanGeorge", label: "Gehan-George", peso: "74", altura: "166", output: "1,87 m²" },
 ];
 /** BMI category names, which no calculator page or result may show (PDL-61). */
 const CATEGORY = /sobrepeso|obesidade|obeso|magreza|eutr[oó]fi|baixo peso|abaixo do peso|acima do peso|peso (?:normal|adequado|saudável)/i;
@@ -119,6 +159,18 @@ async function typeIn(page, f, text) {
   if (text) await page.keyboard.type(text);
 }
 
+/** Picks an option by keyboard: Tab to the select, Home, then the down arrow. */
+async function pick(page, choice, label) {
+  const selector = `select[data-choice="${choice}"]`;
+  const current = () => page.locator(selector).evaluate((s) => s.selectedOptions[0].textContent.trim());
+  await tabTo(page, selector);
+  await page.keyboard.press("Home");
+  for (let i = 0; (await current()) !== label; i += 1) {
+    assert.ok(i < 10, `the down arrow never reached ${label}`);
+    await page.keyboard.press("ArrowDown");
+  }
+}
+
 async function fill(page, a, b) {
   await typeIn(page, "a", a);
   await typeIn(page, "b", b);
@@ -177,7 +229,7 @@ describe("built pages", () => {
     assert.match(scripts[1][0], /\bsrc="\/_astro\/[^"]+\.js"/, `${id}: script without a same-site src`);
   };
 
-  for (const { id, title } of REAL) {
+  for (const { id, title, volumes } of REAL) {
     test(`${id}: noindex, out of the sitemap, badge and notices, no inline script, no named input`, () => {
       const html = readFileSync(join(prod, "calculadoras", id, "index.html"), "utf8");
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -188,9 +240,9 @@ describe("built pages", () => {
       assert.equal(text.split("Não validada clinicamente").length - 1, 1);
       assert.ok(text.includes("Não validada clinicamente. Não substitui o julgamento clínico."));
       assert.ok(text.includes("Conteúdo destinado a médicos e demais profissionais de saúde."));
-      assert.doesNotMatch(text, /mg\/|\/kg|\/dia/, "a dose unit");
+      assert.doesNotMatch(volumes ? text.replace(volumes, "") : text, /mg\/|\/kg|\/dia/, "a dose unit");
       assertScripts(html, id);
-      assert.doesNotMatch(html, /<input\b[^>]*\bname=/i);
+      assert.doesNotMatch(html, /<(?:input|select)\b[^>]*\bname=/i);
       assert.doesNotMatch(html, /\son[a-z]+=/i);
     });
   }
@@ -213,10 +265,10 @@ describe("built pages", () => {
   });
 
   test("fixture pages: no inline script, no input with a name", () => {
-    for (const id of ["demo", "suspensa", "nao-definida"]) {
+    for (const id of ["demo", "escolha", "suspensa", "nao-definida"]) {
       const html = readFileSync(join(site, "teste/calculadoras", id, "index.html"), "utf8");
       assertScripts(html, id);
-      assert.doesNotMatch(html, /<input\b[^>]*\bname=/i, `${id}: input with a name`);
+      assert.doesNotMatch(html, /<(?:input|select)\b[^>]*\bname=/i, `${id}: input or select with a name`);
       assert.doesNotMatch(html, /\son[a-z]+=/i, `${id}: inline event handler`);
     }
   });
@@ -400,7 +452,8 @@ describe("<Calculator> in Chromium", () => {
 
 // PDL-57: no typed value leaves the browser (AGENTS.md §5). The typed values
 // carry marker digits that no fixture text holds, so a leak anywhere shows them.
-const MARKERS = ["3291", "6017"];
+// The last two are the chosen option (PDL-172), by id and by label.
+const MARKERS = ["3291", "6017", "gehanGeorge", "Gehan-George"];
 const A = "187,3291";
 const B = "54,6017";
 const LOW_A = "5,3291"; // inside the hard limits, below the plausible range: asks for confirmation
@@ -579,10 +632,106 @@ describe("privacy: no typed value leaves the browser (PDL-57)", () => {
   });
 });
 
+describe("a calculator with a choice (PDL-172), on the fictional fixture", () => {
+  const read = (page) =>
+    page.evaluate(() => {
+      const q = (role) => document.querySelector(`[data-calculator="escolha"] [data-role="${role}"]`);
+      const items = (role, s) => [...q(role).querySelectorAll(s)].map((n) => n.textContent);
+      return {
+        resultShown: !q("result").hidden,
+        confirmShown: !q("confirm").hidden,
+        outputs: items("outputs", "dd"),
+        chosen: items("chosen", "li"),
+        inputs: items("inputs", "li"),
+        status: q("status").textContent,
+      };
+    });
+  const calculate = async (page, x) => {
+    await typeIn(page, "x", x);
+    await page.keyboard.press("Enter");
+  };
+
+  test("starts on the initial option; the result and its announcement name the option chosen by keyboard", async () => {
+    const ctx = await open("escolha");
+    const { page } = ctx;
+    const select = page.getByRole("combobox", { name: "Fator", exact: true });
+    assert.equal(await select.inputValue(), "dobro");
+    await calculate(page, "12,5");
+    assert.deepEqual(await read(page), {
+      resultShown: true,
+      confirmShown: false,
+      outputs: ["25,0 cm"],
+      chosen: ["Fator: Dobro"],
+      inputs: ["Fator: Dobro", "Comprimento X: 12,5 cm"],
+      status: "Resultado: Total 25,0 cm; Fator: Dobro.",
+    });
+
+    // Changing the option clears the result, everywhere it was shown.
+    await pick(page, "fator", "Triplo");
+    assert.deepEqual(await read(page), { resultShown: false, confirmShown: false, outputs: [], chosen: [], inputs: [], status: "" });
+    assert.equal(await field(page, "x").inputValue(), "12,5");
+    await tabTo(page, 'button[type="submit"]');
+    await page.keyboard.press("Enter");
+    const s = await read(page);
+    assert.deepEqual([s.outputs, s.chosen, s.status], [["37,5 cm"], ["Fator: Triplo"], "Resultado: Total 37,5 cm; Fator: Triplo."]);
+    assert.deepEqual(await axe(page), []);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test("changing the option closes an open confirmation; a value already confirmed stays confirmed", async () => {
+    const ctx = await open("escolha");
+    const { page } = ctx;
+    await calculate(page, "5");
+    assert.equal((await read(page)).confirmShown, true);
+    await pick(page, "fator", "Triplo");
+    let s = await read(page);
+    assert.deepEqual([s.confirmShown, s.resultShown], [false, false]);
+    // Not confirmed yet: it asks again.
+    await tabTo(page, 'button[type="submit"]');
+    await page.keyboard.press("Enter");
+    assert.equal((await read(page)).confirmShown, true);
+    await page.keyboard.press("Enter");
+    assert.deepEqual((await read(page)).outputs, ["15,0 cm"]);
+    // Confirmed at 5 cm: the other option does not ask again.
+    await pick(page, "fator", "Dobro");
+    await tabTo(page, 'button[type="submit"]');
+    await page.keyboard.press("Enter");
+    s = await read(page);
+    assert.deepEqual([s.confirmShown, s.outputs], [false, ["10,0 cm"]]);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test("an option the definition does not have gives no result", async () => {
+    const ctx = await open("escolha");
+    const { page } = ctx;
+    await page.locator('select[data-choice="fator"] option[value="triplo"]').evaluate((o) => {
+      o.value = "quadruplo";
+      o.selected = true;
+    });
+    await calculate(page, "12,5");
+    const s = await read(page);
+    assert.deepEqual([s.resultShown, s.outputs, s.status], [false, [], "Não foi possível calcular. Nenhum resultado foi mostrado."]);
+    await ctx.context.close();
+  });
+
+  test("without JavaScript the choice is disabled with the fields", async () => {
+    const ctx = await open("escolha", { javaScriptEnabled: false });
+    assert.equal(await ctx.page.locator('select[data-choice="fator"]').isDisabled(), true);
+    await ctx.context.close();
+  });
+});
+
 describe("the real calculators, from the production build (PDL-61)", () => {
   const typed = async (page, peso, altura) => {
     await typeIn(page, "peso", peso);
-    await typeIn(page, "altura", altura);
+    if (altura !== undefined) await typeIn(page, "altura", altura);
+    await page.keyboard.press("Enter");
+  };
+  /** Types each [field, text] and submits. */
+  const typedIn = async (page, pairs) => {
+    for (const [f, text] of pairs) await typeIn(page, f, text);
     await page.keyboard.press("Enter");
   };
   const texts = (page, id, role) => root$(page, id).locator(`[data-role="${role}"]`).locator("dd, li").allTextContents();
@@ -649,10 +798,16 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       test(`${c.id}: the published example gives the printed result and passes axe (${colorScheme})`, async () => {
         const ctx = await open(c.id, { colorScheme }, realUrl(c.id));
         const { page } = ctx;
-        await typed(page, c.peso, c.altura);
+        if (c.fields) await typedIn(page, c.fields.map(([id, , text]) => [id, text]));
+        else await typed(page, c.peso, c.altura);
         assert.equal(await hidden(page, c.id, "result"), false);
         assert.deepEqual(await texts(page, c.id, "outputs"), c.outputs);
-        assert.deepEqual(await texts(page, c.id, "inputs"), [`Peso: ${c.peso} kg`, `Altura: ${c.altura} cm`]);
+        assert.deepEqual(await texts(page, c.id, "inputs"), [
+          ...(c.chosen ?? []),
+          ...(c.fields
+            ? c.fields.map(([, label, text, unit]) => `${label}: ${text} ${unit}`)
+            : [`Peso: ${c.peso} kg`, ...(c.altura === undefined ? [] : [`Altura: ${c.altura} cm`])]),
+        ]);
         assert.deepEqual(await texts(page, c.id, "steps"), c.steps);
         assert.doesNotMatch(await root$(page, c.id).innerText(), CATEGORY);
         assert.deepEqual(await axe(page), []);
@@ -660,7 +815,9 @@ describe("the real calculators, from the production build (PDL-61)", () => {
         await ctx.context.close();
       });
     }
+  }
 
+  for (const c of WEIGHT_HEIGHT) {
     test(`${c.id}: outside the limits, no result; an unusual weight asks first`, async () => {
       const ctx = await open(c.id, {}, realUrl(c.id));
       const { page } = ctx;
@@ -702,4 +859,272 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await ctx.context.close();
     });
   }
+
+  // PDL-58: the alerts of the maintenance fluids page.
+  const HM = "hidratacao-manutencao";
+  const NEWBORN = "Esta fórmula não vale para recém-nascidos (até 28 dias) nem para prematuros.";
+  const FEMALE = "Acima de 45 kg, a fórmula passa de 2000 mL por dia, volume de que pacientes do sexo feminino raramente precisam (NICE).";
+  const MALE = "Acima de 70 kg, a fórmula passa de 2500 mL por dia, volume de que pacientes do sexo masculino raramente precisam (NICE).";
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${HM}: a low weight shows the newborn alert, a high one NICE's volume, each before the result (${colorScheme})`, async () => {
+      const ctx = await open(HM, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(HM));
+      const { page } = ctx;
+      for (const [peso, note, outputs] of [
+        ["3", NEWBORN, ["300 mL/dia", "13 mL/h"]],
+        ["5,9", NEWBORN, ["590 mL/dia", "25 mL/h"]],
+        ["45,1", FEMALE, ["2002 mL/dia", "83 mL/h"]],
+        ["70", FEMALE, ["2500 mL/dia", "104 mL/h"]],
+      ]) {
+        await typed(page, peso);
+        assert.equal(await hidden(page, HM, "result"), true, peso);
+        assert.deepEqual(await texts(page, HM, "warnings"), [`Peso: ${peso} kg está fora da faixa usual (6 kg a 45 kg). Confira o valor. ${note}`]);
+        const status = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(status, `Há valores fora da faixa usual. Confirme para ver o resultado. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+        await page.keyboard.press("Enter");
+        assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+        // The alert stays under the result, in smaller and muted text (Filipe, PDL-58).
+        assert.deepEqual(await texts(page, HM, "notes"), [note]);
+        const kept = root$(page, HM).locator('[data-role="notes"] li');
+        assert.equal(await kept.isVisible(), true);
+        const style = (l) => l.evaluate((n) => [parseFloat(getComputedStyle(n).fontSize), getComputedStyle(n).color]);
+        const [size, color] = await style(kept);
+        const [labelSize, labelColor] = await style(root$(page, HM).locator('[data-role="outputs"] dt').first());
+        assert.ok(size < labelSize && color !== labelColor, `${size} px, ${color}`);
+        const said = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(said, `Resultado: Volume estimado por dia ${outputs[0]}; Volume estimado por hora ${outputs[1]}. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+      }
+      for (const [peso, limit, note] of [["2,9", "Abaixo do mínimo aceito (3 kg).", NEWBORN], ["70,1", "Acima do máximo aceito (70 kg).", MALE]]) {
+        await typed(page, peso);
+        assert.equal(await hidden(page, HM, "result"), true, peso);
+        assert.equal(await hidden(page, HM, "confirm"), true, peso);
+        assert.equal(await message(page, HM, "peso"), `${limit} ${note}`);
+        const status = await root$(page, HM).locator('[data-role="status"]').textContent();
+        assert.equal(status, `1 campo precisa de correção. ${note}`);
+        assert.deepEqual(await axe(page), [], peso);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${HM}: from 6 to 45 kg there is no alert; newborns stay in the closed limitations`, async () => {
+    const ctx = await open(HM, {}, realUrl(HM));
+    const { page } = ctx;
+    for (const [peso, outputs] of [["6", ["600 mL/dia", "25 mL/h"]], ["45", ["2000 mL/dia", "83 mL/h"]]]) {
+      await typed(page, peso);
+      assert.equal(await hidden(page, HM, "confirm"), true, peso);
+      assert.deepEqual(await texts(page, HM, "outputs"), outputs);
+      assert.deepEqual(await texts(page, HM, "notes"), []);
+      assert.doesNotMatch(await page.locator("article").innerText(), /recém-nascid/);
+    }
+    assert.match(await page.locator("#limitacoes").textContent(), /recém-nascidos/);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test(`${HM}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(HM));
+    const { page } = ctx;
+    await typed(page, B); // above the usual weight: asks for confirmation
+    assert.equal(await hidden(page, HM, "confirm"), false);
+    await page.keyboard.press("Enter");
+    assert.equal(await hidden(page, HM, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await field(page, "peso").inputValue(), "");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  // PDL-68: the threshold for the age, and the refusal of a weight gain.
+  const PP = "perda-de-peso-rn";
+  const NICE = "Limiar da NICE (NG75) nos primeiros dias de vida: perda de mais de 10% do peso de nascimento, para avaliação clínica.";
+  const SBP = "Limiar da SBP (2024) a partir do quinto dia: perda de 8% ou mais do peso de nascimento, para avaliação cuidadosa.";
+  const REACHED = "A perda calculada atinge esse limiar.";
+  const PRETERM = "Abaixo de 2,5 kg, o bebê pode ser prematuro, e a idade gestacional influi na perda de peso (Ministério da Saúde).";
+  const SWAPPED = "O peso atual é maior que o de nascimento: não há perda a calcular. Confira se os valores não estão trocados.";
+  const loss = (page, nascimento, atual, idade) => typedIn(page, [["nascimento", nascimento], ["atual", atual], ["idade", idade]]);
+  const said = (page) => root$(page, PP).locator('[data-role="status"]').textContent();
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${PP}: the threshold for the age shows and is announced, and the text says when it is reached (${colorScheme})`, async () => {
+      const ctx = await open(PP, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(PP));
+      const { page } = ctx;
+      for (const [weights, idade, output, notes] of [
+        [["2,5", "2,275"], "4", "9,0 %", [NICE]],
+        [["2,5", "2,275"], "5", "9,0 %", [SBP, REACHED]],
+        [["3,5", "3,08"], "3", "12,0 %", [NICE, REACHED]],
+        [["2,5", "2,5"], "0", "0,0 %", [NICE]],
+      ]) {
+        await loss(page, ...weights, idade);
+        assert.deepEqual(await texts(page, PP, "outputs"), [output]);
+        assert.deepEqual(await texts(page, PP, "notes"), notes);
+        for (const li of await root$(page, PP).locator('[data-role="notes"] li').all()) assert.equal(await li.isVisible(), true);
+        assert.equal(await said(page), `Resultado: Perda de peso ${output}. ${notes.join(" ")}`);
+        assert.doesNotMatch(await root$(page, PP).innerText(), /normal|excessiv/i);
+        assert.deepEqual(await axe(page), []);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${PP}: swapped weights, a wrong age and a value outside the limits give no result`, async () => {
+    const ctx = await open(PP, {}, realUrl(PP));
+    const { page } = ctx;
+    for (const [weights, idade, f, text, status] of [
+      [["3,15", "3,5"], "5", "atual", SWAPPED, SWAPPED],
+      [["3,5", "3,15"], "4,5", "idade", "Digite a idade em dias completos, sem decimais.", "Digite a idade em dias completos, sem decimais."],
+      [["3,5", "3,15"], "22", "idade", "Acima do máximo aceito (21 dias).", ""],
+      [["3500", "3,15"], "5", "nascimento", "Acima do máximo aceito (6,5 kg).", ""],
+      [["3.450", "3,15"], "5", "nascimento", "Separador ambíguo: use vírgula para decimais (ex.: 3,45) e não use separador de milhar.", ""],
+    ]) {
+      await loss(page, ...weights, idade);
+      assert.equal(await hidden(page, PP, "result"), true, text);
+      assert.equal(await hidden(page, PP, "confirm"), true, text);
+      assert.deepEqual(await texts(page, PP, "outputs"), []);
+      assert.equal(await message(page, PP, f), text);
+      assert.equal((await said(page)).trim(), `1 campo precisa de correção. ${status}`.trim());
+      assert.equal(await field(page, f).getAttribute("aria-invalid"), "true");
+      assert.equal(await field(page, f).evaluate((n) => n === document.activeElement), true);
+      assert.deepEqual(await axe(page), [], text);
+    }
+    // The refusal is about both weights, so editing either clears it.
+    await loss(page, "3,15", "3,5", "5");
+    assert.equal(await message(page, PP, "atual"), SWAPPED);
+    await field(page, "nascimento").focus();
+    await page.keyboard.type("1");
+    assert.equal(await message(page, PP, "atual"), "");
+    assert.equal(await field(page, "atual").getAttribute("aria-invalid"), null);
+    // A low birth weight asks first, and its note stays after the threshold.
+    await loss(page, "2,4", "2,3", "3");
+    assert.equal(await hidden(page, PP, "result"), true);
+    assert.deepEqual(await texts(page, PP, "warnings"), [`Peso de nascimento: 2,4 kg está fora da faixa usual (2,5 kg a 4,5 kg). Confira o valor. ${PRETERM}`]);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await texts(page, PP, "notes"), [NICE, PRETERM]);
+    await checkClean(ctx);
+    await ctx.context.close();
+  });
+
+  test(`${PP}: the page names no feed, supplement, volume or dose, and says what the thresholds do not cover`, () => {
+    const html = readFileSync(join(prod, "calculadoras", PP, "index.html"), "utf8");
+    const plain = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const section = (id) => new RegExp(`<details\\b[^>]*\\bid="${id}"[\\s\\S]*?</details>`).exec(html)?.[0] ?? "";
+    // The title of a source may name what it is about; the page's own text may not.
+    const refs = section("referencias");
+    for (const source of ["(NG75)", "Guia Prático de Aleitamento Materno, atualizado. 2024", "Documento Científico nº 5", "Atenção à saúde do recém-nascido"]) {
+      assert.ok(plain(refs).includes(source), source);
+    }
+    assert.equal(plain(refs).split("consultado em 24/12/2026").length - 1, 6);
+    const main = /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
+    const own = plain(main.replace(refs, ""));
+    assert.ok(own.includes("Perda de peso (%)"));
+    assert.doesNotMatch(own, /fórmula infantil|suplement|complement|(?<!\p{L})(?:mL|mg)(?!\p{L})/iu);
+    for (const sentence of [
+      "ainda pode ser normal se não houver outros achados e o exame físico for normal",
+      "adaptado de um protocolo para recém-nascidos a termo, saudáveis e amamentados",
+      "não voltou ao peso de nascimento em 3 semanas",
+      "Uma perda abaixo do limiar não descarta problema.",
+      "perdas maiores que 7% a 10%",
+      "idade gestacional influi na perda de peso",
+    ]) {
+      assert.ok(plain(section("limitacoes")).includes(sentence), sentence);
+    }
+  });
+
+  test(`${PP}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(PP));
+    const { page } = ctx;
+    await loss(page, "3,6017", "3,3291", "5"); // the decimals are the markers
+    assert.equal(await hidden(page, PP, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(await Promise.all(["nascimento", "atual", "idade"].map((f) => field(page, f).inputValue())), ["", "", ""]);
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  // PDL-172: the choice of formula on the production page.
+  const scUrl = () => realUrl("superficie-corporal");
+  const formula = (page) => page.getByRole("combobox", { name: "Fórmula", exact: true });
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`superficie-corporal: each formula, chosen by keyboard, gives its published case and passes axe (${colorScheme})`, async () => {
+      const ctx = await open("superficie-corporal", { colorScheme }, scUrl());
+      const { page } = ctx;
+      assert.equal(await formula(page).inputValue(), "mosteller");
+      assert.deepEqual(await formula(page).locator("option").allInnerTexts(), FORMULAS.map((f) => f.label));
+      for (const f of FORMULAS) {
+        // From the last formula's result: the change clears it before anything is typed.
+        await pick(page, "formula", f.label);
+        if (f.id !== "mosteller") {
+          assert.equal(await hidden(page, "superficie-corporal", "result"), true, f.label);
+          assert.deepEqual(await texts(page, "superficie-corporal", "outputs"), []);
+        }
+        assert.equal(await formula(page).inputValue(), f.id);
+        await typed(page, f.peso, f.altura);
+        assert.deepEqual(await texts(page, "superficie-corporal", "outputs"), [f.output]);
+        const named = root$(page, "superficie-corporal").locator('[data-role="chosen"]');
+        assert.equal(await named.innerText(), `Fórmula: ${f.label}`);
+        assert.equal(await named.isVisible(), true);
+        const status = await root$(page, "superficie-corporal").locator('[data-role="status"]').textContent();
+        assert.equal(status, `Resultado: Superfície corporal ${f.output}; Fórmula: ${f.label}.`);
+        assert.deepEqual(await axe(page), [], f.label);
+      }
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test("superficie-corporal: the formula sits above weight and height, and the form fits a phone's first screen", async () => {
+    for (const viewport of [{ width: 360, height: 740 }, { width: 320, height: 740 }]) {
+      const ctx = await open("superficie-corporal", { viewport }, scUrl());
+      const { page } = ctx;
+      const box = await formula(page).boundingBox();
+      assert.ok(box.height >= 44, `select is ${box.height} px high`);
+      for (const f of ["peso", "altura"]) assert.ok(box.y + box.height <= (await field(page, f).boundingBox()).y, f);
+      const button = await page.locator('button[type="submit"]').boundingBox();
+      assert.ok(button.y + button.height <= viewport.height, `submit button ends at ${button.y + button.height}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await ctx.context.close();
+    }
+  });
+
+  test("superficie-corporal: the chosen formula never leaves the browser, and a reload returns to Mosteller", async () => {
+    const ctx = await openPrivate(scUrl());
+    const { page } = ctx;
+    await pick(page, "formula", "Gehan-George");
+    await typed(page, B, A);
+    assert.equal(await hidden(page, "superficie-corporal", "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await formula(page).inputValue(), "mosteller");
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  test("positive control: a request carrying the chosen formula is recorded", async () => {
+    const ctx = await openPrivate(scUrl());
+    const { page } = ctx;
+    await pick(page, "formula", "Gehan-George");
+    const sent = page.waitForRequest(/x\.png/);
+    await page.evaluate(() => {
+      window.__img = new Image();
+      window.__img.src = `/x.png?f=${document.querySelector("select").value}`;
+    });
+    await sent;
+    assert.deepEqual((await privacyReport(ctx)).markers, ["gehanGeorge"]);
+    await ctx.context.close();
+  });
 });

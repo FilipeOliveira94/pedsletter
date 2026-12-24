@@ -65,6 +65,45 @@ defineCalculator({
   compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
 });
 
+// The chosen option ids are typed too (PDL-172).
+defineCalculator({
+  id: "tipos-escolha",
+  title: "Tipos",
+  status: "ativa",
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }], initial: "um" }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }, { modo }) => {
+    // @ts-expect-error "tres" is not an option of this choice
+    if (modo === "tres") return { values: { dobro: 0 }, steps: [] };
+    return { values: { dobro: peso * { um: 1, dois: 2 }[modo] }, steps: [] };
+  },
+});
+defineCalculator({
+  id: "tipos-inicial",
+  title: "Tipos",
+  status: "ativa",
+  // @ts-expect-error the initial option is not in the list
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }], initial: "tres" }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+});
+
+defineCalculator({
+  id: "tipos-recusa",
+  title: "Tipos",
+  status: "ativa",
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  // @ts-expect-error a refusal names one of the definition's fields
+  refuse: () => ({ field: "altura", message: "Texto." }),
+  compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+});
+
 // evaluate() takes only what defineCalculator returned.
 const plain = {
   id: "cru",

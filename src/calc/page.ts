@@ -50,11 +50,14 @@ export function pageExample(def: Calculator, rawCases: unknown, description: str
   const file = checkCaseFile(def, rawCases);
   const c = file.cases.find((x) => x.description === description);
   if (!c) throw new Error(`page of "${def.id}": no case "${description}" in its cases.json`);
-  // checkCaseFile proved the reference exists and every value is a finite number.
+  // checkCaseFile proved the reference exists and every value is a finite number, and each choice an option.
   const reference = file.references.find((r) => r.id === c.reference) as Reference;
   return {
     description: c.description,
-    inputs: def.fields.map((f) => ({ label: f.label, text: formatEcho(c.inputs[f.id] as number, f.unit) })),
+    inputs: [
+      ...(def.choices ?? []).map((x) => ({ label: x.label, text: x.options.find((o) => o.id === c.choices?.[x.id])?.label as string })),
+      ...def.fields.map((f) => ({ label: f.label, text: formatEcho(c.inputs[f.id] as number, f.unit) })),
+    ],
     outputs: def.outputs.map((o) => ({ label: o.label, text: formatValue(c.expected[o.id] as number, o.decimals, o.unit) })),
     reference,
     location: c.location,

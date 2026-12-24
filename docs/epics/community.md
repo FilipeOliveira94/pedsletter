@@ -29,6 +29,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
   - A capitalized word in mid-sentence is read as a name unless it is in the item, a disease, an acronym or listed in `src/config/comments.json`. Disease names must pass (Filipe).
   - The check runs in the commit hook as well as in CI, because a comment is public from the push on.
   - PDL-165 can reuse the shape, `pipeline/comments.py` and the block for answers to an edition's question.
+- 2026-12-24: suggested articles do not go into the generator, and the site gets no "Sugira um artigo" link (Filipe; PDL-161 withdrawn at the plan). There is no way to judge whether a suggestion is worth including, readers can already suggest a source, and another link would clutter the layout. The form keeps the topic "Sugerir artigo", unchanged, to show whether readers use it anyway.
 
 ## User feedback
 

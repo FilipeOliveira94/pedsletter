@@ -1,0 +1,31 @@
+{
+  "calculator": "escolha",
+  "references": [
+    {
+      "id": "ficticia",
+      "citation": "Referência fictícia para os testes do motor.",
+      "url": "https://example.org/",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Dobro de um comprimento",
+      "reference": "ficticia",
+      "location": "Exemplo 1 (fictício)",
+      "choices": { "fator": "dobro" },
+      "inputs": { "x": 12.5 },
+      "expected": { "total": 25 },
+      "tolerance": { "total": 0.05 }
+    },
+    {
+      "description": "Triplo de um comprimento",
+      "reference": "ficticia",
+      "location": "Exemplo 2 (fictício)",
+      "choices": { "fator": "triplo" },
+      "inputs": { "x": 12.5 },
+      "expected": { "total": 37.5 },
+      "tolerance": { "total": 0.05 }
+    }
+  ]
+}

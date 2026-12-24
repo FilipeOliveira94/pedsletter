@@ -36,7 +36,7 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-158](https://github.com/FilipeOliveira94/pedsletter/issues/158) | Reader feedback form | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-159](https://github.com/FilipeOliveira94/pedsletter/issues/159) | Sources page built from the source list | community | user-requested | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
 | [PDL-160](https://github.com/FilipeOliveira94/pedsletter/issues/160) | Curated reader comments | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
-| [PDL-161](https://github.com/FilipeOliveira94/pedsletter/issues/161) | Suggest an article | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
+| [PDL-161](https://github.com/FilipeOliveira94/pedsletter/issues/161) | Suggest an article | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Withdrawn |
 | [PDL-162](https://github.com/FilipeOliveira94/pedsletter/issues/162) | Share buttons with native share sheet | community | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-163](https://github.com/FilipeOliveira94/pedsletter/issues/163) | Public corrections log | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-164](https://github.com/FilipeOliveira94/pedsletter/issues/164) | Feature requests and polls form | community | user-requested | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |

@@ -295,3 +295,65 @@ test("discovery reports a calculator with no cases.json and a cases.json with no
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ---- Choices (PDL-172) -----------------------------------------------------
+
+function choiceCalc(status = "ativa") {
+  return defineCalculator({
+    id: "teste",
+    title: "Teste",
+    status,
+    choices: [
+      { id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }], initial: "um" },
+    ],
+    fields: [{ id: "peso", label: "Peso", unit: "kg", hardLimits: { min: 1, max: 150 }, plausible: { min: 2, max: 120 } }],
+    outputs: [{ id: "total", label: "Total", unit: "kg", decimals: 1 }],
+    references: [{ id: "f1", citation: "Fonte fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+    compute: ({ peso }, { modo }) => ({ values: { total: modo === "dois" ? peso * 2 : peso }, steps: [] }),
+  });
+}
+
+const choiceFile = () => ({
+  ...okFile(),
+  cases: ["um", "dois"].map((modo, i) => ({
+    description: `Caso ${modo}`,
+    reference: "r1",
+    location: "Tabela 1 (fictícia)",
+    choices: { modo },
+    inputs: { peso: 10 },
+    expected: { total: 10 * (i + 1) },
+    tolerance: { total: 0.05 },
+  })),
+});
+
+function rejectsChoice(mutate, pattern) {
+  const raw = choiceFile();
+  mutate(raw);
+  assert.throws(() => checkCaseFile(choiceCalc(), raw), pattern);
+}
+
+test("cases that cover every option pass, each run with its own option", () => {
+  const def = choiceCalc();
+  const file = checkCaseFile(def, choiceFile());
+  assert.deepEqual(file.cases.map((c) => runCase(def, c).checks[0].value), [10, 20]);
+  assert.deepEqual(file.cases.map((c) => runCase(def, c).kind), ["pass", "pass"]);
+  const suspended = choiceCalc("suspensa");
+  assert.deepEqual(file.cases.map((c) => runCase(suspended, c).checks[0].ok), [true, true]);
+});
+
+test("an option that no case covers fails the file, the initial one included", () => {
+  rejectsChoice((f) => f.cases.pop(), /no case covers.*"dois".*"modo"/);
+  rejectsChoice((f) => f.cases.shift(), /no case covers.*"um".*"modo"/);
+});
+
+test("a case names one option of each choice, and nothing else", () => {
+  rejectsChoice((f) => delete f.cases[0].choices, /case 1 .*choices/);
+  rejectsChoice((f) => (f.cases[0].choices = {}), /choices lacks "modo"/);
+  rejectsChoice((f) => (f.cases[0].choices = { modo: "tres" }), /"tres" is not an option/);
+  rejectsChoice((f) => (f.cases[0].choices = { modo: "toString" }), /not an option/);
+  rejectsChoice((f) => (f.cases[0].choices.outra = "um"), /unknown key "outra"/);
+});
+
+test("a numeric-only calculator's case takes no choices", () => {
+  rejects((f) => (f.cases[0].choices = { modo: "um" }), /unknown key "modo"/);
+});
