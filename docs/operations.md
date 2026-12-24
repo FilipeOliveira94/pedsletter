@@ -236,7 +236,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 2. Sheet: delete its row.
 3. Sheet → version history: delete the older versions. Google offers this to the owner on a personal account, and it cannot be undone.
 
-**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above.
+**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above, in both forms ("Feature requests and polls" below).
 
 **Close the form**, for example against spam: in the form, Publicado → Gerenciar → stop accepting responses. Every link on the site then opens a page that says so. Open it again the same way.
 
@@ -303,7 +303,14 @@ With no poll to run, delete the poll block and its questions; the link and the r
 | Pedidos | O que mais você gostaria de ver no PedsLetter? | Paragraph |
 | Pedidos | Se você é médico, em que estado atua? | Dropdown, the 27 UFs |
 
-The money question says that nothing is charged and no donation is taken today, and the review question that no health professional reviews the editions today. Both only measure interest: the answers are anonymous, so nobody can be called back, and review starts only on Filipe's decision (PDL-83, PDL-84).
+The help texts to keep when a question returns in a later round:
+
+- WhatsApp: "O canal ainda não existe. Não escreva seu número."
+- Money: "Só uma pergunta: não há cobrança nem doação hoje."
+- Review: "Hoje nenhum profissional de saúde revisa as edições. É só uma sondagem; não escreva nome nem contato."
+- Requests: "Um tema, uma tabela de referência, uma função do site. Não escreva nomes, contatos nem dados de pacientes."
+
+The money and review questions only measure interest: the answers are anonymous, so nobody can be called back, and review starts only on Filipe's decision (PDL-83, PDL-84).
 
 **The form's description:**
 
