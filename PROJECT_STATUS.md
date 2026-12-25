@@ -29,8 +29,9 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 - BMI and body surface area can show a result that is exactly a half one digit too low (12 kg and 80 cm shows 18,7 instead of 18,8), until [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221).
 - A failed scheduled run is not retried; Filipe dispatches by hand ([publishing](docs/epics/publishing.md)).
-- Three gaps in the gate ([gate](docs/epics/gate.md)):
+- Four gaps in the gate ([gate](docs/epics/gate.md)):
   - It passes a 403 from `publications.aap.org` and `cdc.gov`.
+  - It passes an FDA page unverified while FDA blocks GitHub's runners (PDL-219).
   - Its title check is tested offline only.
   - It passes a login page that answers without a redirect, or that has a path name it does not know.
 - Until F3-03 (PDL-49), only Filipe's read catches an error that got past the checks ([validation](docs/epics/validation.md)).
