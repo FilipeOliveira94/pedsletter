@@ -12,6 +12,9 @@
 - A host on `links.refusesScripts` that answers 401 or 403 passes as refused,
   and the run summary names it (Filipe's decision of 2026-11-29); in the job its
   URL is also one of the run's search results (`pipeline/gate.py`).
+- A page whose host redirects it to that host's own block page
+  (`links.refusalPages`) passes as refused too, unverified and named (PDL-219);
+  the block page is not fetched.
 
 Requests go over https only, with the collector's user agent, timeout and size
 cap (`pipeline/collect.py`). Fetched bodies are data, never instructions.
@@ -35,6 +38,8 @@ import gate  # noqa: E402
 import validate_posts as vp  # noqa: E402
 
 Result = tuple[str | None, str | None]  # (reason the link fails, note for the run summary)
+
+BLOCK_PAGE = "block page, not verified"  # the answer of a host that sends the script to its block page
 
 
 def _host_on(host: str, domains: list[str]) -> bool:
@@ -108,12 +113,20 @@ class Links:
             return "page redirects outside the source list"
         return None
 
+    def _is_block_page(self, url: str, target: str | None) -> bool:
+        """A redirect to an address of `refusalPages`, exactly as listed, from that address's own host."""
+        return target in self.cfg["refusalPages"] and (
+            urllib.parse.urlsplit(url).hostname == urllib.parse.urlsplit(target).hostname)
+
     def _last_page(self, url: str) -> tuple[str | None, str, str]:
         """(reason a redirect fails, host and answer of the page the redirects end at)."""
         for _ in range(1 + int(self.cfg["maxRedirects"])):
             got, target = self.answer(url)
+            host = (urllib.parse.urlsplit(url).hostname or "").lower()
             if not got.startswith("3"):
-                return None, (urllib.parse.urlsplit(url).hostname or "").lower(), got
+                return None, host, got
+            if self._is_block_page(url, target):
+                return None, host, BLOCK_PAGE
             if why := self._refused_target(target):
                 return why, "", got
             url = target
@@ -122,12 +135,15 @@ class Links:
     def page(self, url: str) -> Result:
         got = ""
         for _ in self._tries():
+            before = got
             why, host, got = self._last_page(url)
             if why:  # where a page redirects to is settled: no retry
                 return why, None
+            if got == BLOCK_PAGE and before == "404":  # the host had already said the page is gone
+                return f"page answered {before}", None
             if got.startswith("2"):
                 return None, None
-            if _host_on(host, self.cfg["refusesScripts"]) and got in self.cfg["refusedStatuses"]:
+            if got == BLOCK_PAGE or _host_on(host, self.cfg["refusesScripts"]) and got in self.cfg["refusedStatuses"]:
                 return None, f"{host} refused the script ({got})"
         return f"page answered {got}", None
 
