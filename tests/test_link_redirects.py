@@ -167,6 +167,8 @@ class RefusalPage(unittest.TestCase):
     def test_fda_own_404_drops_after_one_retry(self):
         self.assertEqual(self.page(FDA, {FDA: "404"}), (("page answered 404", None), [FDA, FDA]))
         self.assertEqual(self.page(FDA, {FDA: ["404", "200"]}), (PASSES, [FDA, FDA]))
+        self.assertEqual(self.page(FDA, {FDA: ["404", ("302", FDA_BLOCK)]}),
+                         (("page answered 404", None), [FDA, FDA]))  # blocked on the retry
 
     def test_block_page_as_the_item_drops(self):
         self.assertEqual(self.page(FDA_BLOCK, {FDA_BLOCK: "404"})[0], ("page answered 404", None))

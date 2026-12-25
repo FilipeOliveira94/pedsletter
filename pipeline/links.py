@@ -135,9 +135,12 @@ class Links:
     def page(self, url: str) -> Result:
         got = ""
         for _ in self._tries():
+            before = got
             why, host, got = self._last_page(url)
             if why:  # where a page redirects to is settled: no retry
                 return why, None
+            if got == BLOCK_PAGE and before == "404":  # the host had already said the page is gone
+                return f"page answered {before}", None
             if got.startswith("2"):
                 return None, None
             if got == BLOCK_PAGE or _host_on(host, self.cfg["refusesScripts"]) and got in self.cfg["refusedStatuses"]:

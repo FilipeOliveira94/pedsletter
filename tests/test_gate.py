@@ -653,7 +653,7 @@ class RunGateTest(tg.RunCase):
     def test_page_fda_refuses_to_show_is_placed_and_named(self):
         title = "FDA alert"
         web = tr.FakeWeb({tg.tier2_url("diretriz", 3): "200", tg.tier2_url("alerta", 4): "200",
-                          tr.FDA: ("302", tr.FDA_BLOCK)})
+                          "https://doi.org/api/handles/10.1000/test.2": "200", tr.FDA: ("302", tr.FDA_BLOCK)})
         self.links = lk.Links(SOURCES, answer=web, fetch=lambda url: efetch_xml(url.split("id=")[1].split("&")[0]))
         search = tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5", results=[*tg.RESULTS, (tr.FDA, title)])
         items = [tg.item("artigo", 2), tg.item("diretriz", 3), tg.item("alerta", 5, url=tr.FDA, tituloOriginal=title)]
