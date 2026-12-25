@@ -62,6 +62,7 @@ Value: More bedside calculators in the browser. ([milestone](https://github.com/
 | [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
 | [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/- | Md/- | Planned |
+| [PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214) | Calculator list on phones: one row that scrolls sideways | reference-section | user-requested | v0.6.0 More bedside calculators | Lo/- | Sm/- | Planned |
 
 ## Later
 
@@ -116,13 +117,14 @@ Unscheduled work, no milestone, by type.
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-150](https://github.com/FilipeOliveira94/pedsletter/issues/150) | Search Console | content-rules | visibility | - | Hi/- | Sm/- | Planned |
+| [PDL-150](https://github.com/FilipeOliveira94/pedsletter/issues/150) | Search Console | content-rules | visibility | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ### Maintenance
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-137](https://github.com/FilipeOliveira94/pedsletter/issues/137) | Align AGENTS.md with the external schedule and the label list | publishing | maintenance | - | Hi/- | Sm/- | Planned |
+| [PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213) | One shared rounding correction for the calculators | reference-section | maintenance | - | Hi/- | Sm/- | Planned |
 
 ### Research
 

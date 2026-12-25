@@ -11,6 +11,7 @@
 //   - A choice (PDL-172) is a <select>. Changing it clears the result and any
 //     open confirmation. A value already confirmed stays confirmed: the warning
 //     was about the value, not the option. The result names the option.
+//     One without an initial option starts unselected and asks for it (PDL-69).
 //   - A field of another option (PDL-67) is hidden and never read. Its text stays
 //     for when the reader goes back to that option.
 //   - A date uses the browser's date field, which always gives ISO text.
@@ -44,8 +45,9 @@ interface Parts {
   readonly inputs: ReadonlyMap<string, HTMLInputElement>;
   /** The label, input and message of each field, hidden together. */
   readonly boxes: ReadonlyMap<string, HTMLElement>;
-  readonly fieldMessages: ReadonlyMap<string, HTMLElement>;
   readonly selects: ReadonlyMap<string, HTMLSelectElement>;
+  /** The error line of each field and each choice, by its id. */
+  readonly errorLines: ReadonlyMap<string, HTMLElement>;
   /** Where the result names the chosen options; only a calculator with choices has it. */
   readonly chosen: HTMLElement | null;
   /** Under the result: the calculator's own lines and each confirmed alert. */
@@ -65,23 +67,28 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const role = (name: string) => root.querySelector<HTMLElement>(`[data-role="${name}"]`);
   const inputs = new Map<string, HTMLInputElement>();
   const boxes = new Map<string, HTMLElement>();
-  const fieldMessages = new Map<string, HTMLElement>();
+  const errorLines = new Map<string, HTMLElement>();
+  for (const { id } of [...choices, ...fields]) {
+    const message = root.querySelector<HTMLElement>(`[data-role="message"][data-for="${id}"]`);
+    if (!message) return null;
+    errorLines.set(id, message);
+  }
   for (const f of fields) {
     const input = root.querySelector<HTMLInputElement>(`input[data-field="${f.id}"]`);
-    const message = root.querySelector<HTMLElement>(`[data-role="message"][data-for="${f.id}"]`);
     const box = root.querySelector<HTMLElement>(`[data-field-box="${f.id}"]`);
-    if (!input || !message || !box) return null;
+    if (!input || !box) return null;
     inputs.set(f.id, input);
     boxes.set(f.id, box);
-    fieldMessages.set(f.id, message);
   }
   // Every input must belong to a field of this definition.
   if (root.querySelectorAll("input").length !== fields.length) return null;
-  // The same for the choices, with the definition's options in its order.
+  // The same for the choices, with the definition's options in its order, after
+  // the empty prompt of one that starts unselected.
   const selects = new Map<string, HTMLSelectElement>();
   for (const c of choices) {
     const select = root.querySelector<HTMLSelectElement>(`select[data-choice="${c.id}"]`);
-    if (!select || [...select.options].map((o) => o.value).join() !== c.options.map((o) => o.id).join()) return null;
+    const expected = [...(c.initial === undefined ? [""] : []), ...c.options.map((o) => o.id)];
+    if (!select || [...select.options].map((o) => o.value).join() !== expected.join()) return null;
     selects.set(c.id, select);
   }
   if (root.querySelectorAll("select").length !== choices.length) return null;
@@ -103,7 +110,7 @@ function find(root: HTMLElement, fields: readonly NumericField[], choices: reado
   const steps = role("steps");
   const resultHeading = role("result-heading");
   if (!notes || !notice || !confirm || !warnings || !status || !result || !outputs || !echo || !steps || !resultHeading) return null;
-  return { notice, form, fieldset, inputs, boxes, fieldMessages, selects, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
+  return { notice, form, fieldset, inputs, boxes, selects, errorLines, chosen, notes, confirm, warnings, confirmButton, status, result, outputs, echo, steps, resultHeading };
 }
 
 /**
@@ -160,9 +167,11 @@ function mount<F extends string, O extends string, C extends string, V extends s
     lastStatus = parts.status.textContent;
   };
 
-  const setMessage = (id: F, text: string | null) => {
-    const input = parts.inputs.get(id)!;
-    const message = parts.fieldMessages.get(id)!;
+  const control = (id: F | C) => parts.inputs.get(id) ?? parts.selects.get(id)!;
+
+  const setMessage = (id: F | C, text: string | null) => {
+    const input = control(id);
+    const message = parts.errorLines.get(id)!;
     if (text === null) {
       message.textContent = "";
       message.hidden = true;
@@ -193,7 +202,8 @@ function mount<F extends string, O extends string, C extends string, V extends s
 
   const chosenOptions = () => {
     const options: Partial<Record<C, string>> = {};
-    for (const c of choices) options[c.id] = parts.selects.get(c.id)!.value;
+    // The prompt's empty value is no option: evaluate() then says "missing".
+    for (const c of choices) options[c.id] = parts.selects.get(c.id)!.value || undefined;
     return options;
   };
   const active = () => activeFields({ fields }, chosenOptions());
@@ -238,7 +248,7 @@ function mount<F extends string, O extends string, C extends string, V extends s
       }
     }
     // Text that is not a number never reaches evaluate(): its message wins.
-    const errors = new Map<F, string>(parseErrors);
+    const errors = new Map<F | C, string>(parseErrors);
     const confirmedNow = new Set<F>();
     for (const [id, value] of confirmed) if (values[id] === value) confirmedNow.add(id);
     const outcome = evaluate(def, values, confirmedNow, chosenOptions());
@@ -247,8 +257,10 @@ function mount<F extends string, O extends string, C extends string, V extends s
     const notes: string[] = [];
     if (outcome.kind === "invalid") {
       for (const e of outcome.errors) {
-        if (choices.some((c) => c.id === e.field)) choiceRefused = true;
-        else if (!errors.has(e.field as F)) {
+        if (choices.some((c) => c.id === e.field)) {
+          if (e.reason === "missing") errors.set(e.field, messages.field.notChosen);
+          else choiceRefused = true;
+        } else if (!errors.has(e.field as F)) {
           errors.set(e.field as F, errorText(e as FieldError<F>));
           if (e.reason === "refused") refused.add(e.field as F);
           const note = fieldOf(e.field as F).notes?.[e.reason as NoteReason] ?? e.message;
@@ -257,11 +269,12 @@ function mount<F extends string, O extends string, C extends string, V extends s
       }
     }
     if (errors.size > 0) {
-      for (const f of shown) setMessage(f.id, errors.get(f.id) ?? null);
+      // In the page's order: the choices sit above the fields.
+      const controls = [...choices, ...shown].map((x) => x.id);
+      for (const id of controls) setMessage(id, errors.get(id) ?? null);
       // Focus may already be in the field, which then reads nothing: announce the note.
       announce([messages.status.errors(errors.size), ...notes].join(" "));
-      const first = shown.find((f) => errors.has(f.id))!;
-      parts.inputs.get(first.id)!.focus();
+      control(controls.find((id) => errors.has(id))!).focus();
       return;
     }
     // find() matched the options, so only an edited page gets here.
@@ -331,10 +344,12 @@ function mount<F extends string, O extends string, C extends string, V extends s
 
   for (const c of choices) {
     const select = parts.selects.get(c.id)!;
-    // A browser may restore the last option on a reload; the form starts on `initial`.
-    select.value = c.initial;
+    // A browser may restore the last option on a reload; the form starts on
+    // `initial`, or on the prompt.
+    select.value = c.initial ?? "";
     select.addEventListener("change", () => {
       clearOutcome();
+      setMessage(c.id, null);
       parts.notice.textContent = "";
       const shown = active();
       for (const f of fields) if (!shown.includes(f)) setMessage(f.id, null);

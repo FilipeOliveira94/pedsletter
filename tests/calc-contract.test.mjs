@@ -88,7 +88,8 @@ invalid.push(
   ["an option with an empty label", { choices: [choice({ options: [option("um", ""), option("dois")] })] }, /label/],
   ["an option id toString", { choices: [choice({ options: [option("um"), option("toString")] })] }, /Object\.prototype/],
   ["an initial option outside the list", { choices: [choice({ initial: "tres" })] }, /initial/],
-  ["a choice without an initial option", { choices: [choice({ initial: undefined })] }, /initial/],
+  ["a choice whose initial option is null", { choices: [choice({ initial: null })] }, /initial/],
+  ["a choice whose initial option is empty", { choices: [choice({ initial: "" })] }, /initial/],
   ["a choice id __proto__", { choices: [choice({ id: "__proto__" })] }, /Object\.prototype/],
   ["duplicate choice ids", { choices: [choice(), choice()] }, /duplicate/],
   ["a field for an option that does not exist", { choices: [choice()], fields: [field({ when: { choice: "modo", option: "tres" } })] }, /when names no option/],
@@ -97,6 +98,12 @@ invalid.push(
   ["a number that starts today", { fields: [field({ startsToday: true })] }, /only a date/],
   ["a choice with the id of a field", { choices: [choice({ id: "peso" })] }, /duplicate/],
 );
+
+test("a choice may have no initial option: the form then starts unselected (PDL-69)", () => {
+  const { initial, ...unselected } = choice();
+  assert.equal(initial, "um");
+  assert.equal(defineCalculator({ ...base(), choices: [unselected] }).choices[0].initial, undefined);
+});
 
 test("a definition with a choice passes, and its options are frozen", () => {
   const def = defineCalculator({ ...base(), choices: [choice()] });

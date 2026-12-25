@@ -104,6 +104,18 @@ defineCalculator({
   compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
 });
 
+// A choice may start unselected (PDL-69); compute still gets one of its options.
+defineCalculator({
+  id: "tipos-sem-inicial",
+  title: "Tipos",
+  status: "ativa",
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }] }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }, { modo }) => ({ values: { dobro: peso * { um: 1, dois: 2 }[modo] }, steps: [] }),
+});
+
 // evaluate() takes only what defineCalculator returned.
 const plain = {
   id: "cru",

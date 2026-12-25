@@ -8,6 +8,8 @@ export const messages = {
   suspended: "Calculadora suspensa: os cálculos estão desativados até nova revisão.",
   failed: "Não foi possível calcular. Nenhum resultado foi mostrado.",
   submit: "Calcular",
+  /** Shown in a choice that starts unselected (PDL-69). */
+  choosePrompt: "Escolha…",
   confirmIntro: "Há valores fora da faixa usual. Confira cada um antes de ver o resultado:",
   confirmButton: "Confirmar e calcular",
   resultHeading: "Resultado",
@@ -19,6 +21,7 @@ export const messages = {
   unitSpoken: (spoken: string) => `, em ${spoken}`,
   field: {
     missing: "Preencha este campo.",
+    notChosen: "Escolha uma opção.",
     invalid: "Digite só o número, com vírgula ou ponto para decimais (ex.: 12,5).",
     missingDate: "Preencha a data completa: dia, mês e ano.",
     invalidDate: "Data inválida.",

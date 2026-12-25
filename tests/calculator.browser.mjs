@@ -105,6 +105,10 @@ const REAL = [
     volumes: /mg\/dL/g,
   },
 ];
+/** The target height page (PDL-69): the child's sex and two heights, so it has its own tests below. */
+const ALVO = { id: "altura-alvo", title: "Altura-alvo" };
+/** Every calculator page of the production build. */
+const PAGES = [...REAL, ALVO];
 /** The calculators that take weight and height, with the same limits. */
 const WEIGHT_HEIGHT = REAL.filter((c) => c.altura !== undefined);
 /** A published case of each formula, as typed and as shown (PDL-172). */
@@ -260,7 +264,7 @@ describe("built pages", () => {
     assert.match(scripts[1][0], /\bsrc="\/_astro\/[^"]+\.js"/, `${id}: script without a same-site src`);
   };
 
-  for (const { id, title, volumes } of REAL) {
+  for (const { id, title, volumes } of PAGES) {
     test(`${id}: noindex, out of the sitemap, badge and notices, no inline script, no named input`, () => {
       const html = readFileSync(join(prod, "calculadoras", id, "index.html"), "utf8");
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -483,8 +487,8 @@ describe("<Calculator> in Chromium", () => {
 
 // PDL-57: no typed value leaves the browser (AGENTS.md §5). The typed values
 // carry marker digits that no fixture text holds, so a leak anywhere shows them.
-// The last two are the chosen option (PDL-172), by id and by label.
-const MARKERS = ["3291", "6017", "gehanGeorge", "Gehan-George", "2026-03-17", "17/03/2026", "2026-11-29", "29/11/2026"];
+// Also the chosen options (PDL-172, PDL-69), by id and by label, and the dates (PDL-67).
+const MARKERS = ["3291", "6017", "gehanGeorge", "Gehan-George", "2026-03-17", "17/03/2026", "2026-11-29", "29/11/2026", "menina", "Menina"];
 const A = "187,3291";
 const B = "54,6017";
 const LOW_A = "5,3291"; // inside the hard limits, below the plausible range: asks for confirmation
@@ -779,12 +783,12 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     test(`the switcher links every calculator and marks the current one (${viewport.width} px)`, async () => {
       const ctx = await open("imc", { viewport }, realUrl("imc"));
       const { page } = ctx;
-      const links = page.locator(".calc-nav a");
+      const links = page.locator(".calc-nav a:visible");
       const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-      assert.deepEqual(hrefs.sort(), REAL.map((c) => `/calculadoras/${c.id}/`).sort());
-      assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]').allInnerTexts(), ["IMC"]);
+      assert.deepEqual(hrefs.sort(), PAGES.map((c) => `/calculadoras/${c.id}/`).sort());
+      assert.deepEqual(await page.locator('.calc-nav a[aria-current="page"]:visible').allInnerTexts(), ["IMC"]);
       // On the left of the calculator on a desktop, above it on a phone.
-      // By its name, which a phone keeps for screen readers only.
+      assert.ok((await page.locator(".calc-nav-titulo").boundingBox()).height > 10);
       const nav = await page.getByRole("navigation", { name: "Calculadoras", exact: true }).boundingBox();
       const calc = await root$(page, "imc").boundingBox();
       if (viewport.width > 960) assert.ok(nav.x + nav.width <= calc.x);
@@ -801,6 +805,148 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       await ctx.context.close();
     });
   }
+
+  // The first-screen height each calculator is held to elsewhere in this file.
+  const FIRST_SCREEN = { imc: 740, "superficie-corporal": 740, "idade-corrigida": 800 };
+  /** Brings the switcher to at least nine calculators, more than the site has. */
+  const lengthen = (page) =>
+    page.evaluate(() => {
+      const ul = document.querySelector(".calc-nav ul");
+      const model = ul.querySelector("li:not([class]) a").parentElement;
+      for (let n = 1; ul.querySelectorAll("li:not(.so-painel)").length < 9; n++) {
+        const li = model.cloneNode(true);
+        li.querySelector("a").textContent = `Calculadora com nome comprido ${n}`;
+        ul.append(li);
+      }
+    });
+  /** The visible links, and the part of the row that the arrow at its end leaves clear. */
+  const row = (page) =>
+    page.evaluate(() => {
+      const ul = document.querySelector(".calc-nav ul");
+      const r = ul.getBoundingClientRect();
+      const css = getComputedStyle(ul);
+      return {
+        left: r.left,
+        right: r.right,
+        clear: r.right - parseFloat(css.scrollPaddingRight),
+        scrolls: ul.scrollWidth > ul.clientWidth,
+        pageFits: document.documentElement.scrollWidth <= innerWidth,
+        links: [...ul.querySelectorAll("a")]
+          .filter((a) => a.offsetParent !== null)
+          .map((a) => {
+            const { left, right, top } = a.getBoundingClientRect();
+            return { text: a.textContent.trim(), left, right, top, current: a.hasAttribute("aria-current"), focused: a === document.activeElement };
+          }),
+      };
+    });
+
+  /** Whether the arrow is painted at the row's right edge: hiding it changes the pixels there. */
+  const arrowShows = async (page) => {
+    const box = await page.locator(".calc-nav ul").boundingBox();
+    const clip = { x: box.x + box.width - 24, y: box.y, width: 24, height: box.height };
+    const shown = await page.screenshot({ clip });
+    const style = await page.addStyleTag({ content: ".calc-nav ul::after { visibility: hidden !important; }" });
+    const without = await page.screenshot({ clip });
+    await style.evaluate((el) => el.remove());
+    return !shown.equals(without);
+  };
+
+  for (const { id } of PAGES) {
+    for (const width of [360, 320]) {
+      test(`${id}: with nine calculators the switcher is one row that scrolls, opens on the current one and follows the keyboard (${width} px)`, async () => {
+        const height = FIRST_SCREEN[id] ?? 740;
+        const ctx = await open(id, { viewport: { width, height } }, realUrl(id));
+        const { page } = ctx;
+        await lengthen(page);
+        const start = await row(page);
+        assert.ok(start.links.length >= 9);
+        assert.equal(new Set(start.links.map((l) => l.top)).size, 1, "one row");
+        assert.ok(start.scrolls && start.pageFits);
+        const current = start.links.filter((l) => l.current);
+        assert.equal(current.length, 1);
+        assert.ok(current[0].left >= start.left && current[0].right <= start.clear, "the current link is in view");
+        assert.equal(await arrowShows(page), true, "an arrow says there are more");
+        if (FIRST_SCREEN[id] && (width === 360 || id === "superficie-corporal")) {
+          const button = await page.locator('button[type="submit"]').boundingBox();
+          assert.ok(button.y + button.height <= height, `submit button ends at ${button.y + button.height}`);
+        }
+        // The row itself is no Tab stop (Firefox adds one to a scrolling box).
+        assert.equal(await page.locator(".calc-nav ul").getAttribute("tabindex"), "-1");
+        // Tab goes through the links in the order shown, each one clear of both
+        // edges, with its ring inside the pill, where the row cannot cut it.
+        await tabTo(page, ".calc-nav a");
+        for (const { text } of start.links) {
+          const now = await row(page);
+          const l = now.links.find((x) => x.focused);
+          assert.equal(l?.text, text);
+          assert.ok(l.left >= now.left - 0.5 && l.right <= now.clear + 0.5, `${text}: ${l.left} to ${l.right}`);
+          const ring = await page.evaluate(() => {
+            const s = getComputedStyle(document.activeElement);
+            return { style: s.outlineStyle, reach: parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset) };
+          });
+          assert.deepEqual(ring, { style: "solid", reach: 0 });
+          await page.keyboard.press("Tab");
+        }
+        assert.ok(!(await row(page)).links.some((l) => l.focused), "Tab leaves the row after the last link");
+        for (const { text } of [...start.links].reverse()) {
+          await page.keyboard.press("Shift+Tab");
+          const now = await row(page);
+          const l = now.links.find((x) => x.focused);
+          assert.equal(l?.text, text);
+          assert.ok(l.left >= now.left - 0.5 && l.right <= now.clear + 0.5, `back to ${text}: ${l.left} to ${l.right}`);
+        }
+        await ctx.context.close();
+      });
+    }
+
+    test(`${id}: without JavaScript the current calculator's link is in view on a phone`, async () => {
+      const ctx = await open(id, { javaScriptEnabled: false, viewport: { width: 360, height: 740 } }, realUrl(id));
+      const current = ctx.page.locator('.calc-nav a[aria-current="page"]:visible');
+      assert.equal(await current.count(), 1);
+      const box = await current.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 360 - 40, `from ${box.x} to ${box.x + box.width}`);
+      await ctx.context.close();
+    });
+  }
+
+  test("the switcher's arrow goes away at the end of the row, and when every link fits", async () => {
+    const ctx = await open("imc", { viewport: { width: 360, height: 740 } }, realUrl("imc"));
+    const { page } = ctx;
+    assert.equal(await arrowShows(page), true);
+    const edge = await page.locator(".calc-nav ul").boundingBox();
+    await page.mouse.click(edge.x + edge.width - 6, edge.y + edge.height / 2);
+    await page.waitForTimeout(200);
+    assert.equal(page.url(), realUrl("imc"), "a tap on the arrow opens nothing");
+    const scrollTo = (x) => page.locator(".calc-nav ul").evaluate((ul, left) => (ul.scrollLeft = left), x);
+    assert.equal(await scrollTo(90), 90, "with nothing focused, the row stays where it is scrolled");
+    assert.equal(await arrowShows(page), true);
+    await scrollTo(1e6);
+    assert.equal(await arrowShows(page), false);
+    const end = await row(page);
+    assert.ok(end.links.at(-1).right <= end.clear + 0.5, "the last link is clear of the arrow");
+    await scrollTo(0);
+    await page.evaluate(() => document.querySelectorAll(".calc-nav li:not([class])").forEach((li, i) => i > 0 && li.remove()));
+    assert.equal((await row(page)).scrolls, false);
+    assert.equal(await arrowShows(page), false);
+    await ctx.context.close();
+  });
+
+  test("on a desktop the switcher keeps the list's own order, by keyboard too", async () => {
+    const LATER = "idade-corrigida"; // not the first of the list
+    const ctx = await open(LATER, { viewport: { width: 1280, height: 800 } }, realUrl(LATER));
+    const { page } = ctx;
+    await tabTo(page, ".calc-nav a");
+    const order = [];
+    for (const _ of PAGES) {
+      order.push(await page.evaluate(() => document.activeElement.getAttribute("href")));
+      await page.keyboard.press("Tab");
+    }
+    assert.deepEqual(order, await page.locator(".calc-nav a:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href"))));
+    const tops = await page.locator(".calc-nav a:visible").evaluateAll((all) => all.map((a) => a.getBoundingClientRect().top));
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+    assert.ok(order.indexOf(`/calculadoras/${LATER}/`) > 0, "the current one is not moved to the top");
+    await ctx.context.close();
+  });
 
   test("sections and math are closed until opened, and pass axe open", async () => {
     const ctx = await open("imc", {}, realUrl("imc"));
@@ -1369,7 +1515,7 @@ describe("the real calculators, from the production build (PDL-61)", () => {
   });
 
   test("on every calculator the fields fill the form's width, on a phone and on a desktop", async () => {
-    for (const { id } of REAL) for (const width of [360, 1280]) {
+    for (const { id } of PAGES) for (const width of [360, 1280]) {
       const ctx = await open(id, { viewport: { width, height: 740 } }, realUrl(id));
       const edges = await root$(ctx.page, id).evaluate((root) => {
         const box = (n) => n.getBoundingClientRect();
@@ -1481,6 +1627,162 @@ describe("the real calculators, from the production build (PDL-61)", () => {
     });
     await sent;
     assert.deepEqual((await privacyReport(ctx)).markers, ["gehanGeorge"]);
+    await ctx.context.close();
+  });
+
+  // PDL-69: the target height, whose child's sex starts unselected.
+  const AA = ALVO.id;
+  const sex = (page) => page.getByRole("combobox", { name: "Sexo da criança", exact: true });
+  const parents = async (page, pai, mae) => {
+    await typeIn(page, "pai", pai);
+    await typeIn(page, "mae", mae);
+    await page.keyboard.press("Enter");
+  };
+  const status = (page) => root$(page, AA).locator('[data-role="status"]').textContent();
+  /** In this state, axe finds nothing and the page does not scroll sideways on either phone width. */
+  const sound = async (page, state) => {
+    assert.deepEqual(await axe(page), [], state);
+    const { width, height } = page.viewportSize();
+    for (const w of [360, 320]) {
+      await page.setViewportSize({ width: w, height });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} at ${w} px`);
+    }
+    await page.setViewportSize({ width, height });
+  };
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${AA}: no result until the sex is chosen, then the published cases, by keyboard (${colorScheme})`, async () => {
+      const ctx = await open(AA, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(AA));
+      const { page } = ctx;
+      assert.equal(await sex(page).inputValue(), "");
+      assert.equal(await sex(page).evaluate((s) => s.selectedOptions[0].textContent.trim()), "Escolha…");
+      await sound(page, "empty");
+
+      await parents(page, "175", "165");
+      assert.equal(await hidden(page, AA, "result"), true);
+      assert.deepEqual(await texts(page, AA, "outputs"), []);
+      assert.equal(await message(page, AA, "sexo"), "Escolha uma opção.");
+      assert.equal(await root$(page, AA).locator('[data-for="sexo"]').isVisible(), true);
+      assert.equal(await status(page), "1 campo precisa de correção.");
+      assert.equal(await sex(page).evaluate((s) => s === document.activeElement), true);
+      assert.equal(await sex(page).getAttribute("aria-invalid"), "true");
+      assert.equal(await sex(page).getAttribute("aria-describedby"), `calc-${AA}-sexo-msg`);
+      await sound(page, "choice error");
+
+      for (const [label, pai, mae, outputs] of [
+        ["Menino", "175", "165", ["176,5 cm", "171,5 cm", "181,5 cm"]],
+        ["Menina", "184", "163", ["167,0 cm", "162,0 cm", "172,0 cm"]],
+        ["Menino", "184", "163", ["180,0 cm", "175,0 cm", "185,0 cm"]],
+        ["Menina", "173", "160", ["160,0 cm", "155,0 cm", "165,0 cm"]],
+      ]) {
+        // Choosing clears the error or the last result before anything is typed.
+        await pick(page, "sexo", label);
+        assert.equal(await root$(page, AA).locator('[data-for="sexo"]').isHidden(), true);
+        assert.equal(await sex(page).getAttribute("aria-invalid"), null);
+        assert.equal(await hidden(page, AA, "result"), true);
+        assert.deepEqual(await texts(page, AA, "outputs"), []);
+        await parents(page, pai, mae);
+        assert.deepEqual(await texts(page, AA, "outputs"), outputs);
+        assert.equal(await root$(page, AA).locator('[data-role="chosen"]').innerText(), `Sexo da criança: ${label}`);
+        assert.deepEqual(await texts(page, AA, "inputs"), [`Sexo da criança: ${label}`, `Altura do pai: ${pai} cm`, `Altura da mãe: ${mae} cm`]);
+        assert.equal(
+          await status(page),
+          `Resultado: Altura-alvo ${outputs[0]}; Limite inferior (− 5 cm) ${outputs[1]}; Limite superior (+ 5 cm) ${outputs[2]}; Sexo da criança: ${label}.`,
+        );
+        await sound(page, label);
+      }
+
+      // Editing a height clears the result too.
+      await typeIn(page, "pai", "180");
+      assert.equal(await hidden(page, AA, "result"), true);
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+
+    test(`${AA}: a height in metres is refused, and an unusual parent asks first (${colorScheme})`, async () => {
+      const ctx = await open(AA, { colorScheme, viewport: { width: 320, height: 740 } }, realUrl(AA));
+      const { page } = ctx;
+      // Nothing filled in: every field is asked for, and focus goes to the first, the sex.
+      await parents(page, "", "");
+      assert.equal(await status(page), "3 campos precisam de correção.");
+      assert.equal(await sex(page).evaluate((s) => s === document.activeElement), true);
+      await pick(page, "sexo", "Menina");
+
+      await parents(page, "1,75", "1,65");
+      assert.equal(await hidden(page, AA, "result"), true);
+      const metres = ["Digite a altura do pai em centímetros, por exemplo 175.", "Digite a altura da mãe em centímetros, por exemplo 165."];
+      assert.equal(await message(page, AA, "pai"), `Abaixo do mínimo aceito (100 cm). ${metres[0]}`);
+      assert.equal(await message(page, AA, "mae"), `Abaixo do mínimo aceito (100 cm). ${metres[1]}`);
+      assert.equal(await status(page), `2 campos precisam de correção. ${metres.join(" ")}`);
+      await sound(page, "error");
+
+      const notes = ["A estimativa é menos confiável quando o pai é muito alto.", "A estimativa é menos confiável quando a mãe é muito baixa."];
+      await parents(page, "198,1", "143,9");
+      assert.equal(await hidden(page, AA, "result"), true);
+      assert.deepEqual(await texts(page, AA, "warnings"), [
+        `Altura do pai: 198,1 cm está fora da faixa usual (155 cm a 198 cm). Confira o valor. ${notes[0]}`,
+        `Altura da mãe: 143,9 cm está fora da faixa usual (144 cm a 183 cm). Confira o valor. ${notes[1]}`,
+      ]);
+      await sound(page, "confirmation");
+      await page.keyboard.press("Enter");
+      // (198.1 + 143.9 − 13) ÷ 2, derived.
+      assert.deepEqual(await texts(page, AA, "outputs"), ["164,5 cm", "159,5 cm", "169,5 cm"]);
+      assert.deepEqual(await texts(page, AA, "notes"), notes);
+      await sound(page, "result");
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${AA}: the page gives the source, the range's meaning and the limits, and classifies no child`, async () => {
+    const ctx = await open(AA, {}, realUrl(AA));
+    const { page } = ctx;
+    const section = async (id) => (await page.locator(`#${id}`).textContent()).replace(/\s+/g, " ");
+    assert.match(await section("formula"), /Sociedade Brasileira de Pediatria \(SBP\), no Manual de Orientação nº 64, de 2023/);
+    const limits = await section("limitacoes");
+    for (const sentence of [
+      "não uma previsão da altura final",
+      "Uma altura fora da faixa de ± 5 cm não é, por si só, anormal.",
+      "o Manual MSD usa ± 8,5 cm",
+      "usa ± 10,2 cm, dois desvios-padrão",
+      "quando os pais também tiveram problemas de crescimento",
+      "nem indica quando encaminhar",
+    ]) {
+      assert.ok(limits.includes(sentence), sentence);
+    }
+    assert.doesNotMatch(await page.locator("article").textContent(), /baixa estatura|alta estatura|estatura normal/i);
+    await ctx.context.close();
+  });
+
+  test(`${AA}: neither the heights nor the chosen sex leave the browser, and a reload starts unselected`, async () => {
+    const ctx = await openPrivate(realUrl(AA));
+    const { page } = ctx;
+    await pick(page, "sexo", "Menina");
+    await parents(page, A, "143,6017"); // below the mother's usual height: asks for confirmation
+    assert.equal(await hidden(page, AA, "confirm"), false);
+    await page.keyboard.press("Enter");
+    assert.equal(await hidden(page, AA, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await sex(page).inputValue(), "");
+    assert.deepEqual(await Promise.all(["pai", "mae"].map((f) => field(page, f).inputValue())), ["", ""]);
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  test("positive control: a request carrying the chosen sex is recorded", async () => {
+    const ctx = await openPrivate(realUrl(AA));
+    const { page } = ctx;
+    await pick(page, "sexo", "Menina");
+    const sent = page.waitForRequest(/x\.png/);
+    await page.evaluate(() => {
+      window.__img = new Image();
+      window.__img.src = `/x.png?s=${document.querySelector("select").value}`;
+    });
+    await sent;
+    assert.deepEqual((await privacyReport(ctx)).markers, ["menina"]);
     await ctx.context.close();
   });
 });
