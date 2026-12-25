@@ -13,7 +13,7 @@ Release notes per milestone, most recently closed first (so v0.6.0 comes before 
 - **Choice of formula:** body surface area offers Mosteller, DuBois, Haycock and Gehan-George ([PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172), PR #206).
 - **Unusual and mismatched values:** an alert can say why a value is unusual, and it stays with the result after the confirmation ([PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58)). Values that do not fit together, such as a current weight above the birth weight, give no result ([PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68)).
 - **On a phone:** the calculator list is one row that scrolls sideways, so the form fits the first screen ([PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214), PR #216).
-- **One rounding rule:** maintenance fluids, target height and estimated GFR share one tested correction that keeps a half from rounding the wrong way. No result changed; BMI and body surface area do not use it yet and can show a half one digit low ([PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221)) ([PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213)).
+- **One rounding rule** ([PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213))**:** maintenance fluids, target height and estimated GFR share one tested correction that keeps a half from rounding the wrong way. No result changed; BMI and body surface area do not use it yet and can show a half one digit low ([PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221)).
 
 ## v0.4.0 First calculator on its own domain (2026-12-22)
 
