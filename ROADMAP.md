@@ -52,20 +52,6 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-219](https://github.com/FilipeOliveira94/pedsletter/issues/219) | Link check: an FDA page that opens was dropped as 404 | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-220](https://github.com/FilipeOliveira94/pedsletter/issues/220) | Leave out pages that only list alerts or news | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
-## v0.6.0 More bedside calculators
-
-Value: More bedside calculators in the browser. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/6))
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58) | Maintenance fluids | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
-| [PDL-67](https://github.com/FilipeOliveira94/pedsletter/issues/67) | Preterm corrected age | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
-| [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
-| [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
-| [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/- | Sm/- | Planned |
-| [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/- | Md/- | Planned |
-| [PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214) | Calculator list on phones: one row that scrolls sideways | reference-section | user-requested | v0.6.0 More bedside calculators | Lo/- | Sm/- | Planned |
-
 ## Later
 
 Unscheduled work, no milestone, by type.
@@ -76,6 +62,7 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-183](https://github.com/FilipeOliveira94/pedsletter/issues/183) | Edition page 1 px too wide on a 320 px screen | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
+| [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
@@ -126,7 +113,6 @@ Unscheduled work, no milestone, by type.
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-137](https://github.com/FilipeOliveira94/pedsletter/issues/137) | Align AGENTS.md with the external schedule and the label list | publishing | maintenance | - | Hi/- | Sm/- | Planned |
-| [PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213) | One shared rounding correction for the calculators | reference-section | maintenance | - | Hi/- | Sm/- | Planned |
 
 ### Research
 
@@ -138,6 +124,21 @@ Unscheduled work, no milestone, by type.
 ## Delivered
 
 One table per closed milestone, newest first. Work delivered before v0.1.0 had no GitHub issue; it is in [`CHANGELOG.md`](CHANGELOG.md) and the frozen phase roadmap.
+
+### v0.6.0 More bedside calculators
+
+Value: More bedside calculators in the browser. ([milestone](https://github.com/FilipeOliveira94/pedsletter/milestone/6))
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58) | Maintenance fluids | reference-section | planned | v0.6.0 More bedside calculators | Hi/Hi | Sm/Md | Delivered |
+| [PDL-67](https://github.com/FilipeOliveira94/pedsletter/issues/67) | Preterm corrected age | reference-section | planned | v0.6.0 More bedside calculators | Hi/Hi | Sm/Lg | Delivered |
+| [PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68) | Newborn weight loss | reference-section | planned | v0.6.0 More bedside calculators | Hi/Hi | Sm/Md | Delivered |
+| [PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69) | Mid-parental target height | reference-section | planned | v0.6.0 More bedside calculators | Hi/Hi | Sm/Md | Delivered |
+| [PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70) | Estimated GFR (Schwartz) | reference-section | planned | v0.6.0 More bedside calculators | Hi/Hi | Sm/Md | Delivered |
+| [PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172) | Body surface area: choice of formula | reference-section | user-requested | v0.6.0 More bedside calculators | Hi/Hi | Md/Md | Delivered |
+| [PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213) | One shared rounding correction for the calculators | reference-section | maintenance | v0.6.0 More bedside calculators | Hi/Hi | Sm/Sm | Delivered |
+| [PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214) | Calculator list on phones: one row that scrolls sideways | reference-section | user-requested | v0.6.0 More bedside calculators | Lo/Lo | Sm/Sm | Delivered |
 
 ### v0.4.0 First calculator on its own domain
 

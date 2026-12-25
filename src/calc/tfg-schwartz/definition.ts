@@ -11,17 +11,12 @@
 //     the WHO 99th percentiles are 81.3 cm at 1 year and 58.9 cm at 28 days (boys);
 //   - 0.2 mg/dL, 190 and 210 cm are ours, with no published source.
 import { defineCalculator } from "../contract.ts";
+import { exact } from "../exact.ts";
 import { formatEcho, formatNumber } from "../runtime.ts";
 
 const K = 0.413;
 /** The GFR range, in mL/min/1.73 m², in which the 2009 authors call the formula useful. */
 const USEFUL = { min: 15, max: 75 };
-
-/**
- * Drops floating-point error, which could round a shown half the wrong way. 11
- * decimals, because inputs of 6 decimals can give a true 14.4999999995.
- */
-const exact = (value: number) => Math.round(value * 1e11) / 1e11;
 
 export default defineCalculator({
   id: "tfg-schwartz",
@@ -87,7 +82,8 @@ export default defineCalculator({
     },
   ],
   compute: ({ altura, creatinina }) => {
-    const tfg = exact((K * altura) / creatinina);
+    // 11 decimals, because inputs of 6 decimals can give a true 14.4999999995.
+    const tfg = exact((K * altura) / creatinina, 11);
     // The number shown decides, so a result shown as 75 never reads as above 75.
     const shown = Number(formatNumber(tfg, 0));
     return {

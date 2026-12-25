@@ -10,6 +10,7 @@
 //   - accepted: 100 to 250 cm, ours, with no published source. The lower one
 //     stops a height typed in metres.
 import { defineCalculator } from "../contract.ts";
+import { exact } from "../exact.ts";
 import { formatEcho } from "../runtime.ts";
 
 /** Added to the sum of the parents' heights, in cm. */
@@ -17,13 +18,6 @@ const ADJUSTMENT = { menino: 13, menina: -13 };
 /** SBP's range on each side of the target, in cm. */
 const RANGE = 5;
 const hardLimits = { min: 100, max: 250 };
-
-/**
- * Drops floating-point error, which would round a shown half the wrong way
- * ((150.07 + 152.23 + 13) ÷ 2 = 157.6499…). The form takes up to 6 decimals,
- * so 9 lose nothing.
- */
-const exact = (value: number) => Math.round(value * 1e9) / 1e9;
 
 export default defineCalculator({
   id: "altura-alvo",
@@ -112,9 +106,10 @@ export default defineCalculator({
   ],
   compute: ({ pai, mae }, { sexo }) => {
     const adjustment = ADJUSTMENT[sexo];
-    const alvo = exact((pai + mae + adjustment) / 2);
-    const inferior = exact(alvo - RANGE);
-    const superior = exact(alvo + RANGE);
+    // The form takes up to 6 decimals, so 9 lose nothing.
+    const alvo = exact((pai + mae + adjustment) / 2, 9);
+    const inferior = exact(alvo - RANGE, 9);
+    const superior = exact(alvo + RANGE, 9);
     const sum = `${formatEcho(pai, "cm")} + ${formatEcho(mae, "cm")} ${adjustment < 0 ? "−" : "+"} ${formatEcho(Math.abs(adjustment), "cm")}`;
     return {
       values: { alvo, inferior, superior },

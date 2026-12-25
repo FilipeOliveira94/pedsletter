@@ -8,6 +8,7 @@
 //     weight at 28 days is 5.91 kg (boys) and 5.60 kg (girls);
 //   - 3 kg is the lowest weight the issue asks for.
 import { defineCalculator } from "../contract.ts";
+import { exact } from "../exact.ts";
 import { formatEcho } from "../runtime.ts";
 
 const NEWBORN = "Esta fórmula não vale para recém-nascidos (até 28 dias) nem para prematuros.";
@@ -18,12 +19,6 @@ const BANDS = [
   { label: "De 10 a 20 kg", from: 10, to: 20, rate: 50 },
   { label: "Acima de 20 kg", from: 20, to: Infinity, rate: 20 },
 ];
-
-/**
- * Drops floating-point error (10.09 − 10 = 0.0899…), which would round a shown
- * half the wrong way. The form takes up to 6 decimals, so 9 lose nothing.
- */
-const exact = (value: number) => Math.round(value * 1e9) / 1e9;
 
 export default defineCalculator({
   id: "hidratacao-manutencao",
@@ -81,12 +76,13 @@ export default defineCalculator({
     },
   ],
   compute: ({ peso }) => {
+    // 10.09 − 10 is stored as 0.0899…. The form takes up to 6 decimals, so 9 lose nothing.
     const bands = BANDS.filter((b) => b.from === 0 || peso > b.from).map((b) => {
-      const kg = exact(Math.min(peso, b.to) - b.from);
-      return { ...b, kg, volume: exact(kg * b.rate) };
+      const kg = exact(Math.min(peso, b.to) - b.from, 9);
+      return { ...b, kg, volume: exact(kg * b.rate, 9) };
     });
-    const dia = exact(bands.reduce((sum, b) => sum + b.volume, 0));
-    const hora = exact(dia / 24);
+    const dia = exact(bands.reduce((sum, b) => sum + b.volume, 0), 9);
+    const hora = exact(dia / 24, 9);
     return {
       values: { dia, hora },
       steps: [
