@@ -1,0 +1,24 @@
+# PDL-219 throwaway check: what fda.gov answers to a GitHub runner. No secret, no paid call, never merged.
+name: Drill FDA (PDL-219)
+
+on:
+  push:
+    branches: [drill/PDL-219-fda-check]
+
+permissions:
+  contents: read
+
+jobs:
+  fda:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make install-python
+      - run: date -u && .venv/bin/python drill_fda.py
