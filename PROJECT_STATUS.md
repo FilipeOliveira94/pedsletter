@@ -15,12 +15,13 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 | --- | --- | --- |
 | CI | green | `build`, `docs-lint`, `content`, `authorship` and `pr-text` on every PR |
 | Deploy | automatic | Cloudflare Pages on merge to `main`; rollback in `docs/operations.md` |
-| Generation | scheduled, verified on five slots | Monday, Wednesday and Friday at 06:17 Brasília, backup at 08:47, started by the Cloudflare Worker, the only schedule (GitHub's crons removed 2026-12-12); manual dispatch works |
+| Generation | scheduled, verified on five slots | Monday, Wednesday and Friday at 06:17 Brasília, backup at 07:17, started by the Cloudflare Worker, the only schedule (GitHub's crons removed 2026-12-12); manual dispatch works |
 | Spend | within cap | About US$0.19–0.28 a run measured; per-run cap US$1.00; US$30 a month for every API run (ADR-004); the domain, about R$40 a year (ADR-006) |
 | Domain | in use | `pedsletter.com.br` at registro.br, expires 2027-12-19; DNS on Cloudflare's Free plan; HTTPS with HSTS; `make domain-check` probes the redirects (PDL-81) |
 
 ## Waiting on Filipe
 
+- Deploy the schedule Worker, so the backup runs at 07:17 instead of 08:47 (`docs/operations.md`, "Deploy").
 - [PDL-83](https://github.com/FilipeOliveira94/pedsletter/issues/83) (`needs:filipe`): the clinical review starts the public release, only on Filipe's decision.
 - Milestone v0.6.0: close it after PDL-213's PR merges.
 
