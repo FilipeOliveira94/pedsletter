@@ -177,7 +177,7 @@ The filter is a row of 44 px category pills with counts, links to `/categorias/<
 
 ### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
 
-The calculator is the page: a surface card with 1.5rem fields (the unit inside each one), a full-width button and the result at 2.5rem in violet. Everything else is opt-in, in closed `<details>` rows. The "Não validada clinicamente" line shows once, muted, at 0.875rem (a label, not running text), under the card. Print shows the closed rows too. The switcher is a 15rem sticky pane on the left from 60rem, and a row of pills above the title below that.
+The calculator is the page: a surface card with 1.5rem fields (the unit inside each one), a full-width button and the result at 2.5rem in violet. Everything else is opt-in, in closed `<details>` rows. The "Não validada clinicamente" line shows once, muted, at 0.875rem (a label, not running text), under the card. Print shows the closed rows too. The switcher is a 15rem sticky pane on the left from 60rem, and below that one row of 44 px pills above the title. The row scrolls sideways and starts with the current calculator; an arrow over a fade at its right edge says there are more, and goes away at the end of the row.
 
 ## Do's and Don'ts
 
