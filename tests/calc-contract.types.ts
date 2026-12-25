@@ -3,6 +3,7 @@
 // refuse; if the contract ever accepts it, the directive is unused and lint
 // fails (ts2578). Nothing here runs.
 import { defineCalculator, type CaseFile, type NumericField, type OutputSpec, type Step } from "../src/calc/contract.ts";
+import { exact } from "../src/calc/exact.ts";
 import { evaluate } from "../src/calc/runtime.ts";
 import type { Unit } from "../src/calc/units.ts";
 import demoCases from "./fixtures/calc/demo/cases.json";
@@ -129,6 +130,10 @@ const plain = {
 // @ts-expect-error a plain object skipped defineCalculator's checks
 evaluate(plain, { peso: 70 });
 evaluate(typed, { peso: 70 });
+
+// The rounding correction takes only the decimals its unit tests cover (PDL-213).
+// @ts-expect-error neither 9 nor 11
+exact(1, 10);
 
 // The fixture's cases.json matches the cases contract.
 const cases: CaseFile = demoCases;
