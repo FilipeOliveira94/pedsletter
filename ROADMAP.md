@@ -49,6 +49,8 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-188](https://github.com/FilipeOliveira94/pedsletter/issues/188) | Number check: read a decimal with no leading zero | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-190](https://github.com/FilipeOliveira94/pedsletter/issues/190) | Feedback link shows twice under an item | community | fix | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-193](https://github.com/FilipeOliveira94/pedsletter/issues/193) | Dose mark: read a dose with no leading zero | content-rules | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-219](https://github.com/FilipeOliveira94/pedsletter/issues/219) | Link check: an FDA page that opens was dropped as 404 | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-220](https://github.com/FilipeOliveira94/pedsletter/issues/220) | Leave out pages that only list alerts or news | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## v0.6.0 More bedside calculators
 

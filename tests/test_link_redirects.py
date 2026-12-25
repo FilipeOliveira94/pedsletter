@@ -29,6 +29,10 @@ RENEWED = f"{SBP}/?acervo_download=1&post_id=64192&nonce=c7a8ee6fab&sbp_nonce_re
 MEMBERS = f"{SBP}/acervo/rinite-alergica-na-infancia-e-adolescencia"
 LOGIN = f"{SBP}/associados/login/?redirect_to=https%3A%2F%2Fwww.sbp.com.br%2F%3Facervo_download%3D1%26post_id%3D44033"
 PAGE = "https://www.who.int/news/x"
+# What fda.gov answered a GitHub runner on 2026-12-25, whatever the page: a redirect to a page that is itself a 404.
+FDA = "https://www.fda.gov/science-research/pediatrics/fda-pediatric-safety-communications"
+FDA_BLOCK = "https://www.fda.gov/apology_objects/abuse-detection-apology.html"
+FDA_NOTE = "www.fda.gov refused the script (block page, not verified)"
 
 TO_LOGIN = "page redirects to a login page"
 OFF_LIST = "page redirects outside the source list"
@@ -145,6 +149,61 @@ class PageRedirects(unittest.TestCase):
         self.assertEqual((why, asked), (None, [who, cdc]))
         self.assertEqual(note, "www.cdc.gov refused the script (403)")
         self.assertEqual(self.page(cdc, {cdc: ("302", who), who: "403"})[0], ("page answered 403", None))
+
+
+class RefusalPage(unittest.TestCase):
+    """PDL-219: fda.gov sends a GitHub runner to its block page, which answers 404 and read as a dead link."""
+
+    page = PageRedirects.page
+
+    def test_recorded_refusal_passes_named_and_the_block_page_is_not_fetched(self):
+        self.assertEqual(self.page(FDA, {FDA: ("302", FDA_BLOCK)}), ((None, FDA_NOTE), [FDA]))
+
+    def test_refusal_after_a_redirect_or_a_failed_try_counts(self):
+        self.assertEqual(self.page(PAGE, {PAGE: ("301", FDA), FDA: ("302", FDA_BLOCK)}),
+                         ((None, FDA_NOTE), [PAGE, FDA]))
+        self.assertEqual(self.page(FDA, {FDA: ["URLError", ("302", FDA_BLOCK)]}), ((None, FDA_NOTE), [FDA, FDA]))
+
+    def test_fda_own_404_drops_after_one_retry(self):
+        self.assertEqual(self.page(FDA, {FDA: "404"}), (("page answered 404", None), [FDA, FDA]))
+        self.assertEqual(self.page(FDA, {FDA: ["404", "200"]}), (PASSES, [FDA, FDA]))
+
+    def test_block_page_as_the_item_drops(self):
+        self.assertEqual(self.page(FDA_BLOCK, {FDA_BLOCK: "404"})[0], ("page answered 404", None))
+
+    def test_another_host_sending_to_the_block_page_drops(self):
+        for url in (PAGE, "https://www.cdc.gov/x", "https://fda.gov/x", "https://www.accessdata.fda.gov/x"):
+            with self.subTest(url):
+                self.assertEqual(self.page(url, {url: ("302", FDA_BLOCK), FDA_BLOCK: "404"}),
+                                 (("page answered 404", None), [url, FDA_BLOCK] * 2))
+
+    def test_any_other_target_from_fda_is_judged_as_before(self):
+        followed = [FDA_BLOCK + "?x=1", FDA_BLOCK + "/", FDA_BLOCK.replace("www.", ""),
+                    FDA_BLOCK.replace("abuse-detection-apology", "other"), FDA_BLOCK.replace("apology_objects", "x"),
+                    FDA_BLOCK.replace("www.fda.gov", "www.who.int")]
+        for target in followed:
+            with self.subTest(target):
+                self.assertEqual(self.page(FDA, {FDA: ("302", target), target: "404"}),
+                                 (("page answered 404", None), [FDA, target] * 2))
+        for target in (FDA_BLOCK.replace("https", "http"), FDA_BLOCK.replace("fda.gov", "fda.gov.example"),
+                       FDA_BLOCK.replace("https://", "https://user@"), FDA_BLOCK.replace(".gov/", ".gov:8443/")):
+            with self.subTest(target):
+                self.assertEqual(self.page(FDA, {FDA: ("302", target)}), ((OFF_LIST, None), [FDA]))
+
+    def test_404_still_drops_on_every_host_that_refuses_scripts_and_elsewhere(self):
+        hosts = lk.Links(SOURCES, answer=FakeWeb({}), fetch=no_fetch).cfg["refusesScripts"]
+        self.assertTrue(hosts)
+        for host in [*hosts, "www.who.int", "www.sbp.com.br"]:
+            with self.subTest(host):
+                url = f"https://{host}/x"
+                self.assertEqual(self.page(url, {url: "404"}), (("page answered 404", None), [url, url]))
+
+    def test_real_answer_of_the_block_becomes_the_target(self):
+        headers = email.message.Message()
+        headers["Location"] = FDA_BLOCK
+        with mock.patch.object(collect, "_open", side_effect=urllib.error.HTTPError(FDA, 302, "x", headers, None)) as got:
+            self.assertEqual(lk.Links(SOURCES, fetch=no_fetch).page(FDA), (None, FDA_NOTE))
+        self.assertEqual(got.call_count, 1)
 
 
 class HttpAnswer(unittest.TestCase):
