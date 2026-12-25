@@ -1,0 +1,67 @@
+---
+import casos from "../../calc/tfg-schwartz/cases.json";
+import tfg from "../../calc/tfg-schwartz/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={tfg}
+  cases={casos}
+  exemplo="Criança de 117 cm, creatinina de 0,69 mg/dL"
+>
+  <Fragment slot="uso">
+    <p>
+      Digite a altura em centímetros e a creatinina sérica em mg/dL e toque em Calcular. A página mostra a taxa de
+      filtração glomerular (TFG) estimada pela fórmula de Schwartz de 2009, para crianças e adolescentes de 1 a 16 anos.
+    </p>
+    <p>Se o laudo traz a creatinina em µmol/L, divida o valor por 88,4 para ter mg/dL.</p>
+    <p>
+      Confira com o laboratório se a creatinina é rastreável ao padrão IDMS (espectrometria de massa com diluição
+      isotópica), de preferência por método enzimático.
+    </p>
+  </Fragment>
+  <Fragment slot="formula">
+    <p>TFG estimada = 0,413 × altura (cm) ÷ creatinina sérica (mg/dL), em mL/min/1,73 m².</p>
+    <p>
+      É a versão de 2009, chamada “bedside” ou atualizada. A fórmula original, de 1976, usa outras constantes, conforme a
+      idade e o sexo, para a creatinina dosada pelo método de Jaffe. As constantes de uma versão não servem para a
+      creatinina da outra.
+    </p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>
+        O estudo incluiu crianças e adolescentes de 1 a 16 anos com doença renal crônica. Para menores de 1 ano, a
+        Sociedade Brasileira de Pediatria (SBP) cita outras constantes, ainda sem validação; esta página não as usa.
+      </li>
+      <li>
+        Os autores consideram a fórmula útil para TFG de 15 a 75 mL/min/1,73 m² e não a testaram em crianças com função
+        renal mais alta. Fora dessa faixa, a página avisa junto do resultado.
+      </li>
+      <li>
+        A constante 0,413 veio de creatinina por método enzimático, rastreável a IDMS. O método de Jaffe sem essa
+        rastreabilidade costuma dar creatinina mais alta, e a TFG calculada aqui sairia baixa demais.
+      </li>
+      <li>A creatinina precisa estar estável. Na lesão renal aguda, a estimativa pode errar muito.</li>
+      <li>
+        A creatinina também depende da massa muscular e da alimentação. Com massa muscular muito baixa ou muito alta, a
+        estimativa é menos exata.
+      </li>
+      <li>
+        O instituto americano de doenças renais (NIDDK) prefere a equação CKiD U25 e reserva esta fórmula para
+        estimativas rápidas.
+      </li>
+      <li>
+        A calculadora aceita altura de 60 a 210 cm e pede confirmação abaixo de 82 cm, porque a criança pode ter menos de
+        1 ano, e acima de 190 cm. Aceita creatinina de 0,1 a 8,7 mg/dL e pede confirmação abaixo de 0,2 e acima de 1,8.
+      </li>
+      <li>A página mostra só o número, sem estágio de doença renal, e não orienta ajuste de dose de medicamentos.</li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import { mountCalculator } from "../../calc/mount.ts";
+  import tfg from "../../calc/tfg-schwartz/definition.ts";
+  mountCalculator(tfg);
+</script>

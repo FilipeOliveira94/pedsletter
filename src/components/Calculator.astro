@@ -124,6 +124,8 @@ const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.
     font-family: var(--sans);
     font-size: 1rem;
     line-height: 1.5;
+    /* The field columns and the result size follow the calculator's own width. */
+    container-type: inline-size;
   }
   .calc-aviso {
     margin: 0 0 1rem;
@@ -132,20 +134,53 @@ const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.
     display: none;
   }
   .calc-campos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 1rem;
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
+  /* Fields side by side share the rows of label, input and message, so their
+     inputs line up when a label or a message takes more lines (PDL-70). */
   .calc-campo {
-    flex: 1 1 8rem;
+    display: grid;
+    grid-row: span 3;
+    grid-template: subgrid / minmax(0, 1fr);
+    align-content: start;
+    margin-bottom: 1rem;
+  }
+  .calc-campo[hidden] {
+    display: none;
+  }
+  .calc-campo label {
+    align-self: end;
   }
   .calc-escolha {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+  }
+  /* As many columns as fields shown, each at least 8rem wide; the choice and the
+     button take the whole row. In two columns, a third field takes its own row. */
+  @container (min-width: 17rem) {
+    .calc-campos:has(> :nth-child(2 of .calc-campo:not(.calc-escolha, [hidden]))) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 17rem) and (max-width: 25.99rem) {
+    .calc-campo:nth-child(3 of .calc-campo:not(.calc-escolha, [hidden])):nth-last-child(1 of .calc-campo:not([hidden])) {
+      grid-column: 1 / -1;
+    }
+  }
+  @container (min-width: 26rem) {
+    .calc-campos:has(> :nth-child(3 of .calc-campo:not(.calc-escolha, [hidden]))):not(:has(> :nth-child(4 of .calc-campo:not(.calc-escolha, [hidden])))) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 35rem) {
+    .calc-campos:has(> :nth-child(4 of .calc-campo:not(.calc-escolha, [hidden]))) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .calc-escolha select {
     width: 100%;
@@ -218,7 +253,7 @@ const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.
     cursor: pointer;
   }
   .calc-campos > .calc-botao {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
   }
   .calc-botao:disabled {
     opacity: 0.6;
@@ -252,7 +287,8 @@ const active = activeFields(def, Object.fromEntries(choices.map((c) => [c.id, c.
   .calc-resultado :global(dd) {
     margin: 0 0 0.5rem;
     color: var(--destaque);
-    font-size: 2.5rem;
+    /* Shrinks so that the longest result, "859 mL/min/1,73 m²", keeps to one line. */
+    font-size: min(2.5rem, 10.2cqi);
     font-weight: 600;
     line-height: 1.15;
   }

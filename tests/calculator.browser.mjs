@@ -92,6 +92,18 @@ const REAL = [
       "Perda de peso = diferença × 100 ÷ peso de nascimento: 10,00 %",
     ],
   },
+  {
+    id: "tfg-schwartz",
+    title: "TFG estimada (Schwartz, 1 a 16 anos)",
+    fields: [
+      ["altura", "Altura", "117", "cm"],
+      ["creatinina", "Creatinina sérica (rastreável a IDMS)", "0,69", "mg/dL"],
+    ],
+    outputs: ["70 mL/min/1,73 m²"],
+    steps: ["TFG estimada = 0,413 × 117 cm ÷ 0,69 mg/dL: 70 mL/min/1,73 m²"],
+    // The creatinine unit, a lab concentration and not a dose (PDL-70).
+    volumes: /mg\/dL/g,
+  },
 ];
 /** The target height page (PDL-69): the child's sex and two heights, so it has its own tests below. */
 const ALVO = { id: "altura-alvo", title: "Altura-alvo" };
@@ -1418,6 +1430,130 @@ describe("the real calculators, from the production build (PDL-61)", () => {
       assert.ok(text.includes(sentence), sentence);
     }
   });
+
+  // PDL-70: the unit trap and the alerts of the estimated GFR page.
+  const GFR = "tfg-schwartz";
+  const IN_UMOL = "Se o laudo está em µmol/L, divida o valor por 88,4 para ter mg/dL.";
+  const UNDER_1 = "Com esta altura, a criança pode ter menos de 1 ano. A fórmula não vale para menores de 1 ano.";
+  const OUT_OF_RANGE = "Os autores consideram a fórmula útil de 15 a 75 mL/min/1,73 m². Este resultado está fora dessa faixa.";
+  // A repeated announcement ends in a space of its own, so it is read again.
+  const typedGfr = (page, altura, creatinina) => typedIn(page, [["altura", altura], ["creatinina", creatinina]]);
+  const spoken = async (page) => (await root$(page, GFR).locator('[data-role="status"]').textContent()).trimEnd();
+
+  for (const colorScheme of ["light", "dark"]) {
+    test(`${GFR}: a creatinine in µmol/L or a height in metres gives no result and says why (${colorScheme})`, async () => {
+      const ctx = await open(GFR, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(GFR));
+      const { page } = ctx;
+      for (const umol of ["61", "18", "8,8"]) {
+        await typedGfr(page, "117", umol);
+        assert.deepEqual([await hidden(page, GFR, "result"), await hidden(page, GFR, "confirm")], [true, true], umol);
+        assert.equal(await message(page, GFR, "creatinina"), `Acima do máximo aceito (8,7 mg/dL). ${IN_UMOL}`);
+        assert.equal(await spoken(page), `1 campo precisa de correção. ${IN_UMOL}`);
+      }
+      assert.deepEqual(await axe(page), []);
+      await typedGfr(page, "1,17", "0,69");
+      assert.equal(await hidden(page, GFR, "result"), true);
+      assert.match(await message(page, GFR, "altura"), /^Abaixo do mínimo aceito \(60 cm\)\. Digite a altura em centímetros/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+
+    test(`${GFR}: the range line shows only outside 15 to 75, and a low height asks first (${colorScheme})`, async () => {
+      const ctx = await open(GFR, { colorScheme, viewport: { width: 360, height: 740 } }, realUrl(GFR));
+      const { page } = ctx;
+      for (const [altura, creatinina, output, notes] of [
+        ["117", "0,69", "70", []],
+        ["117", "0,64", "76", [OUT_OF_RANGE]], // no confirmation: the line comes from the result alone
+        ["165", "0,6", "114", [OUT_OF_RANGE]],
+      ]) {
+        await typedGfr(page, altura, creatinina);
+        assert.equal(await hidden(page, GFR, "confirm"), true);
+        assert.deepEqual(await texts(page, GFR, "outputs"), [`${output} mL/min/1,73 m²`]);
+        assert.deepEqual(await texts(page, GFR, "notes"), notes);
+        assert.equal(await spoken(page), [`Resultado: TFG estimada ${output} mL/min/1,73 m².`, ...notes].join(" "));
+        assert.deepEqual(await axe(page), []);
+      }
+      assert.equal(await root$(page, GFR).locator('[data-role="notes"] li').isVisible(), true);
+      await typedGfr(page, "81", "0,3");
+      assert.equal(await hidden(page, GFR, "result"), true);
+      assert.deepEqual(await texts(page, GFR, "warnings"), [`Altura: 81 cm está fora da faixa usual (82 cm a 190 cm). Confira o valor. ${UNDER_1}`]);
+      assert.deepEqual(await axe(page), []);
+      await page.keyboard.press("Enter");
+      assert.deepEqual(await texts(page, GFR, "notes"), [OUT_OF_RANGE, UNDER_1]);
+      // Editing a value clears the result and its notes.
+      await typeIn(page, "creatinina", "0,4");
+      assert.deepEqual([await hidden(page, GFR, "result"), await texts(page, GFR, "notes")], [true, []]);
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
+
+  test(`${GFR}: the page names the version, the assay, the ages and the range, and gives no stage or dose advice`, () => {
+    const html = readFileSync(join(prod, "calculadoras", GFR, "index.html"), "utf8");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const s of ["É a versão de 2009", "rastreável a IDMS", "de 1 a 16 anos", "de 15 a 75 mL/min/1,73 m²", "não orienta ajuste de dose de medicamentos", IN_UMOL.slice(-25)]) {
+      assert.ok(text.includes(s), s);
+    }
+    assert.doesNotMatch(text, /\bG[1-5][ab]?\b|estágio [1-5]|TFG (?:baixa|normal|reduzida)\b(?! demais)/i);
+  });
+
+  test(`${GFR}: no typed value leaves the browser or survives a reload`, async () => {
+    const ctx = await openPrivate(realUrl(GFR));
+    const { page } = ctx;
+    await typedGfr(page, A, LOW_A); // an unusual creatinine: asks for confirmation
+    assert.equal(await hidden(page, GFR, "confirm"), false);
+    await page.keyboard.press("Enter");
+    assert.equal(await hidden(page, GFR, "result"), false);
+    assert.deepEqual(await privacyReport(ctx), CLEAN);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(await Promise.all(["altura", "creatinina"].map((f) => field(page, f).inputValue())), ["", ""]);
+    const report = await privacyReport({ ...ctx, start: { ...ctx.start, requests: ctx.requests.length } });
+    assert.deepEqual(report, CLEAN);
+    await ctx.context.close();
+  });
+
+  test("on every calculator the fields fill the form's width, on a phone and on a desktop", async () => {
+    for (const { id } of PAGES) for (const width of [360, 1280]) {
+      const ctx = await open(id, { viewport: { width, height: 740 } }, realUrl(id));
+      const edges = await root$(ctx.page, id).evaluate((root) => {
+        const box = (n) => n.getBoundingClientRect();
+        const fields = [...root.querySelectorAll(".calc-campo:not(.calc-escolha, [hidden]) input")].map(box);
+        const form = box(root.querySelector("fieldset"));
+        return [Math.min(...fields.map((f) => f.left)) - form.left, form.right - fields.at(-1).right];
+      });
+      assert.ok(edges.every((e) => Math.abs(e) < 0.5), `${id}, ${width} px: ${edges}`);
+      await ctx.context.close();
+    }
+  });
+
+  for (const width of [320, 360, 390, 1280]) {
+    test(`${GFR}: the inputs line up, with or without a message, and the result stays on one line (${width} px)`, async () => {
+      const ctx = await open(GFR, { viewport: { width, height: 740 } }, realUrl(GFR));
+      const { page } = ctx;
+      const boxes = () => Promise.all(["altura", "creatinina"].map((f) => field(page, f).boundingBox()));
+      const aligned = async (when) => {
+        const [a, c] = await boxes();
+        // At 320 px each field has its own row.
+        if (width === 320) assert.ok(a.y + a.height <= c.y && a.width === c.width, when);
+        else assert.ok(Math.abs(a.y - c.y) < 0.5 && Math.abs(a.width - c.width) < 0.5, `${when}: ${a.y} and ${c.y}`);
+      };
+      await aligned("empty");
+      await typedGfr(page, "117", "61");
+      await aligned("message on creatinine");
+      await typedGfr(page, "1,17", "0,69");
+      await aligned("message on height");
+      await typedGfr(page, "208", "0,1"); // 859, as wide as a result gets
+      await page.keyboard.press("Enter");
+      assert.deepEqual(await texts(page, GFR, "outputs"), ["859 mL/min/1,73 m²"]);
+      const [height, line] = await root$(page, GFR).locator('[data-role="outputs"] dd').evaluate((n) => [n.offsetHeight, parseFloat(getComputedStyle(n).lineHeight)]);
+      assert.ok(height < 1.5 * line, `${height} px high, lines of ${line} px`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await checkClean(ctx);
+      await ctx.context.close();
+    });
+  }
 
   // PDL-172: the choice of formula on the production page.
   const scUrl = () => realUrl("superficie-corporal");

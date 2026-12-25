@@ -1,0 +1,93 @@
+{
+  "calculator": "tfg-schwartz",
+  "references": [
+    {
+      "id": "kondou-2026",
+      "citation": "Kondou A, Siolos P, Sotiriou G, et al. Setmelanotide response variability in two genetically confirmed pediatric kidney transplant recipients with Bardet-Biedl syndrome. Int J Mol Sci. 2026;27(17):7740.",
+      "url": "https://doi.org/10.3390/ijms27177740",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "machnia-2026",
+      "citation": "Machnia M, Blomberg A, Wilkowski J, et al. Septic shock-like presentation with disseminated intravascular coagulation and distal digital necrosis in a child with suspected Kawasaki disease: a case report. J Clin Med. 2026;15(23):9267.",
+      "url": "https://doi.org/10.3390/jcm15239267",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "acsinte-2026",
+      "citation": "Acsinte BC, Grierosu IC, Jalloul W, et al. From ureteropelvic junction obstruction to giant hydronephrosis: molecular imaging and multimodal assessment of residual renal function in a paediatric case. J Clin Med. 2026;15(23):9361.",
+      "url": "https://doi.org/10.3390/jcm15239361",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "skrzypczyk-2021",
+      "citation": "Skrzypczyk P, Ofiara A, Zacharzewska A, Pańczyk-Tomaszewska M. Acute post-streptococcal glomerulonephritis – immune-mediated acute kidney injury – case report and literature review. Cent Eur J Immunol. 2021;46(4):516-523.",
+      "url": "https://doi.org/10.5114/ceji.2021.112244",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "margabandhu-2019",
+      "citation": "Margabandhu S, Doshi M. Familial hypomagnesemia, hypercalciuria and nephrocalcinosis with novel mutation. Indian J Nephrol. 2019;29(1):57-61.",
+      "url": "https://doi.org/10.4103/ijn.IJN_323_17",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Criança de 117 cm, creatinina de 0,69 mg/dL",
+      "reference": "kondou-2026",
+      "location": "Tabela 1, paciente 2, valor final (seção 3.2: \"bedside Schwartz equation\")",
+      "inputs": { "altura": 117, "creatinina": 0.69 },
+      "expected": { "tfg": 70.0 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Criança de 117 cm, creatinina de 0,64 mg/dL",
+      "reference": "kondou-2026",
+      "location": "Tabela 1, paciente 2, valor inicial (seção 3.2: \"bedside Schwartz equation\")",
+      "inputs": { "altura": 117, "creatinina": 0.64 },
+      "expected": { "tfg": 75.5 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Criança de 135,5 cm, creatinina de 0,87 mg/dL",
+      "reference": "machnia-2026",
+      "location": "Seção 2.10, que imprime a fórmula 0,413 × altura ÷ creatinina",
+      "inputs": { "altura": 135.5, "creatinina": 0.87 },
+      "expected": { "tfg": 64.3 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Adolescente de 165 cm, creatinina de 0,60 mg/dL",
+      "reference": "acsinte-2026",
+      "location": "Seção 2.1, \"2009 bedside Schwartz equation\"",
+      "inputs": { "altura": 165, "creatinina": 0.6 },
+      "expected": { "tfg": 113.6 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Criança de 117 cm, creatinina de 4,3 mg/dL",
+      "reference": "skrzypczyk-2021",
+      "location": "Relato de caso, \"Schwartz formula\", com citação do artigo de 2009",
+      "inputs": { "altura": 117, "creatinina": 4.3 },
+      "expected": { "tfg": 11.2 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Criança de 132 cm, creatinina de 1,2 mg/dL",
+      "reference": "margabandhu-2019",
+      "location": "Tabela 1, irmão 1, \"Schwartz formula\", sem dizer a versão",
+      "inputs": { "altura": 132, "creatinina": 1.2 },
+      "expected": { "tfg": 45.4 },
+      "tolerance": { "tfg": 0.05 }
+    },
+    {
+      "description": "Criança de 85 cm, creatinina de 0,3 mg/dL",
+      "reference": "margabandhu-2019",
+      "location": "Tabela 1, irmão 2, \"Schwartz formula\", sem dizer a versão",
+      "inputs": { "altura": 85, "creatinina": 0.3 },
+      "expected": { "tfg": 117 },
+      "tolerance": { "tfg": 0.5 }
+    }
+  ]
+}
