@@ -207,13 +207,13 @@ class Schedule(unittest.TestCase):
         # Worker is the only schedule.
         self.assertEqual(set(triggers(self.gen)), {"workflow_dispatch"})
 
-    def test_two_crons_monday_wednesday_friday_morning_then_a_backup_2_to_3_hours_later(self):
+    def test_two_crons_monday_wednesday_friday_morning_then_a_backup_1_to_3_hours_later(self):
         crons = self.worker["triggers"]["crons"]
         self.assertEqual(len(crons), 2)
         (first, d1), (second, d2) = sorted(self.minutes(c) for c in crons)
         self.assertEqual((d1, d2), ("MON,WED,FRI", "MON,WED,FRI"))
         self.assertTrue(9 * 60 <= first < 15 * 60, crons)  # 06:00 to 11:59 in Brasília (UTC-3)
-        self.assertTrue(120 <= second - first <= 180, crons)
+        self.assertTrue(60 <= second - first <= 180, crons)
 
     def test_one_run_at_a_time_and_every_job_has_a_timeout(self):
         self.assertEqual(self.gen["concurrency"], {"group": "generate", "cancel-in-progress": False})

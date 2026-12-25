@@ -93,7 +93,7 @@ test("the scheduled handler dispatches through the global fetch and fails the cr
     await worker.scheduled({ cron: "17 9 * * MON,WED,FRI" }, ENV, {});
     assert.equal(globalThis.fetch.calls.length, 1);
     globalThis.fetch = fakeFetch(401, '{"message":"Bad credentials"}');
-    await assert.rejects(worker.scheduled({ cron: "47 11 * * MON,WED,FRI" }, ENV, {}), /HTTP 401/);
+    await assert.rejects(worker.scheduled({ cron: "17 10 * * MON,WED,FRI" }, ENV, {}), /HTTP 401/);
   } finally {
     globalThis.fetch = saved;
   }
