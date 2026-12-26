@@ -45,8 +45,8 @@ const MAX_CONSULTA = 200;
 
 const normalizar = (texto: string): string => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The words of a text: letters and digits, without accents, in lower case. */
-export const palavras = (texto: string): string[] => normalizar(texto).match(/[\p{L}\p{N}]+/gu) ?? [];
+/** The words of a text: letters and digits, without accents, in lower case. "5mg" is "5" and "mg", as "5 mg" is. */
+export const palavras = (texto: string): string[] => normalizar(texto).match(/(?<![\p{L}\p{N}])\p{N}+(?=\p{L})|[\p{L}\p{N}]+/gu) ?? [];
 
 /** Letters and digits of a query, which decide whether a search starts. */
 export const contarLetras = (consulta: string): number => palavras(consulta).join("").length;
@@ -109,10 +109,10 @@ export function lerIndice(bruto: unknown): ItemBusca[] {
 /** The item in its edition; the edition's page when no body section matched it. */
 export const enderecoItem = (i: Pick<ItemBusca, "edicao" | "n">): string => `/edicoes/${i.edicao}/${i.n ? `#${itemId(i.n)}` : ""}`;
 
-// What a word of the item may start with to match a query word (already without
-// accents): the word's singular and plural, and either gender for a long one.
+// The other forms of a query word (already without accents) that a word of the
+// item may start with: its singular and plural, and either gender for a long one.
 function inicios(p: string): string[] {
-  if (p.length < 4) return [p];
+  if (p.length < 4) return [];
   let m = /^(.+)(?:ao|oes)$/.exec(p);
   if (m?.[1]) {
     // "infecção" also finds "infeccioso"; a short stem ("vis-ão") would find "visita".
@@ -136,8 +136,9 @@ export function buscar(indice: readonly ItemBusca[], consulta: string): ItemBusc
   // A number must be whole ("15" is not "150"); a word may be cut short.
   const testes = [...new Set(palavras(consulta.slice(0, MAX_CONSULTA)))].map((p) => {
     if (/^\d+$/.test(p)) return (w: string) => w === p;
-    const comeco = inicios(p);
-    return (w: string) => comeco.some((c) => w.startsWith(c));
+    const formas = inicios(p);
+    // A form cut below 4 letters ("dias" to "dia") must be the whole word, or it would find "diagnóstico".
+    return (w: string) => w.startsWith(p) || formas.some((f) => (f.length < 4 ? w === f : w.startsWith(f)));
   });
   if (testes.length === 0) return [];
   return indice

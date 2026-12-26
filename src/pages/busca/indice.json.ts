@@ -12,7 +12,8 @@ export const GET: APIRoute = async () => {
   const edicoes = await Promise.all(
     publicadas.map(async (e) => {
       const { itensCorpo, textosBusca } = (await render(e)).remarkPluginFrontmatter;
-      return { id: e.id, ...e.data, itens: lerItensCorpo(itensCorpo), textos: (textosBusca ?? {}) as Record<string, string> };
+      if (!textosBusca) throw new Error(`${e.id}: no search text; is searchText in astro.config.mjs?`);
+      return { id: e.id, ...e.data, itens: lerItensCorpo(itensCorpo), textos: textosBusca as Record<string, string> };
     }),
   );
   return new Response(JSON.stringify(montarIndice(edicoes, { dose: DOSE, doseAviso })), {

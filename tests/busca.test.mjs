@@ -132,7 +132,7 @@ test("everyday words match across plural, ending, accent and capitals", () => {
   }
   for (const [texto, consulta] of [
     ["Infecção", "infeccao"], ["infeccao", "infecção"], ["ANVISA", "anvisa"], ["asma", "ASMA"], ["recém-nascido", "recem nascido"], ["recém-nascidos", "recém-nascido"],
-    ["GLP-1", "glp-1"], ["vitamina D", "vitamina d"], ["Covid-19", "covid 19"], ["bronquiolite", "bronqui"], ["H5N1", "h5n1"], ["a\u0301cido", "ácido"],
+    ["GLP-1", "glp-1"], ["vitamina D", "vitamina d"], ["Covid-19", "covid 19"], ["5 mg", "5mg"], ["5mg", "5 mg"], ["um dia", "dias"], ["um bem", "bens"], ["três", "tres"], ["prescrição", "pres"], ["bronquiolite", "bronqui"], ["H5N1", "h5n1"], ["a\u0301cido", "ácido"],
   ]) {
     assert.ok(acha(`Texto ${texto}.`, consulta), `${consulta} finds ${texto}`);
   }
@@ -141,7 +141,8 @@ test("everyday words match across plural, ending, accent and capitals", () => {
 test("words that must not match", () => {
   for (const [texto, consulta] of [
     ["meningite", "menina"], ["receptor", "recém"], ["malária", "mais"], ["visita", "visão"], ["150 crianças", "15"], ["2026", "20"],
-    ["asma", "asmma"], ["vacina", "acina"], ["criança com febre", "criança asma"],
+    ["asma", "asmma"], ["vacina", "acina"],
+    ["transversal", "três"], ["treinamento", "três"], ["primeiro", "pres"], ["diagnóstico", "dias"], ["mesmo", "meses"], ["dormir", "dores"], ["50 mg", "5mg"], ["criança com febre", "criança asma"],
   ]) {
     assert.ok(!acha(`Texto ${texto}.`, consulta), `${consulta} does not find ${texto}`);
   }
