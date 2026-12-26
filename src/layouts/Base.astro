@@ -1,4 +1,5 @@
 ---
+import Busca from "../components/Busca.astro";
 import Marca from "../components/Marca.astro";
 import Tema from "../components/Tema.astro";
 import { avisos, feed, indexacao, indexavel, nav, og, pedidos, site } from "../config/site";
@@ -13,9 +14,12 @@ interface Props {
   // pages in indexing.json. Every other page (withdrawn editions, 404,
   // calculators, test pages) stays noindex without passing anything.
   indexar?: boolean;
+  // The search popup and its script (PDL-93). A calculator page turns it off:
+  // its policy allows no connection, so there the icon only links to /busca/.
+  buscaPopup?: boolean;
 }
 
-const { title, description = og.description, type = "website", indexar = false } = Astro.props;
+const { title, description = og.description, type = "website", indexar = false, buscaPopup = true } = Astro.props;
 const robots = indexavel && indexar ? indexacao.robots : "noindex, nofollow";
 const pageTitle = title ? `${title} · ${site.title}` : site.title;
 const base = feed.siteUrl.replace(/\/+$/, "");
@@ -54,6 +58,7 @@ const ogImage = `${base}/${og.image}`;
       <div class="capa-in">
         <div class="barra">
           <a class="marca" href="/" aria-label={`${site.title}, início`}><Marca /></a>
+          <Busca popup={buscaPopup} />
           <Tema />
           <nav class="principal" aria-label="Principal">
             <ul>

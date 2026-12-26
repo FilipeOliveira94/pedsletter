@@ -94,7 +94,7 @@ The source of truth is `src/styles/site.css`; this file explains it. Product fac
 - One palette, light and dark, following the system setting until the reader picks a theme in the header. Dark tokens sit under `prefers-color-scheme` and again under `:root[data-theme="dark"]`, which `public/tema.js` sets; a test keeps the two identical. Print is always light.
 - Four item categories, each with a shape, a label and a colour. Shape and label carry the meaning; colour only reinforces it.
 - Reading first: running text at 17 px in Literata, lines of at most 68 characters, sizes in rem so the browser's font size and zoom scale everything.
-- No third-party request: fonts are self-hosted. Reading an edition is HTML and CSS (anchors and `:target`) and works without JavaScript; the site's own small scripts add the theme switch, the share icons and the calculators (ADR-0008).
+- No third-party request: fonts are self-hosted. Reading an edition is HTML and CSS (anchors and `:target`) and works without JavaScript; the site's own small scripts add the theme switch, the search, the share icons and the calculators (ADR-0008).
 
 ## Colors
 
@@ -116,7 +116,7 @@ The base is a violet ink and accent family supplied by Filipe. WCAG AA is checke
 ### Neutral
 
 - **Ground / surface / ink / muted / hairline:** `#ffffff` / `#f6f3fb` / `#241a3d` / `#5e5470` / `#e2d8f6`; dark `#120b20` / `#1a1229` / `#f1ecfa` / `#b3a8c9` / `#2b1e4a`.
-- **Focus:** a 3 px ring in `#f0377f` (dark `#ff6fa6`), the colour of the wordmark's plotted point. The theme switch uses the cover's text colour instead, because the pink reads at 2.2:1 on the light cover.
+- **Focus:** a 3 px ring in `#f0377f` (dark `#ff6fa6`), the colour of the wordmark's plotted point. The theme switch and the search icon use the cover's text colour instead, because the pink reads at 2.2:1 on the light cover.
 - **Cover track:** `#46209a` (dark `#1a1131`), the recessed track of the theme switch.
 
 ### Named Rules
@@ -154,6 +154,10 @@ Pills (`999px`) for category marks and counts, 10 px cards on the home page, 8 p
 ### Theme switch (`Tema.astro`)
 
 Three buttons on one pill track, at the right of the wordmark: light, system, dark. The glyphs are one disc drawn three ways (with rays, half filled, as a crescent), so the middle one reads as "both". A thumb in the cover's muted colour sits under the chosen one and slides on a change (220 ms, off under reduced motion). Each target is 44 px and has a name and a tooltip ("Tema claro", "Tema do sistema", "Tema escuro"). It is hidden without JavaScript and in print.
+
+### Search (`Busca.astro`, `src/lib/busca-caixa.ts`)
+
+A magnifier in the cover's text colour, 44 px, at the left of the theme switch on every page. It opens a bar near the top of the screen (40rem at most, 12 px from the edges on a phone) that drops in while the page behind fades under a violet-black veil at 60% (200 ms, off under reduced motion). The field has the focus, and the ring goes around the whole bar. Under it: the number of items, then rows of badge, title, date and source; with nothing to list, links to the four categories. Esc, the X or a tap on the veil closes it. The icon is a link to `/busca/`: without JavaScript that page shows the category filter, and from a calculator it opens with the bar. Below 22.4rem the wordmark shrinks so it, the icon and the theme switch stay on one line. Not printed.
 
 ### Share icons (`src/markdown/share-buttons.ts`)
 

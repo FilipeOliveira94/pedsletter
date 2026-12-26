@@ -87,13 +87,17 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   a title, a link under `siteUrl` to a page in the build, a matching guid and a description holding
   the AI notice, where every dose from `dose-patterns.json` in the title or the
   description is followed by its mark. Its `X-Robots-Tag` comes from the `/*`
-  rule (switch off) or its own rule (switch on).
+  rule (switch off) or its own rule (switch on);
+- the search index (PDL-93) exists at the path in `src/config/search.json` and
+  holds exactly the published editions of the build (the pages with an edition
+  body), never a withdrawn one; each item names a section of its edition's page
+  (0 when none matched it), and every dose in a title is followed by its mark.
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
 from `src/config/feed.json` and `src/config/dose-patterns.json`, the
 link-preview rules from `src/config/og.json`, the switch and its rules from
-`src/config/indexing.json`, the feedback form from `src/config/feedback.json`,
+`src/config/indexing.json`, the search index path from `src/config/search.json`, the feedback form from `src/config/feedback.json`,
 the requests form from `src/config/requests.json` and the sources from `src/config/sources.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
@@ -237,6 +241,8 @@ class Rules:
     requests_url: str = ""
     # The sources page (PDL-159); None skips that check.
     sources: SourceRules | None = None
+    # The search index under dist/ (PDL-93); "" skips that check.
+    search_index: str = ""
     # Reader comments (PDL-160); None skips that check.
     comments: CommentRules | None = None
     # `_headers` patterns that may detach the /* CSP for the calculator policy (PDL-57).
@@ -277,6 +283,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         requests = json.loads((config_dir / "requests.json").read_text(encoding="utf-8"))
         sources = json.loads((config_dir / "sources.json").read_text(encoding="utf-8"))
         comments = json.loads((config_dir / "comments.json").read_text(encoding="utf-8"))
+        search = json.loads((config_dir / "search.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         if not isinstance(indexing["indexavel"], bool):
@@ -300,6 +307,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
                                    tuple(str(t) for t in feedback["assuntos"].values()),
                                    str(feedback["assuntos"]["fonte"])),
             requests_url=str(requests["formUrl"]),
+            search_index=str(search["index"]),
             sources=SourceRules(str(paths["sourcesPage"]), source_entries(sources)),
             comments=CommentRules(normalize(str(comments["nota"])), frozenset(
                 normalize(t) for t in (comments["rotulo"], *(comments["rotuloMedico"].replace("{uf}", uf)
@@ -326,6 +334,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         raise SetupError("feedback.json needs a public /viewform formUrl, distinct entry IDs for each field and the topics")
     if not FORM_URL.fullmatch(rules.requests_url) or (fb and rules.requests_url == fb.form_url):
         raise SetupError("requests.json needs a public /viewform formUrl of its own")
+    if not rules.search_index.strip("/"):
+        raise SetupError("search.json needs an index path")
     check_calc_paths(rules)
     return rules
 
@@ -1101,6 +1111,40 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
     return out
 
 
+def check_search(dist: Path, rules: Rules) -> list[Finding]:
+    """The search index (PDL-93): the published editions and their items, no withdrawn one."""
+    rel = rules.search_index
+    if not rel:
+        return []
+    if not (dist / rel).is_file():
+        return [Finding(rel, "search index missing")]
+    published: dict[str, list[str]] = {}
+    for path in sorted((dist / "edicoes").glob("*/index.html")):
+        parser = PageParser(rules.ai_notice_body_class)
+        parser.feed(path.read_text(encoding="utf-8"))
+        if parser.text_before_body is not None:
+            published[path.parent.name] = parser.items
+    out: list[Finding] = []
+    seen: list[str] = []
+    try:
+        for edition in json.loads((dist / rel).read_text(encoding="utf-8"))["edicoes"]:
+            name = str(edition["id"])
+            seen.append(name)
+            if name not in published:
+                out.append(Finding(rel, f"edition {name!r} has no published page in the build"))
+                continue
+            for n, _category, _source, title, _words in edition["itens"]:
+                if n != 0 and f"Item-{n}" not in published[name]:
+                    out.append(Finding(rel, f"edition {name!r}: item {n!r} is not a section of its page"))
+                if unmarked := unmarked_doses(normalize(title), rules):
+                    out.append(Finding(rel, f"edition {name!r}: title: {unmarked} dose(s) without the mark"))
+    except (ValueError, KeyError, TypeError) as exc:
+        return [Finding(rel, f"not a search index: {type(exc).__name__}")]
+    out.extend(Finding(rel, f"edition {name!r} listed twice") for name in sorted({s for s in seen if seen.count(s) > 1}))
+    out.extend(Finding(rel, f"published edition {name!r} is not in the index") for name in published if name not in seen)
+    return out
+
+
 def check(dist: Path, rules: Rules) -> list[Finding]:
     findings: list[Finding] = []
     listed: dict[str, str] = {}
@@ -1131,6 +1175,7 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
     findings.extend(check_robots(dist, rules))
     findings.extend(check_headers(dist, rules))
     findings.extend(check_feed(dist, rules))
+    findings.extend(check_search(dist, rules))
     return findings
 
 

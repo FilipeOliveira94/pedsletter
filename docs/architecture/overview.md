@@ -146,7 +146,7 @@ Withdrawn or deleted text stays in the Git history. The steps, the incident orde
 
 - `src/config/site.ts` exports the `indexavel` switch from `src/config/indexing.json`; it is on since PDL-86 ([ADR-0007](../decisions/0007-indexing-without-review.md)).
 - A page is indexed only when the switch is on and the page opts in with `indexar` on `Base.astro`: the home, published editions, `/sobre/`, `/aviso/` and `/privacidade/`. Indexed pages send `<meta name="robots" content="noarchive">`; every other page sends `noindex, nofollow`.
-- With the switch on, `astro.config.mjs` injects `/sitemap.xml` (`src/indexacao/sitemap.xml.ts`, built by `src/lib/indexacao.ts`), which lists the opted-in pages and the published editions; `robots.txt` (`src/pages/robots.txt.ts`) adds its `Sitemap` line. `public/_headers` sends `X-Robots-Tag: noindex` on `/rss.xml` only.
+- With the switch on, `astro.config.mjs` injects `/sitemap.xml` (`src/indexacao/sitemap.xml.ts`, built by `src/lib/indexacao.ts`), which lists the opted-in pages and the published editions; `robots.txt` (`src/pages/robots.txt.ts`) adds its `Sitemap` line. `public/_headers` sends `X-Robots-Tag: noindex` on `/rss.xml` and `/busca/indice.json` only.
 - With it off, every page carries `noindex`, there is no sitemap and no `Sitemap` line, and `public/_headers` must send `X-Robots-Tag: noindex` on `/*` again.
 - `robots.txt` never has a `Disallow`: a crawler blocked by `robots.txt` never gets to read the `noindex`.
 - `make site-check` (`scripts/site_check.py`, in the CI `build` job) walks every page of the build and fails if a §4 notice is missing or a `<script>` is anything but a file of the site itself (ADR-0008), and, by the switch's mode, if the sitemap and the `noindex` pages disagree, `robots.txt` has the wrong `Sitemap` line or a `Disallow`, or `_headers` disagrees with the switch (F1-03, PDL-86). Its path rules are in `src/config/site-check.json`, the notice text in `src/config/avisos.json`, the switch in `src/config/indexing.json`.
@@ -158,9 +158,20 @@ No component, page, metadata or repository file names a professional or states a
 - On every edition, on the home page and in the README: "Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. Confira sempre a fonte original."
 - On every page: "Conteúdo destinado a médicos e demais profissionais de saúde."
 
+## Search
+
+The search runs in the reader's browser, with no dependency and no service (PDL-93).
+
+- **Text.** `src/markdown/search-text.ts` takes each item's own body text right after `categorizeItems` cuts the items. The template's text, the bold labels, the source block and the reader comments are not in it.
+- **Index.** `src/pages/busca/indice.json.ts` writes `/busca/indice.json` from published editions only: per item, its title with each dose marked, its source, its category, its section number and the sorted unique words of the rest. `make site-check` compares it with the edition pages of the build.
+- **Matching.** `src/lib/busca.ts`, pure and tested under Node: every query word must start a word of the item, in the singular or the plural, without accents; a number must be whole. Items with more query words in the title come first, then the newest.
+- **Popup.** `src/components/Busca.astro` and `src/lib/busca-caixa.ts`. The index is fetched once, on the first search. What is typed goes into no request, address or storage, and edition text only becomes text nodes. The calculator pages get the icon without the popup or its script: their policy allows no connection, so the icon links to `/busca/`.
+
+The settings are in `src/config/search.json`.
+
 ## Calculators (phase 5 on, after gate G3)
 
-Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendered by the `<Calculator>` component. The only other JavaScript in the browser is the theme switch, `public/tema.js`, on every page (PDL-173), and the share icons of each item, `public/compartilhar.js`, on published editions (PDL-162; `src/markdown/share-buttons.ts` writes them into the body).
+Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendered by the `<Calculator>` component. The only other JavaScript in the browser is the theme switch, `public/tema.js`, on every page (PDL-173), the search popup on every page but the calculators' ("Search" above), and the share icons of each item, `public/compartilhar.js`, on published editions (PDL-162; `src/markdown/share-buttons.ts` writes them into the body).
 
 A calculator is three files and no engine change (PDL-53): `src/calc/<id>/definition.ts` (a `defineCalculator` call), `src/calc/<id>/cases.json` (a `CaseFile`) and its page under `src/pages/calculadoras/`. There is no central list. The contract (`src/calc/contract.ts`) requires a unit from the closed catalog in `src/calc/units.ts` on every field, output and step, plus hard limits and a plausible range on every field. A definition may also list `choices`, such as the formula (PDL-172), apart from the numeric `fields`; one without an `initial` option starts unselected (PDL-69). A field may exist only under one option (`when`), and a date is a number whose unit is `data` (`src/calc/dates.ts`, PDL-67). An optional `refuse` gets the values and the choices and refuses values that do not go together, on one field or on several (PDL-68). `defineCalculator` refuses at import what the types cannot express: ranges, ids, decimals and references. A `compute` whose result can fall on a shown half passes it through `exact` (`src/calc/exact.ts`, PDL-213), which drops floating-point error; `imc` and `superficie-corporal` do not do it yet (PDL-221). The runtime (`src/calc/runtime.ts`) is DOM-free and takes numbers. It returns one of these outcomes:
 
@@ -195,5 +206,5 @@ Drug calculators come only in phase 9, and so does the generic weight-based dose
 | --- | --- |
 | Privacy | No personal data collected: no sign-up, form, comment or e-mail; no analytics for now |
 | Accessibility | WCAG 2.2 AA: 4.5:1 contrast, keyboard use, 44 px touch targets. In the calculators: labels, errors via `aria-describedby`, result in `aria-live` and `inputmode="decimal"` |
-| Performance | A few small scripts of the site's own (ADR-0008), checked by the page walker (F1-03) and a `script-src 'self'` policy; 30 kB gzip per calculator island; system fonts; from phase 5, Lighthouse CI blocks merge below 95, except for the SEO category (F3-04) |
+| Performance | A few small scripts of the site's own (ADR-0008), checked by the page walker (F1-03) and a `script-src 'self'` policy; 30 kB gzip per calculator island and for the search script; system fonts; from phase 5, Lighthouse CI blocks merge below 95, except for the SEO category (F3-04) |
 | Cost | The Claude API, up to US$30 a month for every run, split between scheduled runs, development and eval runs and a reserve (ADR-004), and the domain, about R$40 a year (ADR-006). Any other cost needs an ADR |

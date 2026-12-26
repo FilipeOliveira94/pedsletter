@@ -38,7 +38,8 @@ A short, scheduled digest in Brazilian Portuguese, written by AI from a fixed so
 - Item categories, fixed in `src/config/posts.json`: `artigo` (article), `diretriz` (guideline), `alerta` (alert), `noticia` (news). Each item also carries a free-text `tipo` (study design or notice type), a source name and an access level.
 - Light and dark themes follow the system setting until the reader picks one in the header; the choice stays in their browser (PDL-173).
 - Reading comfort comes from defaults that scale with the browser's own font size and zoom.
-- Out of scope until later issues: search, filters, tag and category pages, a Related section (F3-11, F3-12); calculators and growth charts (phase 5).
+- Search over the published editions, from the magnifier in every header (PDL-93). It runs in the reader's browser, and what is typed is never sent. Reader comments and withdrawn editions are not searched; a misspelled word finds nothing.
+- Out of scope until later issues: subject pages (PDL-181); calculators and growth charts (phase 5).
 
 ## Brand Commitments
 

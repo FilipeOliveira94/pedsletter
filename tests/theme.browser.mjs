@@ -47,7 +47,7 @@ const pressed = (page) => page.locator('.tema [aria-pressed="true"]').evaluateAl
 /** Tab from the top of the page to the button, then Enter or Space. */
 async function choose(page, name, key = "Enter") {
   await page.evaluate(() => document.activeElement?.blur());
-  for (let i = 0; i < 8; i += 1) {
+  for (let i = 0; i < 9; i += 1) {
     await page.keyboard.press("Tab");
     if ((await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === name) {
       await page.keyboard.press(key);
@@ -68,11 +68,12 @@ describe("theme switch", () => {
         assert.equal(scripts[0], 'src="/tema.js"', f);
         assert.ok(html.indexOf("/tema.js") < html.indexOf("</head>"), f);
         assert.equal(scripts.filter((a) => a.includes("tema.js")).length, 1, f);
-        // Besides it, a calculator loads its island and a published edition the
-        // share script (PDL-162); any other page loads nothing.
+        // Besides it, a calculator loads its island, every other page the search
+        // script (PDL-93), and a published edition the share script too (PDL-162).
         const edicao = f.startsWith("edicoes/") && !html.includes("<h1>Edição retirada</h1>");
-        assert.equal(scripts.length, f.includes("calculadoras") || edicao ? 2 : 1, f);
-        if (edicao) assert.equal(scripts[1], 'defer src="/compartilhar.js"', f);
+        assert.equal(scripts.length, edicao ? 3 : 2, f);
+        assert.equal(scripts[1].includes("/_astro/Busca.astro"), !f.includes("calculadoras"), f);
+        if (edicao) assert.equal(scripts[2], 'defer src="/compartilhar.js"', f);
       }
     }
   });
