@@ -54,7 +54,10 @@ export function montarBusca(): void {
   let vez = 0;
 
   const carregar = (): Promise<ItemBusca[]> => {
-    indice ??= fetch(`/${config.index}`, { signal: AbortSignal.timeout(config.timeoutMs) })
+    if (indice) return indice;
+    const limite = new AbortController();
+    const relogio = setTimeout(() => limite.abort(), config.timeoutMs);
+    indice = fetch(`/${config.index}`, { signal: limite.signal })
       .then((r) => {
         if (!r.ok) throw new Error(`search index: ${r.status}`);
         return r.json();
@@ -63,7 +66,8 @@ export function montarBusca(): void {
       .catch((e: unknown) => {
         indice = undefined; // the next keystroke tries again
         throw e;
-      });
+      })
+      .finally(() => clearTimeout(relogio));
     return indice;
   };
 
@@ -126,6 +130,8 @@ export function montarBusca(): void {
     if (caixa.open) return; // the event comes late, and the reader has reopened it
     campo.value = "";
     void procurar();
+    // It opened by itself (below), so the browser has no focus to give back.
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".lupa")?.focus({ preventScroll: true });
   });
   // Back from a result: the browser refills the field, so the search reopens.
   // /busca/ exists to search, so it opens there at once.

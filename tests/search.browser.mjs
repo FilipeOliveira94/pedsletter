@@ -150,6 +150,9 @@ describe("search popup", () => {
       assert.equal(await box(page).isVisible(), true);
       assert.equal(await field(page).inputValue(), "ficticio");
       assert.equal(await results(page).count(), n);
+      // Nothing had the focus before it reopened: closing leaves it on the icon.
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.activeElement.classList.contains("lupa"));
       await context.close();
     }
   });
@@ -215,22 +218,15 @@ describe("search popup", () => {
 
   test("an index that never arrives ends in the error", async () => {
     let calls = 0;
-    const { context, page } = await open("/sobre/");
-    await page.route(`**${INDEX}`, () => void (calls += 1)); // never answered
-    // The real limit is 15 s: the page's clock runs it at once.
-    await page.evaluate(() => {
-      AbortSignal.timeout = (ms) => {
-        window.limite = ms;
-        const c = new AbortController();
-        setTimeout(() => c.abort(new DOMException("timeout", "TimeoutError")), 300);
-        return c.signal;
-      };
-    });
+    const { context, page } = await open("/", {}, () => void (calls += 1)); // never answered
+    await page.clock.install();
     await icon(page).click();
     await field(page).fill("asma");
-    await saw(page, "Carregando a busca…");
-    await saw(page, FAILED);
-    assert.deepEqual([calls, await page.evaluate(() => window.limite)], [1, 15000]);
+    await page.clock.runFor(14_000);
+    assert.equal(await status(page).textContent(), "Carregando a busca…");
+    await page.clock.runFor(1_100);
+    await box(page).getByText(FAILED).waitFor();
+    assert.equal(calls, 1);
     await context.close();
   });
 

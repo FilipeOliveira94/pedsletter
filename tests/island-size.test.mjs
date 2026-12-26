@@ -38,6 +38,8 @@ test("the search popup is measured with its matching, under the budget (PDL-93)"
   assert.equal(busca.id, "busca");
   assert.match(busca.code, /showModal/);
   assert.match(busca.code, /not a search index/);
+  // Safari before 16.4 cannot parse a lookbehind, and the whole script would not run.
+  assert.doesNotMatch(busca.code, /\(\?<[!=]/);
   assert.ok(busca.gzipBytes > 1000 && busca.gzipBytes < config.islandBudgetGzipBytes, String(busca.gzipBytes));
 });
 

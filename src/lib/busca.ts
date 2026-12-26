@@ -46,7 +46,8 @@ const MAX_CONSULTA = 200;
 const normalizar = (texto: string): string => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The words of a text: letters and digits, without accents, in lower case. "5mg" is "5" and "mg", as "5 mg" is. */
-export const palavras = (texto: string): string[] => normalizar(texto).match(/(?<![\p{L}\p{N}])\p{N}+(?=\p{L})|[\p{L}\p{N}]+/gu) ?? [];
+export const palavras = (texto: string): string[] =>
+  (normalizar(texto).match(/[\p{L}\p{N}]+/gu) ?? []).flatMap((p) => /^(\p{N}+)(\p{L}.*)$/u.exec(p)?.slice(1) ?? [p]);
 
 /** Letters and digits of a query, which decide whether a search starts. */
 export const contarLetras = (consulta: string): number => palavras(consulta).join("").length;
@@ -133,9 +134,10 @@ function inicios(p: string): string[] {
  * come first; the rest keeps the index's order, newest edition first.
  */
 export function buscar(indice: readonly ItemBusca[], consulta: string): ItemBusca[] {
-  // A number must be whole ("15" is not "150"); a word may be cut short.
+  // A number must be whole ("15" is not "150"), and so must a single letter
+  // ("vitamina D", "5q"); a longer word may be cut short.
   const testes = [...new Set(palavras(consulta.slice(0, MAX_CONSULTA)))].map((p) => {
-    if (/^\d+$/.test(p)) return (w: string) => w === p;
+    if (/^\d+$/.test(p) || p.length === 1) return (w: string) => w === p;
     const formas = inicios(p);
     // A form cut below 4 letters ("dias" to "dia") must be the whole word, or it would find "diagnóstico".
     return (w: string) => w.startsWith(p) || formas.some((f) => (f.length < 4 ? w === f : w.startsWith(f)));
