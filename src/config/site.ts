@@ -8,6 +8,7 @@ import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
 import requestsJson from "./requests.json";
+import searchJson from "./search.json";
 
 // Site configuration. The single indexing switch is exported here (AGENTS.md §5);
 // its value lives in indexing.json so that scripts/site_check.py and
@@ -31,6 +32,9 @@ export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias
 
 // Curated reader comments under an item (PDL-160): the texts and the states.
 export const comentarios = commentsJson;
+
+// Search (PDL-93): the page behind the header icon and the settings of the popup.
+export const busca = searchJson;
 
 export const site = {
   title: "PedsLetter",

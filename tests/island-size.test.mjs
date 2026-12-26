@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { findDefinitions, measure } from "../scripts/island_size.mjs";
+import { findDefinitions, measure, SCRIPTS } from "../scripts/island_size.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const script = fileURLToPath(new URL("../scripts/island_size.mjs", import.meta.url));
@@ -33,14 +33,24 @@ test("the fixture island bundles the runtime and measures under the budget", asy
   assert.doesNotMatch(demo.code, /\n\s+/);
 });
 
+test("the search popup is measured with its matching, under the budget (PDL-93)", async () => {
+  const [busca] = await measure(root, SCRIPTS);
+  assert.equal(busca.id, "busca");
+  assert.match(busca.code, /showModal/);
+  assert.match(busca.code, /not a search index/);
+  assert.ok(busca.gzipBytes > 1000 && busca.gzipBytes < config.islandBudgetGzipBytes, String(busca.gzipBytes));
+});
+
 test("the CLI passes under the budget and prints each calculator", () => {
   const r = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /demo \(fixture\): \d+ B gzip/);
+  assert.match(r.stdout, /^busca: \d+ B gzip/m);
 });
 
 test("the CLI fails over the budget", () => {
   const r = spawnSync(process.execPath, [script, "--budget", "1"], { cwd: root, encoding: "utf8" });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /demo.*over the 1 B gzip budget/);
+  assert.match(r.stderr, /busca.*over the 1 B gzip budget/);
 });

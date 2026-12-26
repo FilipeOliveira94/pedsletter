@@ -1,5 +1,5 @@
 // The built sites as the browser tests see them (calculator.browser.mjs,
-// theme.browser.mjs, share.browser.mjs, filter.browser.mjs and
+// theme.browser.mjs, share.browser.mjs, filter.browser.mjs, search.browser.mjs and
 // edition-list.browser.mjs): a local server that sends, for each path, the
 // Content-Security-Policy the built _headers gives it as Cloudflare applies it
 // (scripts/site_check.py --csp-for, PDL-57), and axe-core.
@@ -38,6 +38,7 @@ const TYPES = {
   ".woff2": "font/woff2",
   ".png": "image/png",
   ".xml": "application/xml",
+  ".json": "application/json; charset=utf-8",
 };
 
 export function serve(dir) {
