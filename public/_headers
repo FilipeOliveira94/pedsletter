@@ -4,7 +4,7 @@
 # here would close every page; with indexavel off it goes back on /*, and
 # scripts/site_check.py fails the build until it does. Branch previews keep
 # Cloudflare's default X-Robots-Tag: noindex. The RSS feed (/rss.xml, F1-08)
-# stays out of the index.
+# and the search's word index (/busca/indice.json, PDL-93) stay out of the index.
 # Scripts and connections from the site only, and no inline script, on every
 # page (ADR-0008, PDL-173). Cloudflare would join a second policy with the /*
 # one and the browser enforces both, so /calculadoras/* comes after /* and
@@ -19,6 +19,8 @@
   Content-Security-Policy: script-src 'self'; script-src-attr 'none'; connect-src 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
+  X-Robots-Tag: noindex, nofollow
+/busca/indice.json
   X-Robots-Tag: noindex, nofollow
 /calculadoras/*
   ! Content-Security-Policy

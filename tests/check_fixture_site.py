@@ -44,6 +44,9 @@ output that:
 - the link-preview tags (PDL-121): the published edition has its title, the
   AI prefix before its summary with the dose marked and the markup escaped;
   the withdrawn page and the home keep the default text;
+- the search index holds the published editions' items, each with its section,
+  and nothing of the withdrawn one, a comment, a tag or the page's controls;
+  the titles' doses carry the mark (PDL-93);
 - each category page lists its items, newest edition first, with badge, date,
   edition and a link to an anchor that exists; the empty one says so; the home
   and the category pages link each category that has items (PDL-92);
@@ -70,6 +73,7 @@ import html
 import json
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -359,9 +363,10 @@ def check(dist: Path) -> list[str]:
     need("http://exemplo.invalid" not in page, "edition: non-https URL rendered")
 
     # Raw HTML escaped.
-    # The theme script of the layout and the share script are the only ones (PDL-173, PDL-162).
-    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">', '<script defer src="/compartilhar.js">'],
-         "edition: raw <script> rendered")
+    # The theme and search scripts of the layout and the share script are the only ones (PDL-173, PDL-93, PDL-162).
+    scripts = [re.sub(r"/_astro/Busca\.astro[^\"]*\.js", "BUSCA", s) for s in re.findall(r"<script[^>]*>", page)]
+    need(scripts == ['<script src="/tema.js">', '<script type="module" src="BUSCA">', '<script defer src="/compartilhar.js">'],
+         f"edition: raw <script> rendered: {scripts}")
     need("<img" not in page, "edition: raw <img> rendered")
     # A quoted <meta> attribute value is inert text (the og:description holds the
     # resumo, PDL-121), so only markup outside it counts as rendered.
@@ -503,6 +508,32 @@ def check(dist: Path) -> list[str]:
         text = path.read_text(encoding="utf-8")
         for marker in withdrawn_content:
             need(marker not in text, f"{path.relative_to(dist)}: withdrawn content {marker!r} present")
+
+    # Search index (PDL-93): lower-case words without accents, so the withdrawn
+    # edition's texts are looked for in that form too. The published markers show
+    # that the same search finds what is there.
+    index_path = dist / "busca" / "indice.json"
+    need(index_path.is_file(), "busca/indice.json missing")
+    if index_path.is_file():
+        index_src = index_path.read_text(encoding="utf-8")
+        plain = unicodedata.normalize("NFD", index_src).encode("ascii", "ignore").decode().lower()
+        index = json.loads(index_src)
+        need([e["id"][:10] for e in index["edicoes"]]
+             == ["2026-11-16", "2026-11-13", "2026-11-11", "2026-11-09", "2026-11-06", "2026-11-04"], "search index: wrong editions")
+        for word in ("retirad", "marcador", "artigo ficticio c", "2026-11-18", "18/11/2026"):
+            need(word not in plain, f"search index: {word!r} present")
+        for word in ("hemoglobina", "seguimento", "artigo ficticio a", "periodico", "randomizado"):
+            need(word in plain, f"search index: {word!r} missing")
+        words = {w for e in index["edicoes"] for i in e["itens"] for w in i[4].split(" ")}
+        # Comments, tags, the edition's opening, the labels, the source line and the page's own controls.
+        need(not words & {"teste", "isolada", "abertura", "resultado", "voltar", "compartilhar", "whatsapp", "formulario", "confira"},
+             f"search index: text from outside the items: {sorted(words)}")
+        titles = [i[3] for e in index["edicoes"] for i in e["itens"]]
+        need(f"Artigo fictício A: 5 mg/kg ({mark}) em dose única" in titles and f"Alerta fictício B: 3 mg ({mark})" in titles,
+             f"search index: a title's dose without its mark: {titles}")
+        need([(e["id"][:10], i[0]) for e in index["edicoes"] for i in e["itens"]]
+             == [("2026-11-16", 1), ("2026-11-16", 0), ("2026-11-13", 1), ("2026-11-11", 1), ("2026-11-11", 2),
+                 ("2026-11-09", 1), ("2026-11-06", 0), ("2026-11-04", 1)], "search index: items do not point to their sections")
 
     # Reader comments (PDL-160): the block's place, label, note and links are
     # site_check's job for every build; here, how the fixture's text comes out.

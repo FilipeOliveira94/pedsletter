@@ -22,7 +22,7 @@ test("the config turns indexing on with an opt-in page list", () => {
   assert.equal(indexing.indexavel, true);
   assert.deepEqual(indexing.pages, ["/", "/sobre/", "/aviso/", "/privacidade/"]);
   assert.equal(indexing.sitemap, "sitemap.xml");
-  assert.deepEqual(indexing.noindexHeaderPaths, ["/rss.xml"]);
+  assert.deepEqual(indexing.noindexHeaderPaths, ["/rss.xml", "/busca/indice.json"]);
 });
 
 test("sitemap lists the pages and the published editions only", () => {

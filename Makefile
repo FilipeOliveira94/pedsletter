@@ -35,11 +35,11 @@ build: ## Build the static site into dist/
 docs-lint: ## Check Markdown tables (no empty header)
 	python3 scripts/check_markdown_tables.py
 
-island-size: ## Bundle each calculator island and fail above the 30 kB gzip budget (PDL-53; needs make install)
+island-size: ## Bundle each calculator island and the search script and fail above the 30 kB gzip budget (PDL-53; needs make install)
 	node scripts/island_size.mjs
 
-calc-browser: ## Drive the calculators, the theme switch, the share icons, the category filter and the edition list in Chromium, keyboard only, with axe and the shipped CSP (PDL-54, PDL-173, PDL-162, PDL-186, PDL-183; needs make build, make fixture-check and npx playwright install chromium)
-	node --test tests/calculator.browser.mjs tests/theme.browser.mjs tests/share.browser.mjs tests/filter.browser.mjs tests/edition-list.browser.mjs
+calc-browser: ## Drive the calculators, the theme switch, the share icons, the category filter, the edition list and the search in Chromium, keyboard only, with axe and the shipped CSP (PDL-54, PDL-173, PDL-162, PDL-186, PDL-183, PDL-93; needs make build, make fixture-check and npx playwright install chromium)
+	node --test tests/calculator.browser.mjs tests/theme.browser.mjs tests/share.browser.mjs tests/filter.browser.mjs tests/edition-list.browser.mjs tests/search.browser.mjs
 
 lint: ## Type-check the project (astro check; a type error fails)
 	npm run check
