@@ -27,7 +27,6 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## Known limits
 
-- BMI and body surface area can show a result that is exactly a half one digit too low (12 kg and 80 cm shows 18,7 instead of 18,8), until [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221).
 - A failed scheduled run is not retried; Filipe dispatches by hand ([publishing](docs/epics/publishing.md)).
 - Three gaps in the gate ([gate](docs/epics/gate.md)):
   - It passes a 403 from `publications.aap.org` and `cdc.gov`.
