@@ -14,18 +14,20 @@ A new worktree needs `make install` first, and `make help` says what each target
 | Change | Checks |
 | --- | --- |
 | Anything | `make test`, `make lint`, `make docs-lint` |
-| Pages, components, styles, scripts, calculators | `make island-size`; `make build`, then `make site-check` and `make fixture-check`, then `make calc-browser` |
-| Pipeline, gate, prompts | `make generate-dry`, `make content-check`, `make validate-posts` |
+| Pages, components, styles, scripts, calculators, `src/config/`, `public/`, `astro.config.mjs` | `make island-size`; `make build`, then `make site-check` and `make fixture-check`, then `make calc-browser` |
+| Pipeline, gate, prompts | `make generate-dry`, and the row below |
+| Editions | `make validate-posts`, `make content-check CONTENT_ARGS="--online-since origin/main"`, and the site row |
 | Dependencies | `make install` again, from the committed lockfile, then every row |
 
 - After merging `main`, run them all again. Two changes that pass alone can fail together, most often through something they share.
 - A check you know is red will be red in CI. Fix it, or name what blocks it before you push.
-- Never run a target that `make help` marks PAID or that writes to GitHub (`make publish`, `make drop-report` without `--dry-run`). AGENTS.md §13 covers the names check.
+- Before each push, and before you open or edit the PR: `make authorship` after `make build`, with `AUTHORSHIP_BLOCKED_NAMES` set (AGENTS.md §13) and the draft text in `PR_TITLE` and `PR_BODY`. What it finds later is already public.
+- No check may make a paid call, publish or write to GitHub, whether by a make target, a script or a workflow dispatch. AGENTS.md §8 says when to ask.
 
 ## 2. Use it as a reader would
 
-- `make dev` while you edit. Look at the built site before you push: `npx astro preview` after `make build`, or `npx astro preview --outDir dist-fixtures` for the fixture editions and the pages under `/teste/calculadoras/`. Use the URL it prints, since another worktree may hold the usual port. Both keep running in the background: stop yours with `npx astro dev stop` or `npx astro preview stop`.
-- Neither server sends the site's security headers. `make calc-browser` does, for pages that exist. For any other address, a missing page included, serve the build with `cspFor` from `tests/browser-site.mjs`.
+- `make dev` while you edit. Look at the built site before you push: `npx astro preview` after `make build`, or `npx astro preview --outDir dist-fixtures` for the fixture editions and the pages under `/teste/calculadoras/`. Use the URL it prints, since another worktree may hold the usual port. Both keep running in the background, and a second preview only repeats the address of the first: stop yours with `npx astro dev stop` or `npx astro preview stop`.
+- Neither server sends the site's security headers. `make calc-browser` sends the content policy, for pages that exist. For a missing page, write a throwaway server around `cspFor` from `tests/browser-site.mjs`.
 - Do what a physician does, on a phone first: arrive, scan, open the source, go back, type a value, correct it. For a pipeline change, read the edition it writes as a page, not as a file.
 - For anything seen in a browser, follow `browser-proof`. It owns the statements, the evidence and who drives the browser. Drive Playwright directly when the check needs those headers or another browser.
 
@@ -37,13 +39,13 @@ Take each class the change touches and try the cases its tests do not have.
 - **Numbers:** every form a source prints or a reader types: `.18`, `12,5`, `3.450`, ranges, number words, a number stuck to its unit. Then what only looks like a number: dates in each format, years, page numbers.
 - **Matching text:** accents, also percent-encoded in an address; capitals; lookalike characters; words of one to four letters. For a list or a pattern, try every entry, everyday phrasings, and close cases that must not match. Type a query one letter at a time, paste back text the page shows, and compare the results on the real editions with what the editions say.
 - **Untrusted text:** treat article, model and search text as hostile. Try every place a link can sit, odd schemes and hosts, HTML, control characters. Check logs and error messages too.
-- **Browsers:** an API that is missing, there in part, or refuses; storage blocked; scripts off; a slow or failed request; Back; forced colours; print. CI only runs Chromium, so open the page in Firefox and WebKit too, with a throwaway script outside the repo (`npx playwright install firefox webkit`; WebKit also needs the system packages `libevent-2.1-7t64`, `libavif16` and `libmanette-0.2-0`). WebKit on Linux is close to Safari, not the same as Safari on an iPhone: report it as WebKit.
+- **Browsers:** an API that is missing, there in part, or refuses; storage blocked; scripts off; a slow or failed request; Back; forced colours; print. CI only runs Chromium, so open the page in Firefox and WebKit too, with a throwaway script outside the repo (`npx playwright install firefox webkit`; WebKit also needs the system packages `libevent-2.1-7t64`, `libavif16` and `libmanette-0.2-0`, which Filipe installs). WebKit on Linux is close to Safari, not the same as Safari on an iPhone: report it as WebKit.
 - **Hands and ears:** keyboard only, with focus visible, and after closing back where it was or on what the reader opened; messages announced; a message or result that stays after the field behind it changed.
 - **Calculators:** just inside and outside each limit, exact halves against integer arithmetic, the wrong unit, a unit changed after typing, blank and zero. Check reference values, and the page they cite, against the source itself.
 - **Every page:** fixture pages, withdrawn editions, 404, feed, search and pages nothing links to. A shared component or list changes its neighbours: open those too.
 - **Pipeline:** an empty, cut or malformed reply; every item dropped; a second run on the same day; a timeout. Confirm that the failure path ran and that a missing value stops the run instead of passing.
 
-A bug in your change: fix it and add a test that fails without the fix. A bug that was already there: file an issue.
+A bug in your change: fix it and add a test that fails without the fix. A bug that was already there: file an issue as `issue-cycle` says. In tests, issues and the PR text, use an invented stand-in for any name or term AGENTS.md §4 forbids.
 
 ## 4. Report
 
