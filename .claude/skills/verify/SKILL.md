@@ -15,7 +15,7 @@ A new worktree needs `make install` first, and `make help` says what each target
 | --- | --- |
 | Anything | `make test`, `make lint`, `make docs-lint` |
 | Pages, components, styles, scripts, calculators, `src/config/`, `public/`, `astro.config.mjs` | `make island-size`; `make build`, then `make site-check` and `make fixture-check`, then `make calc-browser` |
-| Pipeline, gate, prompts | `make generate-dry`, and the row below |
+| Pipeline, gate, prompts, and their settings in `src/config/` | `make generate-dry`, and the row below |
 | Editions | `make validate-posts`, `make content-check CONTENT_ARGS="--online-since origin/main"` once the edition is committed, and the site row |
 | Dependencies | `make install` again, from the committed lockfile, then every row |
 
