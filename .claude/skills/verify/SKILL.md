@@ -16,17 +16,17 @@ A new worktree needs `make install` first, and `make help` says what each target
 | Anything | `make test`, `make lint`, `make docs-lint` |
 | Pages, components, styles, scripts, calculators, `src/config/`, `public/`, `astro.config.mjs` | `make island-size`; `make build`, then `make site-check` and `make fixture-check`, then `make calc-browser` |
 | Pipeline, gate, prompts | `make generate-dry`, and the row below |
-| Editions | `make validate-posts`, `make content-check CONTENT_ARGS="--online-since origin/main"`, and the site row |
+| Editions | `make validate-posts`, `make content-check CONTENT_ARGS="--online-since origin/main"` once the edition is committed, and the site row |
 | Dependencies | `make install` again, from the committed lockfile, then every row |
 
 - After merging `main`, run them all again. Two changes that pass alone can fail together, most often through something they share.
 - A check you know is red will be red in CI. Fix it, or name what blocks it before you push.
-- Before each push, and before you open or edit the PR: `make authorship` after `make build`, with `AUTHORSHIP_BLOCKED_NAMES` set (AGENTS.md §13) and the draft text in `PR_TITLE` and `PR_BODY`. What it finds later is already public.
+- Before each push, and before you open or edit the PR: `make authorship` after `make build`, with the real `AUTHORSHIP_BLOCKED_NAMES` (AGENTS.md §13; without it, report the check as not run) and the draft text in `PR_TITLE` and `PR_BODY`. What it finds later is already public.
 - No check may make a paid call, publish or write to GitHub, whether by a make target, a script or a workflow dispatch. AGENTS.md §8 says when to ask.
 
 ## 2. Use it as a reader would
 
-- `make dev` while you edit. Look at the built site before you push: `npx astro preview` after `make build`, or `npx astro preview --outDir dist-fixtures` for the fixture editions and the pages under `/teste/calculadoras/`. Use the URL it prints, since another worktree may hold the usual port. Both keep running in the background, and a second preview only repeats the address of the first: stop yours with `npx astro dev stop` or `npx astro preview stop`.
+- `make dev` while you edit. Look at the built site before you push, with `ASTRO_TELEMETRY_DISABLED=1` set: `npx astro preview` after `make build`, or `npx astro preview --outDir dist-fixtures` for the fixture editions and the pages under `/teste/calculadoras/`. Use the URL it prints, since another worktree may hold the usual port. Both keep running in the background, and a second preview only repeats the address of the first: stop yours with `npx astro dev stop` or `npx astro preview stop`.
 - Neither server sends the site's security headers. `make calc-browser` sends the content policy, for pages that exist. For a missing page, write a throwaway server around `cspFor` from `tests/browser-site.mjs`.
 - Do what a physician does, on a phone first: arrive, scan, open the source, go back, type a value, correct it. For a pipeline change, read the edition it writes as a page, not as a file.
 - For anything seen in a browser, follow `browser-proof`. It owns the statements, the evidence and who drives the browser. Drive Playwright directly when the check needs those headers or another browser.
@@ -45,7 +45,7 @@ Take each class the change touches and try the cases its tests do not have.
 - **Every page:** fixture pages, withdrawn editions, 404, feed, search and pages nothing links to. A shared component or list changes its neighbours: open those too.
 - **Pipeline:** an empty, cut or malformed reply; every item dropped; a second run on the same day; a timeout. Confirm that the failure path ran and that a missing value stops the run instead of passing.
 
-A bug in your change: fix it and add a test that fails without the fix. A bug that was already there: file an issue as `issue-cycle` says. In tests, issues and the PR text, use an invented stand-in for any name or term AGENTS.md §4 forbids.
+A bug in your change: fix it and add a test that fails without the fix. A bug that was already there: file an issue as `issue-cycle` says. In code, commits, issues and the PR text, use an invented stand-in for any name or term AGENTS.md §4 forbids.
 
 ## 4. Report
 
