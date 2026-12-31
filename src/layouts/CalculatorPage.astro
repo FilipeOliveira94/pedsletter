@@ -56,7 +56,7 @@ const references = pageReferences(def, cases);
 const t = pageText.sections;
 ---
 
-<Base title={def.title} {...description ? { description } : {}}>
+<Base title={def.title} buscaPopup={false} {...description ? { description } : {}}>
   <div class="calc-grade">
     <CalculadorasNav atual={def.id} />
 

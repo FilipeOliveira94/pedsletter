@@ -3,6 +3,7 @@
 // refuse; if the contract ever accepts it, the directive is unused and lint
 // fails (ts2578). Nothing here runs.
 import { defineCalculator, type CaseFile, type NumericField, type OutputSpec, type Step } from "../src/calc/contract.ts";
+import { exact } from "../src/calc/exact.ts";
 import { evaluate } from "../src/calc/runtime.ts";
 import type { Unit } from "../src/calc/units.ts";
 import demoCases from "./fixtures/calc/demo/cases.json";
@@ -65,6 +66,57 @@ defineCalculator({
   compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
 });
 
+// The chosen option ids are typed too (PDL-172).
+defineCalculator({
+  id: "tipos-escolha",
+  title: "Tipos",
+  status: "ativa",
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }], initial: "um" }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }, { modo }) => {
+    // @ts-expect-error "tres" is not an option of this choice
+    if (modo === "tres") return { values: { dobro: 0 }, steps: [] };
+    return { values: { dobro: peso * { um: 1, dois: 2 }[modo] }, steps: [] };
+  },
+});
+defineCalculator({
+  id: "tipos-inicial",
+  title: "Tipos",
+  status: "ativa",
+  // @ts-expect-error the initial option is not in the list
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }], initial: "tres" }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+});
+
+defineCalculator({
+  id: "tipos-recusa",
+  title: "Tipos",
+  status: "ativa",
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  // @ts-expect-error a refusal names one of the definition's fields
+  refuse: () => ({ field: "altura", message: "Texto." }),
+  compute: ({ peso }) => ({ values: { dobro: peso * 2 }, steps: [] }),
+});
+
+// A choice may start unselected (PDL-69); compute still gets one of its options.
+defineCalculator({
+  id: "tipos-sem-inicial",
+  title: "Tipos",
+  status: "ativa",
+  choices: [{ id: "modo", label: "Modo", options: [{ id: "um", label: "Um" }, { id: "dois", label: "Dois" }] }],
+  fields: [{ id: "peso", label: "Peso", unit: "kg", ...limits }],
+  outputs: [{ id: "dobro", label: "Dobro", unit: "kg", decimals: 1 }],
+  references: [{ id: "r", citation: "Fictícia.", url: "https://example.org/", consulted: "2026-12-24" }],
+  compute: ({ peso }, { modo }) => ({ values: { dobro: peso * { um: 1, dois: 2 }[modo] }, steps: [] }),
+});
+
 // evaluate() takes only what defineCalculator returned.
 const plain = {
   id: "cru",
@@ -78,6 +130,10 @@ const plain = {
 // @ts-expect-error a plain object skipped defineCalculator's checks
 evaluate(plain, { peso: 70 });
 evaluate(typed, { peso: 70 });
+
+// The rounding correction takes only the decimals its unit tests cover (PDL-213).
+// @ts-expect-error neither 9 nor 11
+exact(1, 10);
 
 // The fixture's cases.json matches the cases contract.
 const cases: CaseFile = demoCases;

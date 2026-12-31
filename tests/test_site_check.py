@@ -10,6 +10,7 @@ import contextlib
 import dataclasses
 import html
 import io
+import json
 import re
 import shutil
 import sys
@@ -24,10 +25,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import site_check as sc  # noqa: E402
 
-RULES = sc.load_rules()
+LOAD_RULES = sc.load_rules  # SiteCheckTest replaces it
+RULES = LOAD_RULES()
 # The switch in src/config/indexing.json is on (PDL-86); each mode is tested on its own.
 ON = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=True))
-OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False))
+# The search index (PDL-93) has its tests in IndexingOnTest.
+OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False), search_index="")
 PUBLICO = RULES.avisos["publico"]
 CURADORIA = RULES.avisos["curadoriaIA"]
 JULGAMENTO = RULES.avisos["julgamentoClinico"]
@@ -80,6 +83,15 @@ def rss(*items, channel_desc=None):
     desc = f"{CURADORIA} {PUBLICO}" if channel_desc is None else channel_desc
     return (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>P</title>'
             f"<link>{SITE}/</link><description>{desc}</description>{''.join(items)}</channel></rss>")
+
+
+SEARCH = RULES.search_index
+
+
+def search_index(*editions):
+    """The search index (PDL-93) of (edition, items); an item is (n, title)."""
+    return json.dumps({"aviso": RULES.dose_mark, "edicoes": [
+        {"id": e, "data": "01/12/2026", "itens": [[n, "artigo", "Fonte", t, "palavra"] for n, t in items]} for e, items in editions]})
 
 
 OG = RULES.og
@@ -627,6 +639,13 @@ class SiteCheckTest(unittest.TestCase):
         self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia e 10 mg/kg (confira no artigo).")))
         self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
 
+    def test_feed_dose_with_no_leading_zero(self):
+        """PDL-193"""
+        self.write(FEED, rss(item(1, resumo="Usou .5 mg/kg e .5-.8 mg (confira no artigo).")))
+        self.assertFails(FEED, "item 1: 1 dose(s) without the mark")
+        self.write(FEED, rss(item(1, resumo="Usou .5 mg/kg (confira no artigo); .5 g/dL. No fim.5 mg")))
+        self.assertEqual(self.findings(), [])
+
     def test_feed_dose_with_mark_passes(self):
         self.write(FEED, rss(item(1, resumo="Usou 50 mg/kg/dia (confira no artigo); 10 g/dL.")))
         self.assertEqual(self.findings(), [])
@@ -853,6 +872,37 @@ class SiteCheckTest(unittest.TestCase):
                 self.write("sobre/index.html", page(feedback(base=base)))
                 self.assertFails("sobre/index.html", "another Google Form")
 
+    # The feature requests and polls form (PDL-164).
+    def test_requests_form_link_only_with_nothing_filled_in(self):
+        self.write("sobre/index.html", page(f'<a href="{RULES.requests_url}">Sugira</a>'))
+        self.assertEqual(self.findings(), [])
+        for query in ("?usp=pp_url&entry.1=SP", "?usp=sharing", "#x"):
+            with self.subTest(query):
+                self.write("sobre/index.html", page(f'<a href="{RULES.requests_url}{query}">Sugira</a>'))
+                self.assertFails("sobre/index.html", "another Google Form")
+
+    def test_requests_form_link_on_the_sources_page(self):
+        link = f'<a href="{RULES.requests_url}">Sugira</a>'
+        self.sources(suggest=source_link() + link)
+        self.assertEqual(self.findings(), [])
+        self.sources(suggest=link)
+        self.assertFails("fontes/index.html", "needs one link to suggest a source")
+
+    def test_requests_form_link_does_not_count_as_feedback(self):
+        self.edition(after=f'<a href="{RULES.requests_url}">Sugira</a>')
+        self.assertFails("edicoes/e1/index.html", "needs one feedback link of its own")
+        self.write("edicoes/e1/index.html", page(f'<p>Edição retirada</p><a href="{RULES.requests_url}">Sugira</a>', ai=True))
+        self.assertEqual(self.findings(), [])
+
+    def test_requests_config_needs_a_public_form_of_its_own(self):
+        for url in ("", RULES.requests_url.replace("/viewform", "/edit"), "https://forms.gle/abc", FORM.form_url):
+            with self.subTest(url), tempfile.TemporaryDirectory() as tmp:
+                config = Path(tmp) / "config"
+                shutil.copytree(sc.CONFIG_DIR, config)
+                (config / "requests.json").write_text(json.dumps({"formUrl": url}), encoding="utf-8")
+                with self.assertRaisesRegex(sc.SetupError, "requests.json"):
+                    LOAD_RULES(config)
+
     def test_feedback_link_filling_in_another_field(self):
         self.write("sobre/index.html", page(feedback(**{"entry.999": "SP"})))
         self.assertFails("sobre/index.html", "fills in a field it must not")
@@ -1031,6 +1081,8 @@ HEADERS_ON = f"""/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
   X-Robots-Tag: noindex, nofollow
+/busca/indice.json
+  X-Robots-Tag: noindex, nofollow
 """ + CALC_RULE
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
@@ -1068,6 +1120,7 @@ class IndexingOnTest(unittest.TestCase):
         self.write("robots.txt", ROBOTS_TXT_ON)
         self.write(OG.image, "png")
         self.write(FEED, rss(item(1)))
+        self.write(SEARCH, search_index(("e1", [(0, "Um")])))
 
     def write(self, rel, text):
         path = self.dist / rel
@@ -1206,6 +1259,50 @@ class IndexingOnTest(unittest.TestCase):
         self.write("_headers", HEADERS_ON.split("/rss.xml")[0])
         self.assertFails("_headers", "no X-Robots-Tag with noindex on /rss.xml")
 
+    def test_headers_without_search_index_noindex_fails(self):
+        self.write("_headers", HEADERS_ON.replace("/busca/indice.json\n  X-Robots-Tag: noindex, nofollow\n", ""))
+        self.assertFails("_headers", "no X-Robots-Tag with noindex on /busca/indice.json")
+
+    # Search index (PDL-93). e1 is published, e2 is withdrawn.
+    def test_search_index_missing_fails(self):
+        (self.dist / SEARCH).unlink()
+        self.assertFails(SEARCH, "search index missing")
+
+    def test_search_index_unreadable_fails(self):
+        for bad in ("{", "[]", "null", "{}", '{"edicoes": [1]}', '{"edicoes": [{"id": "e1"}]}', '{"edicoes": [{"id": "e1", "itens": [[1]]}]}',
+                    '{"edicoes": [{"id": "e1", "itens": [[0, "artigo", "F", 5, "p"]]}]}'):
+            with self.subTest(bad):
+                self.write(SEARCH, bad)
+                self.assertFails(SEARCH, "not a search index")
+
+    def test_search_index_with_a_withdrawn_or_unknown_edition_fails(self):
+        for edition in ("e2", "e9", "../e1"):
+            with self.subTest(edition):
+                self.write(SEARCH, search_index(("e1", []), (edition, [(0, "Um")])))
+                self.assertFails(SEARCH, f"edition {edition!r} has no published page")
+
+    def test_search_index_without_a_published_edition_or_with_it_twice_fails(self):
+        self.write(SEARCH, search_index())
+        self.assertFails(SEARCH, "published edition 'e1' is not in the index")
+        self.write(SEARCH, search_index(("e1", []), ("e1", [])))
+        self.assertFails(SEARCH, "edition 'e1' listed twice")
+
+    def test_search_index_item_without_its_section_fails(self):
+        self.write("edicoes/e1/index.html", indexed(
+            "/edicoes/e1/", f'<div class="corpo">{section(1, feedback(item="Item 1: T"))}</div>{REPORT}', ai=True))
+        self.write(SEARCH, search_index(("e1", [(1, "Um"), (0, "Dois")])))
+        self.assertEqual(self.findings(), [])
+        for n in (2, -1, None):
+            with self.subTest(n):
+                self.write(SEARCH, search_index(("e1", [(n, "Um")])))
+                self.assertFails(SEARCH, "is not a section of its page")
+
+    def test_search_index_title_dose_needs_the_mark(self):
+        self.write(SEARCH, search_index(("e1", [(0, "Usa 5 mg/kg em dose única")])))
+        self.assertFails(SEARCH, "title: 1 dose(s) without the mark")
+        self.write(SEARCH, search_index(("e1", [(0, f"Usa 5 mg/kg ({RULES.dose_mark}) em dose única")])))
+        self.assertEqual(self.findings(), [])
+
     def test_headers_still_need_csp_and_hsts(self):
         self.write("_headers", "/rss.xml\n  X-Robots-Tag: noindex\n")
         self.assertFails("_headers", "Content-Security-Policy")
@@ -1222,12 +1319,62 @@ class IndexingOnTest(unittest.TestCase):
         self.assertFails("edicoes/e1/index.html", "clinical-judgement line missing")
 
 
+class CommentsTest(unittest.TestCase):
+    """Reader comments on the built page (PDL-160)."""
+    CFG = json.loads((ROOT / "src/config/comments.json").read_text(encoding="utf-8"))
+    NOTE = f'<p class="comentarios-nota">{CFG["nota"]}</p>'
+
+    def figure(self, uf="SP", text="Boa.", label=None):
+        label = label or (self.CFG["rotuloMedico"].replace("{uf}", uf) if uf else self.CFG["rotulo"])
+        return f'<figure class="comentario"><blockquote><p>{text}</p></blockquote><figcaption>{label}</figcaption></figure>'
+
+    def block(self, *figures, note=NOTE):
+        return f'<div class="comentarios"><h3>Comentários</h3>{note}{"".join(figures)}</div>'
+
+    def check(self, inside, outside="", rel="edicoes/e1/index.html", corpo=True):
+        parser = sc.PageParser(RULES.ai_notice_body_class)
+        body = f'<section class="item" id="Item-1"><h2>T</h2>{inside}<p><a href="/x">x</a></p></section>{outside}'
+        parser.feed(f'<body><div class="{"corpo" if corpo else "outro"}">{body}</div></body>')
+        parser.close()
+        return [f.message for f in sc.check_comments(rel, parser, RULES)]
+
+    def test_every_label_of_the_config_passes(self):
+        self.assertEqual(self.check(self.block(self.figure(None), *(self.figure(uf) for uf in self.CFG["ufs"]))), [])
+        self.assertEqual(self.check(self.block(self.figure(text='<span class="dose">1 mg</span>'))), [])
+        self.assertEqual(self.check(""), [])
+
+    def test_a_wrong_block_fails(self):
+        ok = self.figure()
+        for inside, outside, why in (
+                (self.block(ok, note=""), "", "without the opinion note"),
+                (self.block(ok, note='<p hidden>' + self.CFG["nota"] + "</p>"), "", "without the opinion note"),
+                (self.block(ok + self.NOTE, note=""), "", "without the opinion note"),
+                (self.block(self.figure(label="Comentário de leitor — médico, Recife")), "", "needs a label"),
+                (self.block(self.figure(label="Comentário de leitor — médico, XX")), "", "needs a label"),
+                (self.block(ok.replace("figcaption", "p")), "", "needs a label"), (self.block(), "", "needs a label"),
+                (self.block(self.figure(text='<a href="https://exemplo.invalid">x</a>')), "", "more than text"),
+                (self.block(self.figure(text='<img src="x">')), "", "more than text"),
+                (self.block(ok) * 2, "", "two blocks"), (ok, "", "outside its item's block"),
+                ("", self.block(ok), "outside its item's block")):
+            with self.subTest(why=why, inside=inside[:80]):
+                self.assertIn(why, " ".join(self.check(inside, outside)))
+
+    def test_only_a_published_edition_shows_one(self):
+        why = ["reader comment outside a published edition"]
+        self.assertEqual(self.check(self.block(self.figure()), rel="index.html"), why)
+        self.assertEqual(self.check(self.block(self.figure()), corpo=False), why)
+
+    def test_check_page_runs_it(self):
+        found = [f.message for f in sc.check_page("sobre/index.html", page(self.block(self.figure())), OFF)]
+        self.assertIn("reader comment outside a published edition", found)
+
+
 class RealConfigTest(unittest.TestCase):
     def test_indexing_config(self):
         self.assertTrue(RULES.indexing.on)
         self.assertEqual(RULES.indexing.sitemap, "sitemap.xml")
         self.assertEqual(RULES.indexing.robots, "noarchive")
-        self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml",))
+        self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml", "/busca/indice.json"))
         self.assertEqual(JULGAMENTO, "Não substitui o julgamento clínico.")
         self.assertTrue(FORM.form_url.startswith("https://docs.google.com/forms/d/e/"))
 

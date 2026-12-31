@@ -2,5 +2,17 @@
 # Refuse a commit whose staged files carry a block-list term or a blocked
 # proper name (F1-06, AGENTS.md §4). The names come from the environment
 # variable AUTHORSHIP_BLOCKED_NAMES, never a file; without it the commit fails.
+# When an edition is staged, its content checks run too, offline: a reader
+# comment (PDL-160) is public from the push on, before CI can stop it.
 # Turn it on with `make hooks`.
-exec python3 "$(dirname "$0")/../authorship_check.py" --staged
+here=$(dirname "$0")
+python3 "$here/../authorship_check.py" --staged || exit $?
+
+# Git runs the hook at the top of the checkout being committed, which may be a
+# worktree, while the hook itself may sit in the main checkout.
+[ -n "$(git diff --cached --name-only --diff-filter=ACMRT -- src/content/posts)" ] || exit 0
+for python in .venv/bin/python "$here/../../.venv/bin/python"; do
+  [ -x "$python" ] && exec "$python" scripts/check_content.py --staged
+done
+echo "pre-commit: an edition is staged and there is no .venv to check it; run make install" >&2
+exit 1

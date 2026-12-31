@@ -26,7 +26,12 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   feedback form of `src/config/feedback.json` with the edition's address filled
   in, and each of its items has one that also names the item; a withdrawn
   edition has none; on any page, a link to a Google Form goes to that form and
-  fills in only the page, the reference and one of the form's topics (PDL-158);
+  fills in only the page, the reference and one of the form's topics (PDL-158),
+  or is the bare address of the requests form of `src/config/requests.json` (PDL-164);
+- reader comments (PDL-160) appear only inside an item of a published edition,
+  one block per item, each with the opinion note first and a label of
+  `src/config/comments.json` (a state is one of its `ufs`) under each comment,
+  and hold text only: no link, image or other element;
 - the sources page (`sourcesPage`) shows every source of `sources.json` once,
   with its scope, its domains, a link to its `site` and one feedback link that
   names it, shows no other source, and has one link to suggest a source (PDL-159);
@@ -82,14 +87,18 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   a title, a link under `siteUrl` to a page in the build, a matching guid and a description holding
   the AI notice, where every dose from `dose-patterns.json` in the title or the
   description is followed by its mark. Its `X-Robots-Tag` comes from the `/*`
-  rule (switch off) or its own rule (switch on).
+  rule (switch off) or its own rule (switch on);
+- the search index (PDL-93) exists at the path in `src/config/search.json` and
+  holds exactly the published editions of the build (the pages with an edition
+  body), never a withdrawn one; each item names a section of its edition's page
+  (0 when none matched it), and every dose in a title is followed by its mark.
 
 The notice wording comes from `src/config/avisos.json` (the file `site.ts`
 imports), the path rules from `src/config/site-check.json` and the feed rules
 from `src/config/feed.json` and `src/config/dose-patterns.json`, the
 link-preview rules from `src/config/og.json`, the switch and its rules from
-`src/config/indexing.json`, the feedback form from `src/config/feedback.json`
-and the sources from `src/config/sources.json`.
+`src/config/indexing.json`, the search index path from `src/config/search.json`, the feedback form from `src/config/feedback.json`,
+the requests form from `src/config/requests.json` and the sources from `src/config/sources.json`.
 
 CLI (exit 0 clean, 1 findings, 2 setup error):
 
@@ -199,6 +208,13 @@ class FeedbackRules:
 
 
 @dataclass(frozen=True)
+class CommentRules:
+    """The texts around a reader comment (PDL-160, `src/config/comments.json`)."""
+    note: str
+    labels: frozenset[str]
+
+
+@dataclass(frozen=True)
 class SourceRules:
     """The page that lists the sources (PDL-159) and what it must show."""
     page: str
@@ -221,8 +237,14 @@ class Rules:
     indexing: IndexingRules | None = None
     # The feedback form (PDL-158); None skips that check.
     feedback: FeedbackRules | None = None
+    # The address of the feature requests and polls form (PDL-164).
+    requests_url: str = ""
     # The sources page (PDL-159); None skips that check.
     sources: SourceRules | None = None
+    # The search index under dist/ (PDL-93); "" skips that check.
+    search_index: str = ""
+    # Reader comments (PDL-160); None skips that check.
+    comments: CommentRules | None = None
     # `_headers` patterns that may detach the /* CSP for the calculator policy (PDL-57).
     calc_header_paths: list[str] = field(default_factory=list)
     # dist-relative prefix of a fixture page -> the production prefix whose headers it gets.
@@ -258,7 +280,10 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         og = json.loads((config_dir / "og.json").read_text(encoding="utf-8"))
         indexing = json.loads((config_dir / "indexing.json").read_text(encoding="utf-8"))
         feedback = json.loads((config_dir / "feedback.json").read_text(encoding="utf-8"))
+        requests = json.loads((config_dir / "requests.json").read_text(encoding="utf-8"))
         sources = json.loads((config_dir / "sources.json").read_text(encoding="utf-8"))
+        comments = json.loads((config_dir / "comments.json").read_text(encoding="utf-8"))
+        search = json.loads((config_dir / "search.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
         if not isinstance(indexing["indexavel"], bool):
@@ -281,7 +306,12 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
                                    tuple(str(f) for f in feedback["campos"]["itens"]), str(feedback["campos"]["fonte"]),
                                    tuple(str(t) for t in feedback["assuntos"].values()),
                                    str(feedback["assuntos"]["fonte"])),
+            requests_url=str(requests["formUrl"]),
+            search_index=str(search["index"]),
             sources=SourceRules(str(paths["sourcesPage"]), source_entries(sources)),
+            comments=CommentRules(normalize(str(comments["nota"])), frozenset(
+                normalize(t) for t in (comments["rotulo"], *(comments["rotuloMedico"].replace("{uf}", uf)
+                                                             for uf in comments["ufs"])))),
             calc_header_paths=[str(p) for p in paths["calcHeaderPaths"]],
             fixture_header_alias={str(k): str(v) for k, v in paths["fixtureHeaderAlias"].items()},
         )
@@ -302,6 +332,10 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
     if fb and not (FORM_URL.fullmatch(fb.form_url) and fb.topics and fb.pages and fb.items
                    and all(FORM_ENTRY.fullmatch(e) for e in entries) and len(set(entries)) == len(entries)):
         raise SetupError("feedback.json needs a public /viewform formUrl, distinct entry IDs for each field and the topics")
+    if not FORM_URL.fullmatch(rules.requests_url) or (fb and rules.requests_url == fb.form_url):
+        raise SetupError("requests.json needs a public /viewform formUrl of its own")
+    if not rules.search_index.strip("/"):
+        raise SetupError("search.json needs an index path")
     check_calc_paths(rules)
     return rules
 
@@ -347,6 +381,20 @@ def css_external(css: str) -> list[str]:
     return [u for m in CSS_URL.finditer(css) for u in [next(g for g in m.groups() if g is not None)] if is_external(u)]
 
 
+# The elements of a comment block; `span` is the dose mark's.
+COMMENT_TAGS = frozenset(("div", "h3", "p", "figure", "blockquote", "figcaption", "span"))
+
+
+@dataclass
+class CommentBlock:
+    item: str
+    comments: int = 0
+    # The text of the note above the first comment, and of each comment's label.
+    note: str = ""
+    labels: list[str] = field(default_factory=list)
+    other_tags: int = 0
+
+
 class PageParser(HTMLParser):
     def __init__(self, body_class: str = "") -> None:
         super().__init__(convert_charrefs=True)
@@ -369,6 +417,10 @@ class PageParser(HTMLParser):
         # The texts and the link addresses of each <li class="fonte"> (PDL-159).
         self.sources: list[tuple[list[str], list[str]]] = []
         self._source_depth: int | None = None
+        # Each block of reader comments (PDL-160), and the comments found outside one.
+        self.comments: list[CommentBlock] = []
+        self._comment_depth: int | None = None
+        self.stray_comments = 0
         # Text of the first <title> outside <template> and <noscript>, the one a
         # browser shows in the tab (PDL-107); None when there is none.
         self.title: str | None = None
@@ -417,6 +469,7 @@ class PageParser(HTMLParser):
         if tag == "section" and "item" in a.get("class", "").split() and not self._inert():
             self._item, self._item_depth = a.get("id", ""), len(self._stack)
             self.items.append(self._item)
+        self._comment_start(tag, set(a.get("class", "").split()))
         for attr in () if canonical_only else RESOURCE_ATTRS.get(tag, ()):
             urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
             self.external.extend(u for u in urls if is_external(u))
@@ -432,6 +485,31 @@ class PageParser(HTMLParser):
         hidden = tag in HIDDEN_TEXT or "hidden" in a
         if tag not in VOID:
             self._stack.append((tag, hidden, tag in INERT))
+
+    def _comment_start(self, tag: str, classes: set[str]) -> None:
+        if self._inert():
+            return
+        if self._comment_depth is None:
+            if "comentarios" in classes:
+                self.comments.append(CommentBlock(self._item))
+                self._comment_depth = len(self._stack)
+            elif "comentario" in classes:
+                self.stray_comments += 1
+            return
+        block = self.comments[-1]
+        block.other_tags += tag not in COMMENT_TAGS or "comentarios" in classes
+        block.comments += "comentario" in classes
+        if tag == "figcaption":
+            block.labels.append("")
+
+    def _comment_data(self, data: str) -> None:
+        if self._comment_depth is None:
+            return
+        block, tags = self.comments[-1], [t for t, _, _ in self._stack[self._comment_depth:]]
+        if "figcaption" in tags and block.labels:
+            block.labels[-1] += data
+        elif "p" in tags and "figure" not in tags and not block.comments:
+            block.note += data
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # Browsers ignore `/>` on a non-void element and leave it open.
@@ -451,6 +529,8 @@ class PageParser(HTMLParser):
                     self._item = ""
                 if self._source_depth is not None and i <= self._source_depth:
                     self._source_depth = None
+                if self._comment_depth is not None and i <= self._comment_depth:
+                    self._comment_depth = None
                 break
 
     def handle_data(self, data: str) -> None:
@@ -461,6 +541,7 @@ class PageParser(HTMLParser):
         if self._title_open and self.title is not None:
             self.title += data
         if not self._hidden():
+            self._comment_data(data)
             self.text.append(data)
             if self._source_depth is not None and data.strip():
                 self.sources[-1][0].append(normalize(data))
@@ -551,7 +632,7 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     allowed = {"usp", *fb.pages, *fb.items} | (set() if edition else {fb.topic, fb.source})
     found: list[tuple[str, str, str]] = []  # (item id, page, item named) of each well-formed link
     for href, item in parser.links:
-        if not is_google_form(href):
+        if not is_google_form(href) or href == rules.requests_url:  # the requests form takes no query (PDL-164)
             continue
         base, _, query = href.partition("?")
         pairs = parse_qsl(query, keep_blank_values=True)
@@ -581,6 +662,28 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
         links = [(p, r) for i, p, r in found if i == item]
         if not (len(links) == 1 and links[0][0] == here and re.match(rf"Item {n}: \S", links[0][1])):
             out.append(Finding(rel, f"item {n} needs one feedback link, naming it and this edition"))
+    return out
+
+
+def check_comments(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
+    """Reader comments (PDL-160): where they sit, the note above them and the label under each."""
+    cr = rules.comments
+    if cr is None or not (parser.comments or parser.stray_comments):
+        return []
+    if not EDITION_PAGE.fullmatch(rel) or parser.text_before_body is None:
+        return [Finding(rel, "reader comment outside a published edition")]
+    out = []
+    if parser.stray_comments or any(not b.item for b in parser.comments):
+        out.append(Finding(rel, "reader comment outside its item's block"))
+    if len({b.item for b in parser.comments}) != len(parser.comments):
+        out.append(Finding(rel, "an item has two blocks of reader comments"))
+    for b in parser.comments:
+        if normalize(b.note) != cr.note:
+            out.append(Finding(rel, f"{b.item}: reader comments without the opinion note above them"))
+        if not b.comments or len(b.labels) != b.comments or any(normalize(t) not in cr.labels for t in b.labels):
+            out.append(Finding(rel, f"{b.item}: a reader comment needs a label of comments.json"))
+        if b.other_tags:
+            out.append(Finding(rel, f"{b.item}: a reader comment holds more than text"))
     return out
 
 
@@ -618,6 +721,7 @@ def check_sources(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
     outside = [h for h, _ in parser.links]
     for h in inside:
         outside.remove(h)
+    outside = [h for h in outside if h != rules.requests_url]  # the footer link (PDL-164)
     if named(outside) != [None]:
         out.append(Finding(rel, "needs one link to suggest a source, with the topic and no source filled in"))
     return out
@@ -671,6 +775,7 @@ def check_page(rel: str, source: str, rules: Rules, dist: Path | None = None, lo
     if judgement and matches(rel, rules.ai_notice_paths) and judgement not in text:
         out.append(Finding(rel, "clinical-judgement line missing"))
     out.extend(check_feedback(rel, parser, rules))
+    out.extend(check_comments(rel, parser, rules))
     out.extend(check_sources(rel, parser, rules))
     for url in parser.external:
         out.append(Finding(rel, f"third-party request: {url}"))
@@ -1006,6 +1111,40 @@ def check_feed(dist: Path, rules: Rules) -> list[Finding]:
     return out
 
 
+def check_search(dist: Path, rules: Rules) -> list[Finding]:
+    """The search index (PDL-93): the published editions and their items, no withdrawn one."""
+    rel = rules.search_index
+    if not rel:
+        return []
+    if not (dist / rel).is_file():
+        return [Finding(rel, "search index missing")]
+    published: dict[str, list[str]] = {}
+    for path in sorted((dist / "edicoes").glob("*/index.html")):
+        parser = PageParser(rules.ai_notice_body_class)
+        parser.feed(path.read_text(encoding="utf-8"))
+        if parser.text_before_body is not None:
+            published[path.parent.name] = parser.items
+    out: list[Finding] = []
+    seen: list[str] = []
+    try:
+        for edition in json.loads((dist / rel).read_text(encoding="utf-8"))["edicoes"]:
+            name = str(edition["id"])
+            seen.append(name)
+            if name not in published:
+                out.append(Finding(rel, f"edition {name!r} has no published page in the build"))
+                continue
+            for n, _category, _source, title, _words in edition["itens"]:
+                if n != 0 and f"Item-{n}" not in published[name]:
+                    out.append(Finding(rel, f"edition {name!r}: item {n!r} is not a section of its page"))
+                if unmarked := unmarked_doses(normalize(title), rules):
+                    out.append(Finding(rel, f"edition {name!r}: title: {unmarked} dose(s) without the mark"))
+    except (ValueError, KeyError, TypeError) as exc:
+        return [Finding(rel, f"not a search index: {type(exc).__name__}")]
+    out.extend(Finding(rel, f"edition {name!r} listed twice") for name in sorted({s for s in seen if seen.count(s) > 1}))
+    out.extend(Finding(rel, f"published edition {name!r} is not in the index") for name in published if name not in seen)
+    return out
+
+
 def check(dist: Path, rules: Rules) -> list[Finding]:
     findings: list[Finding] = []
     listed: dict[str, str] = {}
@@ -1036,6 +1175,7 @@ def check(dist: Path, rules: Rules) -> list[Finding]:
     findings.extend(check_robots(dist, rules))
     findings.extend(check_headers(dist, rules))
     findings.extend(check_feed(dist, rules))
+    findings.extend(check_search(dist, rules))
     return findings
 
 

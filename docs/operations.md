@@ -15,7 +15,7 @@ Something wrong is on the site, or a run is about to publish something wrong. In
 
 ## Schedule
 
-The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 08:47, and by manual dispatch (F2-09). The external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below), starts the scheduled runs; they are titled "Generate edition (external schedule)". The workflow has no GitHub cron: GitHub started its crons hours late or not at all, and on 2026-12-12 a Friday cron that started at 01:31 Brasília on Saturday passed the guard as a new day and published an extra edition, so the crons were removed.
+The workflow runs on Monday, Wednesday and Friday at 06:17 Brasília time (09:17 UTC), with a backup run at 07:17, and by manual dispatch (F2-09). The external trigger, a Cloudflare Worker that dispatches the workflow with `trigger=schedule` (PDL-117, ADR-0005; "External trigger" below), starts the scheduled runs; they are titled "Generate edition (external schedule)". The workflow has no GitHub cron: GitHub started its crons hours late or not at all, and on 2026-12-12 a Friday cron that started at 01:31 Brasília on Saturday passed the guard as a new day and published an extra edition, so the crons were removed.
 
 If the day's edition PR has not opened when you need it, check `gh run list --workflow generate.yml` for a scheduled run still queued or running, then dispatch by hand (below). When the manual run publishes, a scheduled run that starts later stops in the guard, because the edition or its branch exists; when it spends without publishing (no valid item, the cap), a later scheduled run is paid too, within the per-run cap.
 
@@ -46,7 +46,7 @@ gh pr close <number> --delete-branch     # the edition never reaches main
 
 ## External trigger
 
-A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons are the schedule (06:17 and 08:47 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
+A Cloudflare Worker, `pedsletter-schedule-trigger`, starts the scheduled runs (PDL-117, ADR-0005). Its source is `workers/schedule-trigger/`: `src/index.js` and `wrangler.toml`, whose two crons are the schedule (06:17 and 07:17 Brasília, Monday, Wednesday and Friday; Cloudflare's crons run in UTC). At each cron it calls GitHub's workflow dispatch API for `generate.yml` on `main` with `trigger=schedule`, and does nothing else: the run guard decides whether the run goes on. It has no HTTP route (`workers_dev = false`), so nothing can call it from outside. It runs on the Workers Free plan, which never bills: over a limit, Cloudflare refuses instead (`docs/decisions/0005-external-schedule-trigger.md`).
 
 Wrangler, Cloudflare's CLI, deploys it. It is not a project dependency: run it pinned through `npx` from `workers/schedule-trigger/`. `WRANGLER_SEND_METRICS=false` turns off its telemetry.
 
@@ -78,15 +78,15 @@ $W secret put GITHUB_TOKEN       # paste the token at the prompt
 
 ### Check a slot, and see a failed dispatch
 
-A few minutes after 06:17 (and 08:47):
+A few minutes after 06:17 (and 07:17):
 
 ```sh
 gh run list --workflow generate.yml --limit 5 --json displayTitle,event,createdAt,conclusion
 ```
 
-The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 08:47 run ends green in the guard ("scheduled run #N already ran").
+The Worker's run shows as `workflow_dispatch` titled "Generate edition (external schedule)", created within a minute or two of the slot. The 07:17 run ends green in the guard ("scheduled run #N already ran").
 
-If no such run appears, the dispatch failed. The 08:47 Worker cron tries again; if it fails too, there is no other schedule. To see why:
+If no such run appears, the dispatch failed. The 07:17 Worker cron tries again; if it fails too, there is no other schedule. To see why:
 
 - Cloudflare dashboard → Workers & Pages → `pedsletter-schedule-trigger` → Logs (Workers Logs, kept 7 days): each cron event with its "dispatched … HTTP 204" line or its error. Settings → Trigger Events → View events lists the last 100 cron events. `$W tail` streams the next ones live.
 - The error names GitHub's answer: `HTTP 401: Bad credentials` (token expired or revoked: renew it); `HTTP 403` or `HTTP 404` (the token lacks Actions write or this repository: create it again as above); `HTTP 422` (the workflow is disabled, or the input changed); `no answer` (GitHub or the network was down); `GITHUB_TOKEN not set` (the secret is missing).
@@ -195,11 +195,12 @@ The default way to take an edition down (`docs/architecture/overview.md`, "Withd
 3. Once Cloudflare deploys `main`, check the site:
    - the home page and `/rss.xml` no longer list the edition, so nothing links to it any more;
    - type its URL in the browser, `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`: it shows "Edição retirada", the date and the reason, and none of the edition's title, text or sources;
+   - `https://pedsletter.com.br/correcoes/`, linked in the footer, lists the edition's date and the reason, without a link to it;
    - its page source has `<meta name="robots" content="noindex, nofollow">`, and `https://pedsletter.com.br/sitemap.xml` no longer lists it.
 
 The withdrawn edition's article URLs then count as blocked: an edition that reuses one fails validation (F2-11).
 
-**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked.
+**Delete the file instead** when the content must not stay visible at all, even its date and reason: `git rm src/content/posts/YYYY-MM-DD-resumo.md`, commit and open a PR. After the deploy, the URL answers 404 (`dist/404.html`, "Página não encontrada"). A deleted edition's URLs are no longer blocked, and the corrections log does not list it.
 
 Either way the text stays in the Git history and in the merged PR; only GitHub Support can purge a PR's commits (AGENTS.md §4).
 
@@ -207,17 +208,53 @@ Either way the text stays in the Git history and in the merged PR; only GitHub S
 
 The site is indexed (PDL-86, ADR-0007), so a withdrawn edition can still show in search results until the engine crawls it again. For an error report (a response in the feedback form, "Reader feedback" below), a complaint or an error you find yourself:
 
-1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository.
+1. **Within 24 hours of the report**, read the edition against its source. When the error is in a number, a dose, a name or a claim the source does not make, withdraw it (above); for a typo, correct it (below). The PR says what was wrong in your own words, never the reader's: no response text enters the repository, except a comment you publish ("Publish a reader comment").
 2. When the report names a person or holds patient data, or when the edition does, follow AGENTS.md §4 first: the withdrawal reason names nobody, and a response that holds personal or patient data is deleted ("Reader feedback").
-3. Once the deploy shows the withdrawal, request removal of the URL from Google's results in Search Console (PDL-150 sets this up; until then, the page drops out when Google crawls it again).
-4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404.
+3. Once the deploy shows the withdrawal, request removal of the URL from Google's results ("Request a removal from Google" below).
+4. For a page that must go at once, roll back the deploy (below) or delete the edition file, which answers 404. Then request its removal from Google as in step 3.
 5. Last resort, when indexing itself is the problem: set `indexavel` to `false` in `src/config/indexing.json`, put `X-Robots-Tag: noindex, nofollow` back on `/*` in `public/_headers` (`make site-check` fails until both agree), open a PR and merge it. Every page then carries `noindex` and the sitemap is gone.
 
 `noarchive` keeps search engines that cache pages from showing a copy; it does not reach the Wayback Machine or copies made before the withdrawal.
 
+### Request a removal from Google
+
+A removal request hides a page from Google's results, usually within a day, for about six months. It does not take the page down: the `noindex` of a withdrawn edition, or the 404 of a deleted one, is what keeps it out after that. Never block the URL in `robots.txt`, or Google cannot read the `noindex`.
+
+1. Check that the live URL shows "Edição retirada" (withdrawn) or "Página não encontrada" (deleted or rolled back).
+2. In [Search Console](https://search.google.com/search-console), property `pedsletter.com.br`: Removals → **Temporary Removals** → **New Request** → **Temporarily remove URL**.
+3. Enter the edition's exact address, with the final slash: `https://pedsletter.com.br/edicoes/YYYY-MM-DD-resumo/`. Keep **Remove this URL only**; the prefix option would hide other pages. Confirm.
+4. Search Google for the edition's title. When the home page's result still shows the withdrawn text, make a second request with **Clear snippet in search** for `https://pedsletter.com.br/`. Never request the removal of the home page itself.
+5. Check the request's status in the same tab the next day.
+
+When the edition comes back, open the request's menu and choose **Cancel request**. Other search engines are not covered: there the page drops out when they crawl it again.
+
+### Set up Search Console
+
+The site is a Domain property, verified by one TXT record in the Cloudflare zone (PDL-150). Follow these steps to set it up again, or when Search Console says the verification lapsed; then do step 1, open the property's verification screen instead of step 2, and go on from step 3.
+
+Keep the TXT value and the Google account's name or address out of files, issues, PRs, logs and agent threads, screenshots included.
+
+1. Cloudflare → zone `pedsletter.com.br` → DNS → Records → **Import and Export** → **Export**. Keep the file outside the repository; it is the backup for step 4.
+2. Search Console → **+ Add property** → Domain property → `pedsletter.com.br`, with no `https://` or `www`.
+3. Choose **Any DNS provider** and record type **TXT**, and copy the value. Do not choose Cloudflare or click **Start verification**: a Cloudflare Pages user reported in 2023 that this automatic path deleted the apex CNAME and took the site down (error 522). Leave the tab open.
+4. Cloudflare → DNS → Records → **Add record**: type TXT, name `@`, the copied value as content, TTL Auto, **Save**. Change nothing else. The CNAME records of the apex and of `www` must still be listed. If one is gone, add it back at once: type CNAME, name `@` or `www`, target `pedsletter.pages.dev`, Proxied.
+5. Check the record without printing its value, then the site:
+
+   ```sh
+   dig +short TXT pedsletter.com.br | grep -c google-site-verification=
+   make domain-check
+   ```
+
+   The first prints 1 (0 means the record is not public yet; wait and repeat), and every probe of the second passes.
+6. Search Console → **Verify**. Keep the record for good: without it, Google ends the ownership after a grace period.
+7. Search Console → Sitemaps → **Add a new sitemap** → `https://pedsletter.com.br/sitemap.xml` → **Submit**. The status should become **Success**. When it says **Couldn't fetch**, as it did for some hours at first (PDL-150):
+   - Run `make domain-check`, which reads the live sitemap. Fix what fails.
+   - When it passes, paste the sitemap's address into URL Inspection and click **Test live URL**. Under **Page availability**, **Crawl allowed?** should be "Yes" and **Page fetch** "Successful". A failed fetch there points to something that stops Google only, such as a Cloudflare bot or security rule (Security → Events).
+   - When both pass, wait: [Google retries for a few days](https://support.google.com/webmasters/answer/7451001?hl=en). In PDL-150, after two submissions, the status cleared the same day. Submit the same address again only if the status has not changed after that.
+
 ## Reader feedback
 
-Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript. The one exception is a comment you approve, with at most its state, in the edition file ("Publish a reader comment" below).
 
 **Triage**, when Google's e-mail says a response came in:
 
@@ -225,9 +262,33 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 2. "Erro em um resumo": follow "Takedown" from step 1. The 24 hours count from the response.
 3. Delete a response that holds a name, a contact or patient data ("Delete responses" below), after noting the error in your own words.
 4. "Pedir retirada ou exclusão": for something on the site, follow "Takedown" from step 1, with the same 24 hours. For a message the reader sent, find it by its topic, date and excerpt, and delete it and the request.
-5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state. How a comment is published is PDL-160.
+5. Publish only a comment, and only when its answer to the publication question is "Sim", without a name, and at most with the state: "Publish a reader comment" below.
 6. "Comentar ou sugerir uma fonte": check the source against the inclusion criteria of [ADR-001](decisions/0001-curation-sources.md). To add, change or remove one, open an issue in your own words; its PR edits ADR-001 and `src/config/sources.json`, and the Fontes page follows.
-7. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+7. "Sugerir artigo": nothing to do. The generator does not take suggested articles (PDL-161, withdrawn). The topic stays in the form to show whether readers use it.
+8. Google's own link "Entre em contato com o proprietário do formulário" sends an e-mail with the reader's name and address. Do not reply, because the reply shows yours; delete it once triaged.
+
+**Publish a reader comment** (PDL-160). Do this yourself, by hand: no agent receives a comment before it is on the site. The repository is public and Git keeps every push, so the check has to pass before the commit. Never add a comment in GitHub's web editor, which publishes the text before any check runs.
+
+1. Read it for what the check cannot see. These pass: a single name that opens a sentence ("Maria discorda"), a name or a city in lower case, a name written like an acronym, a city the item itself names, a day written "23.12", and a frequency with no amount ("de 8/8h"). So does a clinical claim that is wrong.
+2. Publish it whole or cut sentences from it (the form says "inteiro ou em parte"). Never reword it.
+3. On a new branch, in a checkout with `make install` and `make hooks` done, add it to its item in the edition's frontmatter. Copy only the text and the state, never the city or the date. Leave `uf` out when the reader gave no state: the label is then "Comentário de leitor", without "médico". A second comment is a second `- texto:` in the same list.
+
+   ```yaml
+   artigos:
+     - titulo: ...
+       comentarios:
+         - texto: >-
+             Na minha UTI a hidrocortisona ainda entra cedo.
+           uf: SP
+   ```
+
+4. Run `make validate-posts` and `make content-check`. The output gives the item, the position of the comment and the reason, never the text. When it stops on a word that names nobody, add the word to `palavras`, `doencas` or `vocabulario` in `src/config/comments.json` in the same PR. For anything else, cut the sentence or drop the comment.
+5. Commit (`git commit` runs the same check on the staged file), push and open the PR. Put no comment text in the branch name, the commit message or the PR. The PR text needs the line `No issue link: reader comment`. Merge it once the checks pass; the `content` job also checks the edition's links again, so a source page that died since stops the PR.
+6. Open the live edition: the comment is under its item, with the note "Opiniões de leitores, sem verificação" above it and the right label below.
+
+**Remove a reader comment**, on the reader's request or your own decision: delete its entry (and `comentarios:` when it was the only one) and merge the PR. The page loses it on the deploy; the repository's history keeps it, as the form and the Privacidade page say. A name or patient data that slipped in follows AGENTS.md §4.
+
+**The commit check.** `core.hooksPath` points to one checkout's `scripts/hooks` for every worktree, so the hook is only as new as that checkout: pull `main` there after a change to it. It uses the `.venv` of the checkout you commit in, or else that one's, and refuses a staged edition when neither exists.
 
 **Delete responses.** One response sits in three places: the form, the Sheet and the Sheet's version history.
 
@@ -235,7 +296,7 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 2. Sheet: delete its row.
 3. Sheet → version history: delete the older versions. Google offers this to the owner on a personal account, and it cannot be undone.
 
-**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above.
+**Retention.** The form and the Privacidade page promise deletion within 12 months. On the first Monday of January, April, July and October, delete every response older than 8 months, in the three places above, in both forms ("Feature requests and polls" below).
 
 **Close the form**, for example against spam: in the form, Publicado → Gerenciar → stop accepting responses. Every link on the site then opens a page that says so. Open it again the same way.
 
@@ -270,6 +331,57 @@ Every section but the comment ones says that the message is not published. The c
 >
 > Mais detalhes: https://pedsletter.com.br/privacidade/
 
+## Feature requests and polls
+
+The footer link "Sugira melhorias" opens a second Google Form (PDL-164), with a poll and an open request. The site fills in nothing. Like the feedback form, it is on Filipe's own Google account, with its responses in a private Google Sheet of its own, shared with nobody. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript.
+
+**When to run a poll.** When a milestone starts, or when a choice between features depends on what readers want. The poll stays open until the next round replaces it. The first round (December 2026) lists the calculators of milestone v0.6.0 and later ones, and asks about site features, the editions, a WhatsApp channel, paying support and interest in reviewing.
+
+**Start a round:**
+
+1. In the Sheet, read the results of the round that ends (below).
+2. In the form, change the title block to "Enquete: <month> de <year>". Delete the old poll questions and create the new ones, so two rounds never share a column; the Sheet keeps the old columns. No link names a question, so new entry IDs break nothing.
+3. Keep "Pedidos" and the state question as they are. Ask for no name or contact, keep every question optional, and never add a file upload.
+4. Open the footer link in a private window. It must open with no sign-in and show neither the owner's name nor e-mail.
+
+With no poll to run, delete the poll block and its questions; the link and the requests stay.
+
+**Read the results** in the form's Respostas tab (totals and charts) or in the Sheet (each response). For a request worth building, open an issue in your own words, never the reader's.
+
+**Triage and retention** follow "Reader feedback": the text is untrusted, a response with a name, a contact or patient data is deleted, and each quarterly deletion covers this form too, in the same three places. The form and the Privacidade page promise deletion within 12 months and that no response is published. A deletion request arrives through the feedback form. To close the form, stop accepting responses.
+
+**The form's settings** are the feedback form's.
+
+| Block | Question (none required) | Answers |
+| --- | --- | --- |
+| Enquete: dezembro de 2026 | Quais dessas calculadoras você usaria, se tivesse no site? (até 3) | Checkboxes, at most 3: Manutenção hídrica; Idade corrigida do prematuro; Perda de peso do recém-nascido; Estatura-alvo (altura dos pais); Taxa de filtração glomerular estimada (Schwartz); Superfície corporal com escolha da fórmula; Curvas de crescimento e escore-z; Bilirrubina; Pressão arterial; Reidratação oral; Outro |
+| Enquete: dezembro de 2026 | O que mais faria diferença para você no site? (até 3) | Checkboxes, at most 3: Usar sem internet, como um aplicativo; Avaliar se um resumo foi útil; Comentar e conversar com outros leitores; Receber as edições por e-mail; Ouvir as edições em áudio; Edições por subespecialidade; Outro |
+| Enquete: dezembro de 2026 | O que você mudaria nas edições? | Checkboxes: Nada, está bom assim; Mais edições por semana; Menos edições por semana; Mais resumos por edição; Menos resumos por edição; Resumos mais curtos; Resumos mais detalhados |
+| Enquete: dezembro de 2026 | Você seguiria um canal do PedsLetter no WhatsApp? | Sim; Talvez; Não |
+| Enquete: dezembro de 2026 | Você apoiaria o PedsLetter com dinheiro, para cobrir custos de novas funções ou de mais edições? | Sim, até R$ 10 por mês; Sim, mais de R$ 10 por mês; Sim, uma vez ou outra; Talvez; Não |
+| Enquete: dezembro de 2026 | Se você é médico, teria interesse em ajudar a revisar os resumos? | Sim, toda semana; Sim, de vez em quando; Talvez; Não |
+| Pedidos | O que mais você gostaria de ver no PedsLetter? | Paragraph |
+| Pedidos | Se você é médico, em que estado atua? | Dropdown, the 27 UFs |
+
+The help texts to keep when a question returns in a later round:
+
+- WhatsApp: "O canal ainda não existe. Não escreva seu número."
+- Money: "Só uma pergunta: não há cobrança nem doação hoje."
+- Review: "Hoje nenhum profissional de saúde revisa as edições. É só uma sondagem; não escreva nome nem contato."
+- Requests: "Um tema, uma tabela de referência, uma função do site. Não escreva nomes, contatos nem dados de pacientes."
+
+The money and review questions only measure interest: the answers are anonymous, so nobody can be called back, and review starts only on Filipe's decision (PDL-83, PDL-84).
+
+**The form's description:**
+
+> Vote na enquete e peça o que falta no PedsLetter, que publica resumos de pediatria gerados por IA, sem revisão por profissional de saúde. São ideias em estudo, não promessas. Todas as perguntas são opcionais.
+>
+> Não escreva nomes, contatos nem dados de pacientes.
+>
+> PRIVACIDADE: recebemos só o que você preencher e a data e a hora do envio, não a sua conta do Google. As respostas ficam em uma planilha privada do responsável pelo site, servem para decidir o que melhorar no site, não são publicadas e são apagadas em até 12 meses. O link do próprio Google "Entre em contato com o proprietário do formulário" envia seu nome e e-mail; prefira este formulário.
+>
+> Mais detalhes: https://pedsletter.com.br/privacidade/
+
 ## Spot check after publication
 
 Skim each new edition within 24 to 48 hours of its publication: the titles, any number or dose, and that each source link opens the right article. Withdraw or correct as above. This is an operational habit, not a review: the site claims none, and the AI notice stays as it is.
@@ -279,7 +391,16 @@ Skim each new edition within 24 to 48 hours of its publication: the titles, any 
 For a small error (a typo, a wrong source name, a broken sentence):
 
 1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand.
-2. Merge once the checks pass.
+2. Unless it is only a typo, record the correction in the same edit, in the edition's frontmatter:
+
+   ```yaml
+   correcoes:
+     - data: 2026-12-23
+       motivo: "O nome de uma fonte estava errado."
+   ```
+
+   The corrections log (`/correcoes/`, linked in the footer) shows the date and the reason. Follow the same wording rules as a withdrawal reason (above). `data` is the day of the correction, without quotes. Keep earlier entries and add a new one for each correction. The build fails on an entry without a date or a reason.
+3. Merge once the checks pass. After the deploy, check that the log lists the correction: no check notices a misspelled field name.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
 

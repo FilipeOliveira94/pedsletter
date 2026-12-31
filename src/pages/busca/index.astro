@@ -1,0 +1,20 @@
+---
+import AvisoIA from "../../components/AvisoIA.astro";
+import FiltroCategorias from "../../components/FiltroCategorias.astro";
+import Base from "../../layouts/Base.astro";
+
+// Where the header's magnifier leads without JavaScript and from a calculator
+// (PDL-93). With JavaScript the popup opens here at once (Busca.astro). It does
+// not opt in to indexing: noindex, and not in the sitemap.
+---
+
+<Base title="Busca">
+  <div class="abertura" slot="abertura">
+    <h1>Busca</h1>
+    <p class="lema">Procure um item das edições pelo título, pelo resumo ou pela fonte.</p>
+  </div>
+  <AvisoIA />
+  <noscript><p>A busca precisa de JavaScript, que está desligado neste navegador. Veja os itens por categoria.</p></noscript>
+  <button type="button" class="abrir-busca" data-abre-busca hidden>Abrir a busca</button>
+  <FiltroCategorias />
+</Base>

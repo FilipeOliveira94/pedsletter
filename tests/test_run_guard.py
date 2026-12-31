@@ -23,7 +23,7 @@ from test_publish import TOKEN, FakeGitHub  # noqa: E402
 
 UTC = dt.timezone.utc
 DATE = "2026-12-02"
-NOW = dt.datetime(2026, 12, 2, 11, 47, tzinfo=UTC)  # the backup run, 08:47 in Brasília
+NOW = dt.datetime(2026, 12, 2, 11, 47, tzinfo=UTC)  # a backup run, 08:47 in Brasília (07:17 since 2026-12-24)
 FILE = f"/repos/owner/repo/contents/src/content/posts/{DATE}-resumo.md"
 BRANCH = f"/repos/owner/repo/git/ref/heads/edition/{DATE}"
 RUNS = "/repos/owner/repo/actions/workflows/generate.yml/runs"

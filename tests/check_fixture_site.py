@@ -28,7 +28,14 @@ output that:
 - each item's share icons sit above its source and carry its title, the dose
   marked, and its own address, and the withdrawn page has none (PDL-162);
 - no item's feedback link reads like the edition's, right below it (PDL-190);
+- reader comments show under their item, between its source and its feedback
+  link, as text: markup, Markdown and addresses are escaped or left as typed, a
+  dose is marked, and only a comment with a state says "médico"; no other built
+  file holds one, and the withdrawn edition's shows nowhere (PDL-160);
 - the withdrawn page has no contents pane, badge, item or category count (F3-10);
+- the corrections log lists the withdrawn edition's date and reason and each
+  correction of a published one, latest first, and only the footer of each page
+  links it (PDL-163);
 - `404.html` exists, with noindex and the audience notice (F2-07);
 - the home lists the published edition, with its items per category (F3-10);
 - the RSS feed lists the published edition with its link, the summary's dose
@@ -37,6 +44,9 @@ output that:
 - the link-preview tags (PDL-121): the published edition has its title, the
   AI prefix before its summary with the dose marked and the markup escaped;
   the withdrawn page and the home keep the default text;
+- the search index holds the published editions' items, each with its section,
+  and nothing of the withdrawn one, a comment, a tag or the page's controls;
+  the titles' doses carry the mark (PDL-93);
 - each category page lists its items, newest edition first, with badge, date,
   edition and a link to an anchor that exists; the empty one says so; the home
   and the category pages link each category that has items (PDL-92);
@@ -64,6 +74,7 @@ import html
 import json
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -311,7 +322,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
             need(re.match(r"\s*</article>", page[page.find(part) + len(part):]) is not None,
                  f"edicoes/{day}: Related does not end the edition")
     texts, ok = dose_marks(region(read("edicoes/2026-11-09-resumo"), '<section class="relacionadas"', "</section>"), mark)
-    need(texts == ["20 mg/kg/dia"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
+    need(texts == ["20 mg/kg/dia", ".5 mg/kg"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
 
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
@@ -330,7 +341,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
         got = [re.findall(r"<li>([^<]*)</li>", u) for u in re.findall(r'</span></span><ul class="assuntos"[^>]*>(.*?)</ul>', text)]
         need(got == want, f"{rel}: subjects {got}, expected {want}")
         shown = [n for names in want for n in names]
-        for name in ("Pneumologia", "Emergência", "Infectologia", "Reumatologia", "Nefrologia"):
+        for name in ("Pneumologia", "Emergência", "Infectologia", "Reumatologia", "Nefrologia e urologia"):
             need(text.count(name) == shown.count(name), f"{rel}: {name!r} outside the item's header")
     sitemap = dist / "sitemap.xml"
     need(not sitemap.is_file() or "/categorias/" not in sitemap.read_text(encoding="utf-8"),
@@ -368,9 +379,10 @@ def check(dist: Path) -> list[str]:
     need("http://exemplo.invalid" not in page, "edition: non-https URL rendered")
 
     # Raw HTML escaped.
-    # The theme script of the layout and the share script are the only ones (PDL-173, PDL-162).
-    need(re.findall(r"<script[^>]*>", page) == ['<script src="/tema.js">', '<script defer src="/compartilhar.js">'],
-         "edition: raw <script> rendered")
+    # The theme and search scripts of the layout and the share script are the only ones (PDL-173, PDL-93, PDL-162).
+    scripts = [re.sub(r"/_astro/Busca\.astro[^\"]*\.js", "BUSCA", s) for s in re.findall(r"<script[^>]*>", page)]
+    need(scripts == ['<script src="/tema.js">', '<script type="module" src="BUSCA">', '<script defer src="/compartilhar.js">'],
+         f"edition: raw <script> rendered: {scripts}")
     need("<img" not in page, "edition: raw <img> rendered")
     # A quoted <meta> attribute value is inert text (the og:description holds the
     # resumo, PDL-121), so only markup outside it counts as rendered.
@@ -458,16 +470,16 @@ def check(dist: Path) -> list[str]:
         need(f'href="{anchor}"' in page, f"edition: contents pane does not link {anchor}")
     need('aria-label="Itens por categoria"' in page, "edition: category count missing")
 
-    # Dose marks in the body: exactly the heading's and the two in the text,
+    # Dose marks in the body: exactly the heading's and the four in the text,
     # each titled and followed by the mark.
     texts, ok = dose_marks(corpo, mark)
-    need(sorted(texts) == sorted(["5 mg/kg", "50 mg/kg/dia", "10–15 mg/kg/dose"]), f"edition: body dose marks {texts}")
+    need(sorted(texts) == sorted(["5 mg/kg", "50 mg/kg/dia", "10–15 mg/kg/dose", ".5 mg/kg", ".5-.8 mg"]), f"edition: body dose marks {texts}")
     need(ok, "edition: a body dose lacks the hover text or the visible mark")
-    for plain in ("120 crianças", "95%", "10 g/dL"):
+    for plain in ("120 crianças", "95%", "10 g/dL", ".5 g/dL no fim.5 mg</p>"):
         need(plain in corpo, f"edition: plain text {plain!r} missing or altered")
     # Every dose span on the page sits in a region checked here (PDL-107).
     all_doses, _ = dose_marks(page, mark)
-    need(len(all_doses) == 6, f"edition: {len(all_doses)} dose marks on the page, expected 6 {all_doses}")
+    need(len(all_doses) == 9, f"edition: {len(all_doses)} dose marks on the page, expected 9 {all_doses}")
 
     # Edition title and item titles (PDL-107): the dose marked as in the body;
     # the date and the plain count beside it left alone.
@@ -491,6 +503,7 @@ def check(dist: Path) -> list[str]:
     # Withdrawn edition (F2-07): its URL says "Edição retirada", the date and the
     # reason (escaped), and nothing of its content appears in any built file.
     withdrawn_path = dist / "edicoes" / WITHDRAWN / "index.html"
+    requests_form = json.loads((ROOT / "src" / "config" / "requests.json").read_text(encoding="utf-8"))["formUrl"]
     need(withdrawn_path.is_file(), f"edicoes/{WITHDRAWN}/index.html missing")
     if withdrawn_path.is_file():
         gone = withdrawn_path.read_text(encoding="utf-8")
@@ -500,16 +513,87 @@ def check(dist: Path) -> list[str]:
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
         for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com",
-                       "wa.me", "compartilhar"):
-            need(marker not in gone, f"withdrawn page: {marker!r} present")
+                       "wa.me", "compartilhar", "comentario"):
+            need(marker not in gone.replace(requests_form, ""), f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
-                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c")
+                         "marcador-tag-retirada", "Artigo fictício C", "ficticio-c", "MARCADOR-CORRECAO-RETIRADA",
+                         "MARCADOR-COMENTARIO-RETIRADO")
     for path in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")):
         text = path.read_text(encoding="utf-8")
         for marker in withdrawn_content:
             need(marker not in text, f"{path.relative_to(dist)}: withdrawn content {marker!r} present")
+
+    # Search index (PDL-93): lower-case words without accents, so the withdrawn
+    # edition's texts are looked for in that form too. The published markers show
+    # that the same search finds what is there.
+    index_path = dist / "busca" / "indice.json"
+    need(index_path.is_file(), "busca/indice.json missing")
+    if index_path.is_file():
+        index_src = index_path.read_text(encoding="utf-8")
+        plain = unicodedata.normalize("NFD", index_src).encode("ascii", "ignore").decode().lower()
+        index = json.loads(index_src)
+        need([e["id"][:10] for e in index["edicoes"]]
+             == ["2026-11-16", "2026-11-13", "2026-11-11", "2026-11-09", "2026-11-06", "2026-11-04"], "search index: wrong editions")
+        for word in ("retirad", "marcador", "artigo ficticio c", "2026-11-18", "18/11/2026"):
+            need(word not in plain, f"search index: {word!r} present")
+        for word in ("hemoglobina", "seguimento", "artigo ficticio a", "periodico", "randomizado"):
+            need(word in plain, f"search index: {word!r} missing")
+        words = {w for e in index["edicoes"] for i in e["itens"] for w in i[4].split(" ")}
+        # Comments, tags, the edition's opening, the labels, the source line and the page's own controls.
+        need(not words & {"teste", "isolada", "abertura", "resultado", "voltar", "compartilhar", "whatsapp", "formulario", "confira"},
+             f"search index: text from outside the items: {sorted(words)}")
+        titles = [i[3] for e in index["edicoes"] for i in e["itens"]]
+        need(f"Artigo fictício A: 5 mg/kg ({mark}) em dose única" in titles and f"Alerta fictício B: 3 mg ({mark})" in titles,
+             f"search index: a title's dose without its mark: {titles}")
+        need([(e["id"][:10], i[0]) for e in index["edicoes"] for i in e["itens"]]
+             == [("2026-11-16", 1), ("2026-11-16", 0), ("2026-11-13", 1), ("2026-11-11", 1), ("2026-11-11", 2),
+                 ("2026-11-09", 1), ("2026-11-06", 0), ("2026-11-04", 1)], "search index: items do not point to their sections")
+
+    # Reader comments (PDL-160): the block's place, label, note and links are
+    # site_check's job for every build; here, how the fixture's text comes out.
+    com_rel = "edicoes/2026-11-11-resumo/index.html"
+    com_page = (dist / com_rel).read_text(encoding="utf-8")
+    com_item = region(com_page, 'id="Item-2"', "</section>")
+    need("comentario" not in region(com_page, 'id="Item-1"', "</section>"), "comments: shown under another item")
+    need(-1 < com_item.find('class="item-fonte"') < com_item.find('class="comentarios"') < com_item.find('class="item-feedback"'),
+         "comments: not between the item's source and its feedback link")
+    need(re.findall(r"<figcaption>([^<]*)</figcaption>", com_item)
+         == ["Comentário de leitor — médico, SP", "Comentário de leitor"], "comments: wrong labels")
+    need("&lt;b&gt;HTML&lt;/b&gt;, [link](https://exemplo.invalid/a) e https://exemplo.invalid/b." in com_item,
+         "comments: markup, Markdown or an address did not come out as text")
+    need('5 mg/kg</span> <span class="dose-aviso">' in com_item, "comments: a dose without the mark")
+    holders = [str(p.relative_to(dist)) for p in sorted(dist.rglob("*")) if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")
+               and "MARCADOR-COMENTARIO" in p.read_text(encoding="utf-8")]
+    need(holders == [com_rel], f"comments: text found in {holders}")
+
+    # Corrections log (PDL-163): built from the frontmatter, linked once per page
+    # and only from the footer. It names the withdrawn edition by its date and
+    # does not link it.
+    log_path = dist / "correcoes" / "index.html"
+    need(log_path.is_file(), "correcoes/index.html missing")
+    if log_path.is_file():
+        log = re.sub(r"\s+", " ", log_path.read_text(encoding="utf-8"))
+        main_html = log[log.index("<main"):log.index("</main>")]
+        entries = [" ".join(html.unescape(re.sub(r"<[^>]*>", "", li)).split())
+                   for li in re.findall(r"<li[^>]*>(.*?)</li>", main_html)]
+        want = ["Edição de 18/11/2026. Motivo: Fixture de teste <b>retirada</b>.",
+                "Edição de 16/11/2026, corrigida em 20/11/2026. Motivo: Nome de fonte errado.",
+                f"Edição de 16/11/2026, corrigida em 17/11/2026. Motivo: O <b>título</b> citava 5 mg/kg {mark}."]
+        need(entries == want, f"corrections log: entries are {entries!r}")
+        need(main_html.count('href="/edicoes/2026-11-16-resumo/"') == 2, "corrections log: corrected edition not linked")
+        need("noindex" in log, "corrections log: noindex missing")
+    for path in sorted(dist.rglob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        rel = path.relative_to(dist)
+        need(text[text.find("<footer"):].count(f'href="{requests_form}"') == 1, f"{rel}: footer without the requests form (PDL-164)")
+        need(text.count('href="/correcoes/"') == 1, f"{rel}: corrections log not linked exactly once")
+        need('href="/correcoes/"' in text[text.find("<footer"):], f"{rel}: corrections log linked outside the footer")
+        if path not in (withdrawn_path, log_path):
+            need("18/11/2026" not in text, f"{rel}: names the withdrawn edition's date")
+        if path != withdrawn_path:
+            need(f"/edicoes/{WITHDRAWN}/" not in text, f"{rel}: links the withdrawn edition")
 
     # 404 page (F2-07): Cloudflare Pages serves the home page with 200 for an
     # unknown path unless the build has a top-level 404.html.
@@ -532,12 +616,23 @@ def check(dist: Path) -> list[str]:
     need(texts == ["20 mg/kg/dia"] and ok, f"home: title dose marks {texts}")
     resumo = region(card, '<p class="resumo">', "</p>")
     texts, ok = dose_marks(resumo, mark)
-    need(texts == ["50 mg/kg/dia"] and ok, f"home: summary dose marks {texts}")
+    need(texts == [".5 mg/kg", ".5-.8 mg", "50 mg/kg/dia"] and ok, f"home: summary dose marks {texts}")
     need("&amp; &lt;b&gt;HTML&lt;/b&gt;, e 10 g/dL.</p>" in resumo and "<b>" not in home,
          "home: summary markup not escaped or lab value altered")
     need("1 artigo</li>" in home and "1 alerta</li>" in home, "home: category count of the edition missing")
     need('<link rel="alternate" type="application/rss+xml" title="PedsLetter" href="/rss.xml">' in home,
          "home: no feed autodiscovery link")
+
+    # A title's dose with no leading zero (PDL-193): the page, its <title> and link preview, the home card and the feed.
+    bare = (dist / "edicoes" / "2026-11-13-resumo" / "index.html").read_text(encoding="utf-8")
+    plain_title = f"Edição de teste D: .5 mg/kg ({mark})"
+    texts, ok = dose_marks(region(bare, "<h1>", "</h1>"), mark)
+    need(texts == [".5 mg/kg"] and ok, f"edicoes/2026-11-13: <h1> dose marks {texts}")
+    need(f"<title>{plain_title} · PedsLetter</title>" in bare and f'<meta property="og:title" content="{plain_title}">' in bare,
+         "edicoes/2026-11-13: dose in the <title> or og:title not marked once")
+    cards = [c for c in home.split('<li class="cartao">') if 'href="/edicoes/2026-11-13-resumo/"' in c]
+    texts, ok = dose_marks(cards[0] if cards else "", mark)
+    need(texts == [".5 mg/kg"] and ok, f"home: 2026-11-13 dose marks {texts}")
 
     # Link previews (PDL-121): edition title, AI prefix, dose marked, markup
     # escaped; the withdrawn page keeps the default text.
@@ -553,7 +648,7 @@ def check(dist: Path) -> list[str]:
     og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', page)
     desc = og_desc.group(1) if og_desc else ""
     need(desc.startswith(og["aiPrefix"] + " "), "og: edition description lacks the AI prefix")
-    need(f"50 mg/kg/dia ({mark})" in desc, "og: dose in the description not marked")
+    need(f"cita .5 mg/kg ({mark}), .5-.8 mg ({mark}), 50 mg/kg/dia ({mark})" in desc, "og: dose in the description not marked")
     need(f"10 g/dL ({mark})" not in desc, "og: lab value marked as a dose")
     # & is escaped and the quoted value runs to the end of the resumo, so its
     # markup stays text inside the attribute.
@@ -583,7 +678,8 @@ def check(dist: Path) -> list[str]:
         need(it.findtext("link") == f"{site}/edicoes/{PUBLISHED}/", "feed: link wrong")
         need(it.findtext("pubDate") == "Mon, 16 Nov 2026 00:00:00 GMT", "feed: pubDate wrong (day shift?)")
         desc = it.findtext("description") or ""
-        need(f"50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")
+        need(f"cita .5 mg/kg ({mark}), .5-.8 mg ({mark}), 50 mg/kg/dia ({mark})" in desc, "feed: dose in the summary not marked")
+        need(plain_title in [i.findtext("title") for i in items], "feed: title dose with no leading zero not marked once")
         need("e 10 g/dL. " in desc and f"10 g/dL ({mark})" not in desc, "feed: lab value marked as a dose")
         need(desc.endswith(avisos["curadoriaIA"]), "feed: AI notice not at the end of the description")
     need("&amp; &lt;b&gt;HTML&lt;/b&gt;" in feed_src and "<b>" not in feed_src, "feed: summary markup not escaped")

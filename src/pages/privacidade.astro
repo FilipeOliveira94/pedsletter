@@ -1,9 +1,11 @@
 ---
 import Base from "../layouts/Base.astro";
+import { pedidos } from "../config/site";
 import { TEXTO_FEEDBACK_EDICAO, TEXTO_FEEDBACK_ITEM } from "../lib/feedback";
 
 // The feedback form's own description (docs/operations.md, "Reader feedback")
-// makes the same promises: change both together (PDL-158).
+// makes the same promises: change both together (PDL-158). So does the requests
+// form's ("Feature requests and polls", PDL-164).
 ---
 
 <Base title="Privacidade" indexar>
@@ -13,7 +15,9 @@ import { TEXTO_FEEDBACK_EDICAO, TEXTO_FEEDBACK_ITEM } from "../lib/feedback";
     as páginas carregam um script do próprio site, que aplica o tema claro ou escuro. Se você escolher um tema, a
     escolha fica guardada só no seu navegador e não é enviada; voltar ao tema do sistema apaga o que foi guardado. As
     edições carregam outro script do próprio site, para os botões "Compartilhar" e "Copiar link"; ele só compartilha ou
-    copia algo quando você toca em um deles e não guarda nada. As calculadoras também têm um script próprio, que faz a
+    copia algo quando você toca em um deles e não guarda nada. A busca, na lupa do alto das páginas, tem um script
+    próprio, que baixa o índice das edições e procura nele no seu navegador; o que você digita não é enviado nem
+    guardado pelo site. As calculadoras também têm um script próprio, que faz a
     conta no seu navegador; os valores digitados não são enviados nem guardados.
   </p>
   <p>A Cloudflare, que hospeda o site, processa as requisições conforme a própria política de privacidade.</p>
@@ -36,8 +40,17 @@ import { TEXTO_FEEDBACK_EDICAO, TEXTO_FEEDBACK_ITEM } from "../lib/feedback";
   <p>
     As respostas ficam em uma planilha privada do responsável pelo site, são usadas para corrigir erros e melhorar o
     site e são apagadas em até 12 meses. Só comentários podem ser publicados, inteiros ou em parte, e só se você responder
-    "Sim" à pergunta sobre publicação, sempre sem nome; o estado, se informado, pode aparecer junto. O que for publicado
+    "Sim" à pergunta sobre publicação, sempre sem nome; se você informar o estado, o comentário aparece como "médico" e com a sigla dele. O que for publicado
     fica no histórico público do site. Para apagar uma resposta, envie outra com o assunto "Pedir retirada ou exclusão",
     com o assunto e a data aproximada da primeira e um trecho da mensagem.
+  </p>
+  <p>
+    O link "{pedidos.label}", no rodapé das páginas, abre outro formulário do Google, com uma enquete e um espaço para
+    pedidos. O site não preenche nada nele; ao abrir o link, o Google recebe os dados usuais de acesso (como o endereço
+    IP). Todas as perguntas são opcionais, inclusive a do estado em que você atua como médico, e nenhuma pede nome,
+    e-mail nem outro contato. As respostas ficam em outra planilha privada do responsável pelo site, servem para decidir
+    o que melhorar no site, não são publicadas e são apagadas em até 12 meses. Para apagar uma antes disso, abra o
+    formulário de comentários por um link de qualquer edição, escolha "Pedir retirada ou exclusão" e informe que a
+    resposta é do formulário "{pedidos.label}", a data aproximada e um trecho dela.
   </p>
 </Base>

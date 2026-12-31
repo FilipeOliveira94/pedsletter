@@ -10,10 +10,10 @@ preview_urls = false
 
 # The only schedule of .github/workflows/generate.yml, which has no cron of its own
 # (tests/test_workflows.py). Cloudflare crons run in UTC. Day names, because Cloudflare numbers the
-# days from 1 = Sunday. 06:17 Brasília, and the 08:47 backup, which the run guard stops when the
+# days from 1 = Sunday. 06:17 Brasília, and the 07:17 backup, which the run guard stops when the
 # 06:17 run started.
 [triggers]
-crons = ["17 9 * * MON,WED,FRI", "47 11 * * MON,WED,FRI"]
+crons = ["17 9 * * MON,WED,FRI", "17 10 * * MON,WED,FRI"]
 
 # Not secret. The token is the Worker secret GITHUB_TOKEN (`wrangler secret put GITHUB_TOKEN`).
 [vars]

@@ -1,0 +1,82 @@
+{
+  "calculator": "idade-corrigida",
+  "references": [
+    {
+      "id": "sbp-prematura-2023",
+      "citation": "Sociedade Brasileira de Pediatria (SBP). A criança prematura: suas peculiaridades e o papel da família. Atualizado em maio de 2023.",
+      "url": "https://www.sbp.com.br/pediatria-para-familias/primeira-infancia/a-crianca-prematura-suas-peculiaridades-e-o-papel-da-familia/",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "caderneta-2025",
+      "citation": "Ministério da Saúde. Caderneta da Criança: menina, passaporte da cidadania. 7ª ed. rev. Brasília; 2025. p. 90.",
+      "url": "https://bvsms.saude.gov.br/bvs/publicacoes/caderneta_crianca_menina_passaporte_cidadania_7edrev.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "aap-2004",
+      "citation": "American Academy of Pediatrics (AAP), Committee on Fetus and Newborn. Age terminology during the perinatal period. Pediatrics. 2004;114(5):1362-1364 (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20180609043856/http://pediatrics.aappublications.org/content/pediatrics/114/5/1362.full.pdf",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "uw-corrected-age",
+      "citation": "University of Washington. Growth charts training, glossary: Corrected Age.",
+      "url": "https://depts.washington.edu/growth/cshcn/text/corrected.htm",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "healthychildren-2018",
+      "citation": "American Academy of Pediatrics (AAP), HealthyChildren.org. Corrected Age For Preemies. Atualizado em dezembro de 2018.",
+      "url": "https://www.healthychildren.org/English/ages-stages/baby/preemie/pages/Corrected-Age-For-Preemies.aspx",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Nascimento em 1º de agosto com 32 semanas, avaliação em 1º de novembro",
+      "reference": "sbp-prematura-2023",
+      "location": "exemplo de idade cronológica e corrigida; a fonte não diz o ano, e o resultado é o mesmo em qualquer um",
+      "choices": { "modo": "datas" },
+      "inputs": { "semanas": 32, "diasGestacao": 0, "nascimento": "2026-08-01", "avaliacao": "2026-11-01" },
+      "expected": { "idadeCorrigida": 1 },
+      "tolerance": { "idadeCorrigida": 0 }
+    },
+    {
+      "description": "Criança de 6 meses que nasceu com 28 semanas",
+      "reference": "caderneta-2025",
+      "location": "p. 90, \"Como calcular?\"",
+      "choices": { "modo": "idade" },
+      "inputs": { "semanas": 28, "diasGestacao": 0, "meses": 6, "dias": 0 },
+      "expected": { "idadeCorrigida": 3 },
+      "tolerance": { "idadeCorrigida": 0 }
+    },
+    {
+      "description": "Criança de 24 meses que nasceu com 28 semanas",
+      "reference": "aap-2004",
+      "location": "p. 1362",
+      "choices": { "modo": "idade" },
+      "inputs": { "semanas": 28, "diasGestacao": 0, "meses": 24, "dias": 0 },
+      "expected": { "idadeCorrigida": 21 },
+      "tolerance": { "idadeCorrigida": 0 }
+    },
+    {
+      "description": "Criança de 36 meses que nasceu com 27 semanas",
+      "reference": "uw-corrected-age",
+      "location": "exemplo \"LH\"",
+      "choices": { "modo": "idade" },
+      "inputs": { "semanas": 27, "diasGestacao": 0, "meses": 36, "dias": 0 },
+      "expected": { "idadeCorrigida": 33 },
+      "tolerance": { "idadeCorrigida": 0 }
+    },
+    {
+      "description": "Bebê de 4 meses que nasceu com 32 semanas",
+      "reference": "healthychildren-2018",
+      "location": "\"Here's an example\"",
+      "choices": { "modo": "idade" },
+      "inputs": { "semanas": 32, "diasGestacao": 0, "meses": 4, "dias": 0 },
+      "expected": { "idadeCorrigida": 2 },
+      "tolerance": { "idadeCorrigida": 0 }
+    }
+  ]
+}

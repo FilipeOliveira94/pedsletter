@@ -225,6 +225,53 @@ class Url(unittest.TestCase):
                 self.assertIsNone(vp.check_url(f"https://{host}{path}", SOURCES))
 
 
+class Comentarios(unittest.TestCase):
+    """Reader comments (PDL-160): the shape only; what a text may hold is in test_comments.py."""
+
+    def errors(self, comentarios, **item):
+        return errors(with_item(comentarios=comentarios, **item))
+
+    def test_every_state_and_no_state_pass(self):
+        ufs = vp.load_config(vp.COMMENTS_CONFIG)["ufs"]
+        self.assertEqual(len(set(ufs)), 27)
+        self.assertEqual(self.errors([{"texto": "Boa."}, *({"texto": "Boa.", "uf": uf} for uf in ufs)]), [])
+
+    def test_a_wrong_shape_fails(self):
+        limit = vp.load_config(vp.COMMENTS_CONFIG)["maxCaracteres"]
+        self.assertEqual(self.errors([{"texto": "x" * limit}]), [])
+        for bad, why in (("texto", "non-empty list"), ([], "non-empty list"), (None, "non-empty list"), (["texto"], "must be a mapping"),
+                         ([{"uf": "SP"}], "texto: must be"), ([{"texto": " "}], "texto: must be"), ([{"texto": 3}], "texto: must be"),
+                         ([{"texto": "a\n\nb"}], "one paragraph"), ([{"texto": "x" * (limit + 1)}], "characters"),
+                         ([{"texto": "a", "uf": "sp"}], "uf: must be"), ([{"texto": "a", "uf": "Recife"}], "uf: must be"),
+                         ([{"texto": "a", "uf": None}], "uf: must be"), ([{"texto": "a", "uf": ["SP"]}], "uf: must be"),
+                         ([{"texto": "a", "cidade": "Recife"}], "only texto and uf"), ([{"texto": "a", "nome": "x"}], "only texto and uf")):
+            with self.subTest(bad=str(bad)[:40]):
+                got = self.errors(bad)
+                self.assertEqual(len(got), 1, got)
+                self.assertIn(why, got[0])
+                self.assertNotIn("Recife", got[0])
+
+    def test_a_misspelled_or_misplaced_key_fails(self):
+        for key in ("comentario", "Comentarios", "comentários", "cometarios", "comenario", "comments", "coments", "omentarios"):
+            with self.subTest(key=key):
+                self.assertIn("a comment goes in its item's comentarios", " ".join(errors(with_item(**{key: [{"texto": "a"}]}))))
+                self.assertIn("a comment goes in its item's comentarios", " ".join(errors(fm(**{key: "a"}))))
+        self.assertIn("a comment goes in", " ".join(errors(fm(comentarios=[{"texto": "a"}]))))
+        self.assertEqual(errors(fm(correcoes=[], assunto="x", assuntos=["x"])), [])
+
+    def test_a_repeated_key_and_a_yaml_error_fail_without_the_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / NAME
+            for block, why in (("artigos:\n- comentarios:\n  - texto: Segredo um\n  comentarios:\n  - texto: b", "line 5: the same key twice"),
+                               ("artigos:\n- texto: Segredo: um", "line 3: "),
+                               ("artigos:\n- texto: *Segredo da Silva*", "line 3: "), ("artigos:\n- texto: !Segredo x", "line 3: ")):
+                path.write_text(f"---\n{block}\n---\n", encoding="utf-8")
+                got, problem = vp.read_frontmatter(path)
+                self.assertIsNone(got)
+                self.assertIn(why, problem)
+                self.assertNotIn("Segredo", problem)
+
+
 class TopLevel(unittest.TestCase):
     def test_file_name_and_date(self):
         self.assertEqual(errors(fm(), name="2026-12-01.md"), ["2026-12-01.md: file name must be YYYY-MM-DD-resumo.md"])

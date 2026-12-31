@@ -1,0 +1,35 @@
+{
+  "calculator": "perda-de-peso-rn",
+  "references": [
+    {
+      "id": "rcpch-health-staff",
+      "citation": "Royal College of Paediatrics and Child Health (RCPCH). UK-WHO growth charts: chart information for health staff.",
+      "url": "https://growth.rcpch.ac.uk/clinician/chart-information-health-staff/",
+      "consulted": "2026-12-24"
+    },
+    {
+      "id": "nz-fact-sheet-4",
+      "citation": "New Zealand Ministry of Health. New Zealand-World Health Organization Growth Charts. Fact Sheet 4: Plotting and assessing newborn infants (HP5145). Julho de 2010 (cópia no Internet Archive).",
+      "url": "https://web.archive.org/web/20241013175433/https://www.tewhatuora.govt.nz/assets/For-the-health-sector/Specific-life-stage/child-health/Growth-Charts-v2/factsheet-4-growth-charts-well-child.pdf",
+      "consulted": "2026-12-24"
+    }
+  ],
+  "cases": [
+    {
+      "description": "Bebê com 3,5 kg ao nascer e 3,15 kg aos 5 dias",
+      "reference": "rcpch-health-staff",
+      "location": "seção \"How should weight loss after birth be monitored?\"",
+      "inputs": { "nascimento": 3.5, "atual": 3.15, "idade": 5 },
+      "expected": { "perda": 10 },
+      "tolerance": { "perda": 0.05 }
+    },
+    {
+      "description": "Bebê com 3350 g ao nascer e 3200 g aos 10 dias",
+      "reference": "nz-fact-sheet-4",
+      "location": "p. 2, Example 2",
+      "inputs": { "nascimento": 3.35, "atual": 3.2, "idade": 10 },
+      "expected": { "perda": 4.5 },
+      "tolerance": { "perda": 0.05 }
+    }
+  ]
+}

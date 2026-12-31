@@ -1,6 +1,19 @@
 # Changelog
 
-Release notes per milestone, newest first, grouped by what a reader or the operator gets. Written when a milestone closes, from its closed issues (`~/.agents/claude/frameworks/epics.md`). The entries up to v0.2.0 were written at the epics migration (2026-12-02) from the merged PRs.
+Release notes per milestone, most recently closed first (so v0.6.0 comes before v0.5.0, which was still open), grouped by what a reader or the operator gets. Written when a milestone closes, from its closed issues (`~/.agents/claude/frameworks/epics.md`). The entries up to v0.2.0 were written at the epics migration (2026-12-02) from the merged PRs.
+
+## v0.6.0 More bedside calculators (2026-12-25)
+
+- **Five new calculators:** each runs in the browser, shows its math and sources, and is checked against published cases. Like the first two, they say they are not clinically validated, stay out of search engines, and are linked only from each other.
+  - Maintenance fluids by Holliday-Segar, per day and per hour ([PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58), PR #207).
+  - Preterm corrected age, from dates or from an age in months and days ([PDL-67](https://github.com/FilipeOliveira94/pedsletter/issues/67), PR #211).
+  - Newborn weight loss, with the published threshold for the baby's age ([PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68), PR #210).
+  - Mid-parental target height, with SBP's range of 5 cm on each side ([PDL-69](https://github.com/FilipeOliveira94/pedsletter/issues/69), PR #208).
+  - Estimated GFR by the 2009 Schwartz formula, for ages 1 to 16 ([PDL-70](https://github.com/FilipeOliveira94/pedsletter/issues/70), PR #209).
+- **Choice of formula:** body surface area offers Mosteller, DuBois, Haycock and Gehan-George ([PDL-172](https://github.com/FilipeOliveira94/pedsletter/issues/172), PR #206).
+- **Unusual and mismatched values:** an alert can say why a value is unusual, and it stays with the result after the confirmation ([PDL-58](https://github.com/FilipeOliveira94/pedsletter/issues/58)). Values that do not fit together, such as a current weight above the birth weight, give no result ([PDL-68](https://github.com/FilipeOliveira94/pedsletter/issues/68)).
+- **On a phone:** the calculator list is one row that scrolls sideways, so the form fits the first screen ([PDL-214](https://github.com/FilipeOliveira94/pedsletter/issues/214), PR #216).
+- **One rounding rule** ([PDL-213](https://github.com/FilipeOliveira94/pedsletter/issues/213))**:** maintenance fluids, target height and estimated GFR share one tested correction that keeps a half from rounding the wrong way. No result changed; BMI and body surface area do not use it yet and can show a half one digit low ([PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221)).
 
 ## v0.4.0 First calculator on its own domain (2026-12-22)
 

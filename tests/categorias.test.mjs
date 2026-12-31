@@ -35,7 +35,7 @@ test("astro.config.mjs runs categorizeItems before markDoses", () => {
   // markDoses adds the dose mark to heading text; matching after it would miss titles with a dose.
   const config = readFileSync(new URL("../astro.config.mjs", import.meta.url), "utf8");
   assert.match(config, /const categorizar = categorizeItems\(assuntos\);/);
-  assert.match(config, /hastPlugins:\s*\[categorizar,\s*compartilhar,\s*linksDeFeedback,\s*markDoses\]/);
+  assert.match(config, /hastPlugins:\s*\[categorizar,\s*searchText,\s*compartilhar,\s*comentariosDeLeitores,\s*linksDeFeedback,\s*markDoses\]/);
 });
 
 test("the category map holds exactly the categories in posts.json", () => {

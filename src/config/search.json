@@ -1,0 +1,8 @@
+{
+  "_comment": "Search (PDL-93). index is the built word index under dist/, which only the search script fetches (src/lib/busca-caixa.ts); src/pages/busca/indice.json.ts writes it, scripts/site_check.py checks it, and public/_headers keeps it out of search engines (indexing.json, noindexHeaderPaths). page is the page the header icon links to. minCharacters is where a search starts, maxResults how many results show, timeoutMs how long the index may take.",
+  "index": "busca/indice.json",
+  "page": "/busca/",
+  "minCharacters": 2,
+  "maxResults": 30,
+  "timeoutMs": 15000
+}

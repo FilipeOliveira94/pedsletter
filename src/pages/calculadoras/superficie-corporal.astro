@@ -11,19 +11,29 @@ import CalculatorPage from "../../layouts/CalculatorPage.astro";
 >
   <Fragment slot="uso">
     <p>
-      Digite o peso em quilogramas e a altura em centímetros e toque em Calcular. Para crianças menores de 2 anos, use
-      o comprimento medido com a criança deitada.
+      Escolha a fórmula, digite o peso em quilogramas e a altura em centímetros e toque em Calcular. A página começa em
+      Mosteller. Para crianças menores de 2 anos, use o comprimento medido com a criança deitada.
     </p>
   </Fragment>
   <Fragment slot="formula">
-    <p>Fórmula de Mosteller: superfície corporal (m²) = √(altura (cm) × peso (kg) ÷ 3600).</p>
+    <p>Superfície corporal em m², altura em cm e peso em kg:</p>
+    <ul>
+      <li>Mosteller (1987): √(altura × peso ÷ 3600).</li>
+      <li>DuBois (1916): 0,007184 × altura<sup>0,725</sup> × peso<sup>0,425</sup>.</li>
+      <li>Haycock (1978): 0,024265 × altura<sup>0,3964</sup> × peso<sup>0,5378</sup>.</li>
+      <li>
+        Gehan-George (1970), como impressa pela Cancer Care Ontario (2012): 0,0235 × altura<sup>0,42246</sup> ×
+        peso<sup>0,51456</sup>.
+      </li>
+    </ul>
   </Fragment>
   <Fragment slot="limitacoes">
     <ul>
       <li>O resultado é uma estimativa, não uma medida da superfície do corpo.</li>
+      <li>As fórmulas dão valores diferentes para o mesmo peso e altura. Use a fórmula que o protocolo indicar.</li>
       <li>
-        Outras fórmulas, como DuBois e Haycock, dão valores diferentes para o mesmo peso e altura. Use a fórmula que o
-        protocolo indicar.
+        A fórmula de DuBois subestima a superfície corporal de crianças pequenas: a diferença aumenta abaixo de 0,7 m² e
+        é maior no recém-nascido (7,96%), segundo Haycock e colaboradores (1978).
       </li>
       <li>A calculadora não verifica se o peso e a altura combinam entre si. Confira os valores digitados.</li>
       <li>Esta página não calcula nem recomenda dose de medicamento.</li>

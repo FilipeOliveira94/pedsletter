@@ -27,7 +27,7 @@ src/content/posts/    one .md file per edition
 src/components/       AI notice, wordmark, category badge and counts
 src/pages/            home, edition, about, notice, privacy, RSS, 404 (category and tag pages come with F3-11)
 src/markdown/         Sätteri plugins: HTML escape, dose marks, edition items
-src/calc/             calculator contract, unit catalog, runtime (PDL-53), parser and DOM layer (PDL-54); one folder per calculator
+src/calc/             calculator contract, unit catalog, runtime (PDL-53), parser and DOM layer (PDL-54), rounding correction (PDL-213); one folder per calculator
 scripts/              format, content, link, authorship and site checks
 pipeline/             collector, generator, gate, publisher, run guard and drop report (Python)
 workers/              the Cloudflare Worker that dispatches the generation schedule (PDL-117); deployed by Filipe
@@ -79,6 +79,9 @@ data: 2026-11-16
 resumo: "Uma frase sobre a edição."
 status: publicado         # publicado | retirado
 motivoRetirada:           # required when retirado
+correcoes:                # optional, by hand: corrections after publication, for /correcoes/
+  - data: 2026-11-30
+    motivo: "..."
 artigos:
   - titulo: "Título original do artigo"
     fonte: "Nome do periódico ou entidade"
@@ -88,6 +91,9 @@ artigos:
     categoria: artigo          # artigo | diretriz | alerta | noticia
     acesso: "texto completo"   # or "apenas resumo"
     assuntos: [neonatologia, infectologia]   # optional; 1 to 3 from src/config/posts.json
+    comentarios:               # optional, by hand: reader comments Filipe approved (PDL-160)
+      - texto: "..."           # plain text, one paragraph
+        uf: SP                 # only when the reader gave a state
 ---
 
 ## Título original do artigo
@@ -115,6 +121,7 @@ The generation job checks each item before any push (F2-13: `pipeline/gate.py` a
 | Authorship | The fixed terms in `src/config/authorship.json` and the names in the `AUTHORSHIP_BLOCKED_NAMES` secret fail the `authorship` job, in the tracked files, the built site and the PR title and body; the output gives file, line and list index only; a missing or empty secret fails. The generation job calls `scripts/authorship_check.py`'s `scan_text` before any push (F2-13), and `make hooks` turns on a pre-commit hook that reads the names from the environment | F1-06 |
 | Grounding | A journal article names a collected candidate; a tier 2 URL equals a search result of the same run. The model copies the source title into `tituloOriginal` (never published), which must match the candidate's or the search result's title, ignoring case, accents and punctuation; the write call gets the search results' URLs and titles for that. Every number in a tier 1 item's text appears in its abstract or title, read with comma, dot, space and middle dot as separators; tier 2 items carry no numbers except dates and, in `titulo`, the numbers of the source's own title, where a date gives only its year (PDL-153). Digits glued to a letter (COVID-19, H5N1) are names, not numbers. A shortened year range in the source ("2000-21", "2000–21", "2000/21") also gives its end year when the first year is from 1900 to the run's year and the end year is later; a date such as 2001-11-30 is not a range | F2-13, F2-18, PDL-153 |
 | Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title or summary means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
+| Reader comments | Optional, on an item, in the frontmatter (PDL-160). `validate_posts.py` checks the shape: `texto` and `uf` only, one paragraph, one of the 27 states, and no key that looks like a misspelled `comentarios`. `pipeline/comments.py` checks the text, in withdrawn editions too: no dose, no sensitive number (a date with its day, a contact, a document or record number, one patient's age), no link, no term of `authorship.json`, no word that looks like a name. Its lists are in `src/config/comments.json`. The pre-commit hook runs it on the staged edition, before the text is public, and the `content` job runs it again. `src/markdown/reader-comments.ts` shows a comment as text only | PDL-160 |
 | Raw HTML | A `<` that could open a tag, comment or declaration in any field drops the item (the site shows raw HTML as text anyway, F1-04) | F2-13 |
 
 ### Auto-merge
@@ -142,7 +149,7 @@ Withdrawn or deleted text stays in the Git history. The steps, the incident orde
 
 - `src/config/site.ts` exports the `indexavel` switch from `src/config/indexing.json`; it is on since PDL-86 ([ADR-0007](../decisions/0007-indexing-without-review.md)).
 - A page is indexed only when the switch is on and the page opts in with `indexar` on `Base.astro`: the home, published editions, `/sobre/`, `/aviso/` and `/privacidade/`. Indexed pages send `<meta name="robots" content="noarchive">`; every other page sends `noindex, nofollow`.
-- With the switch on, `astro.config.mjs` injects `/sitemap.xml` (`src/indexacao/sitemap.xml.ts`, built by `src/lib/indexacao.ts`), which lists the opted-in pages and the published editions; `robots.txt` (`src/pages/robots.txt.ts`) adds its `Sitemap` line. `public/_headers` sends `X-Robots-Tag: noindex` on `/rss.xml` only.
+- With the switch on, `astro.config.mjs` injects `/sitemap.xml` (`src/indexacao/sitemap.xml.ts`, built by `src/lib/indexacao.ts`), which lists the opted-in pages and the published editions; `robots.txt` (`src/pages/robots.txt.ts`) adds its `Sitemap` line. `public/_headers` sends `X-Robots-Tag: noindex` on `/rss.xml` and `/busca/indice.json` only.
 - With it off, every page carries `noindex`, there is no sitemap and no `Sitemap` line, and `public/_headers` must send `X-Robots-Tag: noindex` on `/*` again.
 - `robots.txt` never has a `Disallow`: a crawler blocked by `robots.txt` never gets to read the `noindex`.
 - `make site-check` (`scripts/site_check.py`, in the CI `build` job) walks every page of the build and fails if a §4 notice is missing or a `<script>` is anything but a file of the site itself (ADR-0008), and, by the switch's mode, if the sitemap and the `noindex` pages disagree, `robots.txt` has the wrong `Sitemap` line or a `Disallow`, or `_headers` disagrees with the switch (F1-03, PDL-86). Its path rules are in `src/config/site-check.json`, the notice text in `src/config/avisos.json`, the switch in `src/config/indexing.json`.
@@ -154,21 +161,32 @@ No component, page, metadata or repository file names a professional or states a
 - On every edition, on the home page and in the README: "Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. Confira sempre a fonte original."
 - On every page: "Conteúdo destinado a médicos e demais profissionais de saúde."
 
+## Search
+
+The search runs in the reader's browser, with no dependency and no service (PDL-93).
+
+- **Text.** `src/markdown/search-text.ts` takes each item's own body text right after `categorizeItems` cuts the items. The template's text, the bold labels, the source block and the reader comments are not in it.
+- **Index.** `src/pages/busca/indice.json.ts` writes `/busca/indice.json` from published editions only: per item, its title with each dose marked, its source, its category, its section number and the sorted unique words of the rest. `make site-check` compares it with the edition pages of the build.
+- **Matching.** `src/lib/busca.ts`, pure and tested under Node: every query word must start a word of the item, in the singular or the plural, without accents; a number must be whole. Items with more query words in the title come first, then the newest.
+- **Popup.** `src/components/Busca.astro` and `src/lib/busca-caixa.ts`. The index is fetched once, on the first search. What is typed goes into no request, address or storage, and edition text only becomes text nodes. The calculator pages get the icon without the popup or its script: their policy allows no connection, so the icon links to `/busca/`.
+
+The settings are in `src/config/search.json`.
+
 ## Calculators (phase 5 on, after gate G3)
 
-Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendered by the `<Calculator>` component. The only other JavaScript in the browser is the theme switch, `public/tema.js`, on every page (PDL-173), and the share icons of each item, `public/compartilhar.js`, on published editions (PDL-162; `src/markdown/share-buttons.ts` writes them into the body).
+Each calculator is a definition in `src/calc/<id>/` with a `cases.json`, rendered by the `<Calculator>` component. The only other JavaScript in the browser is the theme switch, `public/tema.js`, on every page (PDL-173), the search popup on every page but the calculators' ("Search" above), and the share icons of each item, `public/compartilhar.js`, on published editions (PDL-162; `src/markdown/share-buttons.ts` writes them into the body).
 
-A calculator is three files and no engine change (PDL-53): `src/calc/<id>/definition.ts` (a `defineCalculator` call), `src/calc/<id>/cases.json` (a `CaseFile`) and its page under `src/pages/calculadoras/`. There is no central list. The contract (`src/calc/contract.ts`) requires a unit from the closed catalog in `src/calc/units.ts` on every field, output and step, plus hard limits and a plausible range on every field. `defineCalculator` refuses at import what the types cannot express: ranges, ids, decimals and references. The runtime (`src/calc/runtime.ts`) is DOM-free and takes numbers. It returns one of these outcomes:
+A calculator is three files and no engine change (PDL-53): `src/calc/<id>/definition.ts` (a `defineCalculator` call), `src/calc/<id>/cases.json` (a `CaseFile`) and its page under `src/pages/calculadoras/`. There is no central list. The contract (`src/calc/contract.ts`) requires a unit from the closed catalog in `src/calc/units.ts` on every field, output and step, plus hard limits and a plausible range on every field. A definition may also list `choices`, such as the formula (PDL-172), apart from the numeric `fields`; one without an `initial` option starts unselected (PDL-69). A field may exist only under one option (`when`), and a date is a number whose unit is `data` (`src/calc/dates.ts`, PDL-67). An optional `refuse` gets the values and the choices and refuses values that do not go together, on one field or on several (PDL-68). `defineCalculator` refuses at import what the types cannot express: ranges, ids, decimals and references. A `compute` whose result can fall on a shown half passes it through `exact` (`src/calc/exact.ts`, PDL-213), which drops floating-point error. The runtime (`src/calc/runtime.ts`) is DOM-free and takes numbers. It returns one of these outcomes:
 
 - `suspended`: the calculator is suspended, and `compute` never runs.
-- `invalid`: a field is missing or outside its hard limits.
+- `invalid`: a field is missing or outside its hard limits, a choice has no valid option, or `refuse` refused the values.
 - `confirm`: a field is implausible and not yet confirmed.
 - `failed`: `compute` threw or returned a non-finite value.
 - `result`: the full result. It is the only outcome that carries values.
 
-It formats with the decimal comma and never groups thousands. `make island-size` (CI `build` job) bundles each island (the DOM layer, the runtime and one definition) with Vite and fails above 30 000 bytes of gzip (`src/config/calculators.json`). The case runner (`tests/calc-cases.test.mjs`, PDL-55, in `make test`) fails a calculator without a valid `cases.json` and turns each case into a test that runs through `evaluate()` and names its source.
+It formats with the decimal comma and never groups thousands. `make island-size` (CI `build` job) bundles each island (the DOM layer, the runtime and one definition) with Vite and fails above 30 000 bytes of gzip (`src/config/calculators.json`). The case runner (`tests/calc-cases.test.mjs`, PDL-55, in `make test`) fails a calculator without a valid `cases.json` or with an option that no case covers, and turns each case into a test that runs through `evaluate()` and names its source.
 
-The `<Calculator>` component (`src/components/Calculator.astro`, PDL-54) renders the form from the definition at build time: label, unit, field, error slot, the confirmation box and the result region. It has no script of its own. The page adds a module script that imports the definition module and calls `mountCalculator` (`src/calc/mount.ts`). That DOM layer parses each field (`src/calc/parse.ts`: `12,5` and `12.5` alike, `3.450` refused as ambiguous, a comma always decimal), hands the numbers to `evaluate()` and shows its outcome. The fields stay disabled until it mounts, and inputs have no `name`. `astro.config.mjs` never inlines a script, so a calculator page only loads its own `/_astro/*.js` and the theme script, and works under `script-src 'self'`. `make calc-browser` (CI `build` job) drives the fixture pages that only `--mode fixtures` builds (`tests/fixtures/calc/pagina/`) in Chromium, with the keyboard only, axe and that policy. It also drives the production calculator pages from `dist/` (PDL-61) and the theme switch on every kind of page, the items' share icons (PDL-162), and checks that every other page loads the theme script alone (PDL-173).
+The `<Calculator>` component (`src/components/Calculator.astro`, PDL-54) renders the form from the definition at build time: label, unit, field, error slot, the confirmation box and the result region. It has no script of its own. The page adds a module script that imports the definition module and calls `mountCalculator` (`src/calc/mount.ts`). That DOM layer parses each field (`src/calc/parse.ts`: `12,5` and `12.5` alike, `3.450` refused as ambiguous, a comma always decimal), hands the numbers to `evaluate()` and shows its outcome. The fields stay disabled until it mounts, and inputs have no `name`. `astro.config.mjs` never inlines a script, so a calculator page only loads its own `/_astro/*.js` and the theme script, and works under `script-src 'self'`. `make calc-browser` (CI `build` job) drives the fixture pages that only `--mode fixtures` builds (`tests/fixtures/calc/pagina/`) in Chromium, with the keyboard only, axe and that policy. It also drives the production calculator pages from `dist/` (PDL-61) and the theme switch on every kind of page, the items' share icons (PDL-162), the category filter under forced colours (PDL-186) and the edition list with a long word in a title (PDL-183), and checks that every other page loads the theme script alone (PDL-173).
 
 A calculator page uses the template `src/layouts/CalculatorPage.astro` (PDL-56): the switcher between calculators (`CalculadorasNav.astro`), the title, the form, one small "Não validada clinicamente" line, then Como usar, Fórmula, Exemplo, Limitações and Referências as static `<details>`, closed by default. The page writes the first, second and fourth sections (required slots); the example is one case of its `cases.json` and the references come from the definition and the cases (`src/calc/page.ts`), so the page holds no hand-typed number. The result region shows the outputs large and keeps the values used and the math in a closed `<details>`. The template never opts in to indexing, so calculator pages stay `noindex`. `tests/check_fixture_site.py` checks the template on the demo fixture page.
 
@@ -191,5 +209,5 @@ Drug calculators come only in phase 9, and so does the generic weight-based dose
 | --- | --- |
 | Privacy | No personal data collected: no sign-up, form, comment or e-mail; no analytics for now |
 | Accessibility | WCAG 2.2 AA: 4.5:1 contrast, keyboard use, 44 px touch targets. In the calculators: labels, errors via `aria-describedby`, result in `aria-live` and `inputmode="decimal"` |
-| Performance | A few small scripts of the site's own (ADR-0008), checked by the page walker (F1-03) and a `script-src 'self'` policy; 30 kB gzip per calculator island; system fonts; from phase 5, Lighthouse CI blocks merge below 95, except for the SEO category (F3-04) |
+| Performance | A few small scripts of the site's own (ADR-0008), checked by the page walker (F1-03) and a `script-src 'self'` policy; 30 kB gzip per calculator island and for the search script; system fonts; from phase 5, Lighthouse CI blocks merge below 95, except for the SEO category (F3-04) |
 | Cost | The Claude API, up to US$30 a month for every run, split between scheduled runs, development and eval runs and a reserve (ADR-004), and the domain, about R$40 a year (ADR-006). Any other cost needs an ADR |

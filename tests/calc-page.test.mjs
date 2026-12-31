@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defineCalculator } from "../src/calc/contract.ts";
 import { formatConsulted, pageExample, pageReferences, pageText } from "../src/calc/page.ts";
+import escolhaCases from "./fixtures/calc/escolha/cases.json" with { type: "json" };
+import escolha from "./fixtures/calc/escolha/definition.ts";
 import avisos from "../src/config/avisos.json" with { type: "json" };
 
 const REF = { id: "ficticia", citation: "Referência fictícia.", url: "https://example.org/", consulted: "2026-12-19" };
@@ -44,6 +46,13 @@ function cases(overrides = {}) {
     ...overrides,
   };
 }
+
+test("the example of a calculator with a choice names the case's option first (PDL-172)", () => {
+  assert.deepEqual(pageExample(escolha, escolhaCases, "Triplo de um comprimento").inputs, [
+    { label: "Fator", text: "Triplo" },
+    { label: "Comprimento X", text: "12,5 cm" },
+  ]);
+});
 
 test("the example shows the case's inputs as typed and its outputs at their decimals", () => {
   const ex = pageExample(def, cases(), "Caso com decimais");

@@ -6,6 +6,7 @@
 // Each page uses CalculatorPage.astro, as a real calculator page does; the
 // script imports each definition module directly (Calculator.astro).
 //   demo          the fictional calculator of tests/fixtures/calc/demo
+//   escolha       the fictional calculator with a choice (PDL-172)
 //   suspensa      a suspended one: disabled, with its notice
 //   nao-definida  a copy of demo that skipped defineCalculator (a spread drops
 //                 the PDL-53 mark): evaluate() refuses it, so it stays disabled
@@ -15,10 +16,12 @@ import type { Calculator as Definition } from "../../../../src/calc/contract.ts"
 import CalculatorPage from "../../../../src/layouts/CalculatorPage.astro";
 import demoCases from "../demo/cases.json";
 import demo from "../demo/definition.ts";
+import escolhaCases from "../escolha/cases.json";
+import escolha from "../escolha/definition.ts";
 import suspensa from "./suspensa.ts";
 
 export function getStaticPaths() {
-  return [{ params: { id: "demo" } }, { params: { id: "suspensa" } }, { params: { id: "nao-definida" } }];
+  return [{ params: { id: "demo" } }, { params: { id: "escolha" } }, { params: { id: "suspensa" } }, { params: { id: "nao-definida" } }];
 }
 
 // The suspended fixture is no calculator (no cases.json, PDL-55), so its page
@@ -40,6 +43,7 @@ const suspensaCases = {
 
 const pages: Record<string, { definition: Definition; cases: unknown; exemplo: string }> = {
   demo: { definition: demo, cases: demoCases, exemplo: "Comprimentos com decimal" },
+  escolha: { definition: escolha, cases: escolhaCases, exemplo: "Dobro de um comprimento" },
   suspensa: { definition: suspensa, cases: suspensaCases, exemplo: "Dobro de um comprimento" },
   "nao-definida": {
     definition: { ...demo, id: "nao-definida", title: "Não definida (fictícia)" } as Definition,
@@ -66,9 +70,11 @@ const page = pages[Astro.params.id ?? ""] ?? pages.demo!;
   import type { Calculator as Definition } from "../../../../src/calc/contract.ts";
   import { mountCalculator } from "../../../../src/calc/mount.ts";
   import demo from "../demo/definition.ts";
+  import escolha from "../escolha/definition.ts";
   import suspensa from "./suspensa.ts";
 
   mountCalculator(demo);
+  mountCalculator(escolha);
   mountCalculator(suspensa);
   mountCalculator({ ...demo, id: "nao-definida" } as Definition);
 </script>

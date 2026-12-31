@@ -1,11 +1,14 @@
 import { regexDoses } from "../lib/dose";
 import avisosJson from "./avisos.json";
+import commentsJson from "./comments.json";
 import dosePatterns from "./dose-patterns.json";
 import feedJson from "./feed.json";
 import feedbackJson from "./feedback.json";
 import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
+import requestsJson from "./requests.json";
+import searchJson from "./search.json";
 
 // Site configuration. The single indexing switch is exported here (AGENTS.md §5);
 // its value lives in indexing.json so that scripts/site_check.py and
@@ -23,6 +26,15 @@ export const indexacao = {
 // Reader feedback form (PDL-158): a Google Form, linked from each published
 // edition and each of its items.
 export const feedback = feedbackJson;
+
+// Feature requests and polls form (PDL-164), linked from the footer.
+export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias" } as const;
+
+// Curated reader comments under an item (PDL-160): the texts and the states.
+export const comentarios = commentsJson;
+
+// Search (PDL-93): the page behind the header icon and the settings of the popup.
+export const busca = searchJson;
 
 export const site = {
   title: "PedsLetter",
@@ -44,6 +56,11 @@ export const nav = [
 export const calculadoras = [
   { id: "superficie-corporal", label: "Superfície corporal" },
   { id: "imc", label: "IMC" },
+  { id: "hidratacao-manutencao", label: "Hidratação de manutenção" },
+  { id: "perda-de-peso-rn", label: "Perda de peso do recém-nascido" },
+  { id: "idade-corrigida", label: "Idade corrigida" },
+  { id: "altura-alvo", label: "Altura-alvo" },
+  { id: "tfg-schwartz", label: "TFG estimada (Schwartz)" },
 ] as const;
 
 // The subjects an item may have (PDL-180): address name to the name on screen.

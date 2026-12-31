@@ -1,6 +1,6 @@
 # PedsLetter
 
-AI-generated summaries of pediatric literature, guidelines, alerts and news, and of general medicine that affects pediatrics, published three times a week. The first two calculators (body surface area and BMI) run in the browser, not clinically validated; growth charts and other reference material come later. A personal-use project with no sign-up, no e-mail and no ads; the running costs are the Claude API, up to US$30 a month, and the domain, about R$40 a year.
+AI-generated summaries of pediatric literature, guidelines, alerts and news, and of general medicine that affects pediatrics, published three times a week. Seven calculators (body surface area, BMI, maintenance fluids, newborn weight loss, preterm corrected age, target height and estimated GFR) run in the browser, not clinically validated; growth charts and other reference material come later. A personal-use project with no sign-up, no e-mail and no ads; the running costs are the Claude API, up to US$30 a month, and the domain, about R$40 a year.
 
 > **Aviso.** Curadoria e resumos gerados por IA, sem revisão por profissional de saúde. Confira sempre a fonte original.
 >
@@ -30,8 +30,8 @@ The site is indexed by search engines since PDL-86 (ADR-0007), without review: t
 | Content pipeline: collection from the sources → generation by the Claude API → pre-push gate → App PR → automatic merge → publishing | Live; three editions a week on schedule (v0.3.0) | `generation`, `gate`, `publishing` |
 | MVP in use: two weeks of editions and the main user's verdict | Next (v0.5.0) | `validation` |
 | Category and tag pages, search and theme toggle | Next (v0.5.0) | `site` |
-| Body surface area and BMI calculators | Live (v0.4.0), linked only from each other for now | `reference-section` |
-| More drug-free calculators (v0.6.0), growth charts and reference material | Later | `reference-section`, `growth-charts` |
+| Seven drug-free calculators, from body surface area to estimated GFR | Live (v0.4.0 and v0.6.0), linked only from each other for now | `reference-section` |
+| More drug-free calculators, growth charts and reference material | Later | `reference-section`, `growth-charts` |
 | Clinical review, association with a physician and drug calculators | Future, only with an explicit decision | `content-rules`, `drug-dosing` |
 
 ## 🧱 Stack

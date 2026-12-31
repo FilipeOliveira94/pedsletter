@@ -5,10 +5,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: saturday
+      time: "10:00"
+      timezone: America/Sao_Paulo
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+      day: saturday
+      time: "10:00"
+      timezone: America/Sao_Paulo
     # One PR a week for all npm updates, not one per package.
     groups:
       npm:

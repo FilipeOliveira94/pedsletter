@@ -1,12 +1,14 @@
 // @ts-check
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
-import { assuntos, DOSE, doseAviso, feed, feedback, fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
+import { assuntos, comentarios, DOSE, doseAviso, feed, feedback, fixtureMode, indexacao, indexavel } from "./src/config/site.ts";
 import { marcarDoses } from "./src/lib/feed.ts";
 import { categorizeItems } from "./src/markdown/categorize-items.ts";
 import { escapeHtml } from "./src/markdown/escape-html.ts";
 import { feedbackLinks } from "./src/markdown/feedback-links.ts";
 import { markDoses } from "./src/markdown/mark-doses.ts";
+import { readerComments } from "./src/markdown/reader-comments.ts";
+import { searchText } from "./src/markdown/search-text.ts";
 import { shareButtons } from "./src/markdown/share-buttons.ts";
 
 // `astro build --mode fixtures` (make fixture-check). The config has no other
@@ -48,9 +50,11 @@ const sitemap = {
 // Static output only.
 // Edition bodies are the only Markdown: raw HTML is shown as text, and each
 // dose gets the "confira no artigo" mark (F1-04). Each level-2 section becomes
-// an item with its category badge (F3-10) and subjects (PDL-180); it runs before markDoses, which
-// would otherwise change the heading text it matches against the frontmatter. Each
-// item then gets its share icons (PDL-162) and ends with a link to the feedback form (PDL-158). Sätteri is Astro 7's default
+// an item with its category badge (F3-10) and subjects (PDL-180); it runs before
+// markDoses, which would otherwise change the heading text it matches against the frontmatter. The
+// search takes each item's own text there, before anything is added to it (PDL-93). Each
+// item then gets its share icons (PDL-162), the reader comments of its entry
+// (PDL-160) and a link to the feedback form (PDL-158). Sätteri is Astro 7's default
 // processor; raw HTML stays off (rawHtml: false is its default). Footnotes are
 // off: editions have none, and their labels would render in English.
 // Scripts are never inlined (PDL-54): Astro inlines a script under Vite's
@@ -61,6 +65,7 @@ const sitemap = {
 const marcar = (texto) => marcarDoses(texto, DOSE, doseAviso);
 const categorizar = categorizeItems(assuntos);
 const linksDeFeedback = feedbackLinks({ feedback, siteUrl: feed.siteUrl, marcar });
+const comentariosDeLeitores = readerComments(comentarios);
 const compartilhar = shareButtons({ siteUrl: feed.siteUrl, marcar });
 
 export default defineConfig({
@@ -69,7 +74,7 @@ export default defineConfig({
   markdown: {
     processor: satteri({
       mdastPlugins: [escapeHtml],
-      hastPlugins: [categorizar, compartilhar, linksDeFeedback, markDoses],
+      hastPlugins: [categorizar, searchText, compartilhar, comentariosDeLeitores, linksDeFeedback, markDoses],
       features: { gfm: { footnotes: false } },
     }),
   },

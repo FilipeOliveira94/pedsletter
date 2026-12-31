@@ -31,6 +31,20 @@ test("ranges and the per-time forms are marked whole", () => {
   }
 });
 
+test("a dose with no leading zero is marked once and whole; a full stop before a dose is not a decimal mark (PDL-193)", () => {
+  assert.deepEqual(partirDoses("um grupo recebeu .5 mg/kg/dia e outro .5-.8 mg.", DOSE), [
+    { texto: "um grupo recebeu ", dose: false },
+    { texto: ".5 mg/kg/dia", dose: true },
+    { texto: " e outro ", dose: false },
+    { texto: ".5-.8 mg", dose: true },
+    { texto: ".", dose: false },
+  ]);
+  for (const texto of ["0,5 mg/kg", "0.5 mg/kg", "12.5 mg"]) assert.deepEqual(doses(texto), [texto], texto);
+  for (const texto of ["No fim.5 mg", "albumina de .5 g/dL"]) {
+    assert.deepEqual(partirDoses(texto, DOSE), [{ texto, dose: false }], texto);
+  }
+});
+
 test("lab values, dates, percentages and counts are left plain", () => {
   for (const texto of ["Hb 10 g/dL", "sódio 140 mmol/L", "em 16/11/2026", "em 2026-11-30", "em 2026/11/30",
     "95% dos casos", "120 crianças", "5 mg/mL"]) {

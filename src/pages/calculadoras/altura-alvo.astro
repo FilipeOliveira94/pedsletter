@@ -1,0 +1,61 @@
+---
+import casos from "../../calc/altura-alvo/cases.json";
+import alturaAlvo from "../../calc/altura-alvo/definition.ts";
+import CalculatorPage from "../../layouts/CalculatorPage.astro";
+---
+
+<CalculatorPage
+  definition={alturaAlvo}
+  cases={casos}
+  exemplo="Menino com pai de 175 cm e mãe de 165 cm"
+>
+  <Fragment slot="uso">
+    <p>
+      Escolha o sexo da criança, digite a altura do pai e a da mãe em centímetros e toque em Calcular. Use as alturas dos
+      pais biológicos, medidas sempre que possível.
+    </p>
+    <p>
+      A página mostra a altura-alvo, também chamada de alvo genético ou alvo familiar: uma estimativa da altura final da
+      criança a partir da altura dos pais.
+    </p>
+  </Fragment>
+  <Fragment slot="formula">
+    <ul>
+      <li>Meninos: (altura do pai + altura da mãe + 13 cm) ÷ 2.</li>
+      <li>Meninas: (altura do pai + altura da mãe − 13 cm) ÷ 2.</li>
+      <li>Faixa: altura-alvo ± 5 cm.</li>
+    </ul>
+    <p>A fórmula e a faixa são as da Sociedade Brasileira de Pediatria (SBP), no Manual de Orientação nº 64, de 2023.</p>
+  </Fragment>
+  <Fragment slot="limitacoes">
+    <ul>
+      <li>É uma estimativa a partir da altura dos pais, não uma previsão da altura final.</li>
+      <li>
+        Uma altura fora da faixa de ± 5 cm não é, por si só, anormal. A faixa muda conforme a fonte: o Manual MSD usa
+        ± 8,5 cm. Um guia da Academia Americana de Pediatria (AAP) trata cerca de 5 cm como um desvio-padrão e usa
+        ± 10,2 cm, dois desvios-padrão.
+      </li>
+      <li>
+        Segundo a SBP, o cálculo pode enganar quando os pais também tiveram problemas de crescimento: a criança parece
+        normal porque segue o padrão da família.
+      </li>
+      <li>
+        Pais muito altos tendem a ter filhos mais baixos do que a altura-alvo, e pais muito baixos, filhos mais altos
+        (Children, 2024). Por isso a calculadora pede confirmação quando o pai tem menos de 155 ou mais de 198 cm, ou a
+        mãe, menos de 144 ou mais de 183 cm. Esses limites são as alturas de −3 a +3 escores z aos 19 anos nas curvas da
+        Organização Mundial da Saúde (OMS), arredondadas.
+      </li>
+      <li>Abaixo de 100 cm ou acima de 250 cm, a calculadora não calcula.</li>
+      <li>
+        Esta página não avalia o crescimento da criança nem indica quando encaminhar. A altura-alvo não substitui a curva
+        nem a velocidade de crescimento.
+      </li>
+    </ul>
+  </Fragment>
+</CalculatorPage>
+
+<script>
+  import alturaAlvo from "../../calc/altura-alvo/definition.ts";
+  import { mountCalculator } from "../../calc/mount.ts";
+  mountCalculator(alturaAlvo);
+</script>
