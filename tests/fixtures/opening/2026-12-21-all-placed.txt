@@ -2,12 +2,6 @@
 titulo: 'Pediatria em foco: endotipos de asma na emergência, normotermia em muito baixo peso e prematuridade extrema'
 data: 2026-12-21
 resumo: Edição com seis estudos recentes, entre eles endotipos de asma em exacerbações pediátricas, melhoria de qualidade em normotermia neonatal, saúde cerebral de prematuros extremos, fibrose cística, pneumonia por Mycoplasma e suplementação de micronutrientes na gestação; não houve diretriz, alerta ou notícia verificada na janela de datas.
-tags:
-- asma
-- neonatologia
-- prematuridade
-- fibrose cística
-- pneumonia
 status: publicado
 artigos:
 - titulo: Endotipos de vias aéreas e resposta ao tratamento em exacerbações de asma na emergência pediátrica

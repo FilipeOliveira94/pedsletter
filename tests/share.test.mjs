@@ -44,7 +44,7 @@ const feedback = JSON.parse(read("src/config/feedback.json"));
 const render = (md, artigos = [], fileURL = new URL("file:///x/2026-12-23-resumo.md")) =>
   markdownToHtml(md, {
     hastPlugins: [
-      categorizeItems,
+      categorizeItems(),
       shareButtons({ siteUrl: "https://pedsletter.com.br/", marcar }),
       feedbackLinks({ feedback, siteUrl: "https://pedsletter.com.br/", marcar }),
     ],
@@ -87,7 +87,7 @@ test("the icons sit after the item's text and before its source, or before the f
 
 test("a body with no items gets no icons, and an item with no file name stops the build", () => {
   assert.equal(rows(render("Só um parágrafo.")).length, 0);
-  const only = [categorizeItems, shareButtons({ siteUrl: "https://pedsletter.com.br", marcar })];
+  const only = [categorizeItems(), shareButtons({ siteUrl: "https://pedsletter.com.br", marcar })];
   assert.throws(() => markdownToHtml("## Um\n\nTexto.", { hastPlugins: only, data: {} }), /share-buttons: no file name/);
 });
 

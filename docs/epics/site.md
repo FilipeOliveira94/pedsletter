@@ -23,7 +23,8 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-22, Filipe: no page shows a tag for now. An edition's tags are free text about 5 or 6 unrelated items, so tag pages would list items off the subject. Tags move to the items, from a fixed list (PDL-180), and the subject pages and the home's subject filter come after that (PDL-181). Editions themselves never show tags.
 - 2026-12-22: a page per category, `/categorias/<categoria>/`, lists its items from published editions; the home links those that have items. All four are always built, so an address never disappears. They stay `noindex` and out of the sitemap: they repeat titles the edition pages already have (PDL-92).
 - 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
-- 2026-12-22: "Relacionadas" ranks by shared tags (case and accents ignored), then shared categories, then date (`src/lib/relacionadas.ts`). The edition tags only rank there; PDL-180 replaces them with the items' subjects.
+- 2026-12-23: "Relacionadas" ranks by the subjects the two editions' items share, each counted once, then shared categories, then date (`src/lib/relacionadas.ts`; PDL-92, PDL-180).
+- 2026-12-23: an item's subjects show beside its category badge on the edition page only, as plain text, because the site's pills are links. They become links with the subject pages (PDL-181).
 - 2026-12-26, Filipe: the search is a small script of our own, not Pagefind. On 62 items it is 2.5 kB gzip plus a 16 kB index, under today's CSP. Pagefind 1.6.0 has an 85 kB engine that needs `'wasm-unsafe-eval'`, and it fetches a file per result, which tells the host what a search found. The price is that a misspelled word finds nothing (PDL-93).
 - 2026-12-26, Filipe: the search opens from a magnifier in the header, as a bar over the faded page. It does not look into reader comments. A calculator page's policy allows no connection, so there the icon leads to `/busca/` (PDL-93).
 
@@ -45,7 +46,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The search index is one file that grows about 0.2 kB gzip per item: about 180 kB after a year (estimate of 2026-12-25). Past 300 kB, split it by year or weigh Pagefind again (PDL-93).
 - The search is tested in Chromium only, not in Safari, Firefox or a screen reader (PDL-93).
 - The search does not know the items' subjects (PDL-180) yet: an item is found by the words of its title, summary, source and study type (PDL-93).
-- Most editions share the `artigo` category, so an edition with no tag in common still shows three related ones, picked mostly by date (PDL-92).
+- Most editions share the `artigo` category, so an edition with no subject in common still shows three related ones, picked mostly by date (PDL-92). Broad subjects such as "Infectologia" weigh the same as rare ones, so an edition with many of them ranks high for most others (PDL-180).
 
 ## Risks
 

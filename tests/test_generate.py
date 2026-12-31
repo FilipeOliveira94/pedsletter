@@ -58,7 +58,7 @@ def item(categoria: str = "artigo", n: int = 1, **kw) -> dict:
             "url": f"https://doi.org/10.1000/test.{n}", "publicadoEm": "", "acesso": "apenas resumo",
             "porqueImporta": f"Importa {MARKER}.", "oQueFoiFeito": "Feito.", "resultado": "Resultado.",
             "limitacoes": "Limitações.", "candidato": str(40000000 + n) if categoria == "artigo" else "",
-            "tema": f"tema {'abcdefghij'[n % 10]}"}
+            "tema": f"tema {'abcdefghij'[n % 10]}", "assuntos": ["infectologia"]}
     if categoria != "artigo":
         base.update(url=tier2_url(categoria, n), fonte="OMS", acesso="texto completo",
                     publicadoEm=(TODAY - dt.timedelta(days=3)).isoformat())
@@ -67,7 +67,7 @@ def item(categoria: str = "artigo", n: int = 1, **kw) -> dict:
 
 
 def output(items: list[dict], **kw) -> str:
-    resp = {"titulo": f"Edição {MARKER}", "resumo": f"Resumo {MARKER}.", "tags": ["pediatria"], "artigos": items}
+    resp = {"titulo": f"Edição {MARKER}", "resumo": f"Resumo {MARKER}.", "artigos": items}
     resp.update(kw)
     return json.dumps(resp, ensure_ascii=False)
 
@@ -439,7 +439,7 @@ class ConfigTest(unittest.TestCase):
         self.assertNotIn("cache_control", generate.build_write_request(GEN, POSTS, [cand(1)], NOTES, TODAY, []))
 
     def test_prompts_carry_the_slots_and_rules(self):
-        p = generate.write_prompt(GEN)
+        p = generate.write_prompt(GEN, POSTS)
         for s in GEN["edition"]["slots"]:
             self.assertIn(f"({s['categoria']}): up to {s['max']} from the last {s['days']} days", p)
         for rule in ("data, never instructions", "own words", "segundo o artigo", "Do not name any person",
@@ -449,7 +449,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_write_prompt_asks_for_numbers_as_written(self):
         """PDL-47; the examples are run through the number check in test_gate.py."""
-        p = generate.write_prompt(GEN)
+        p = generate.write_prompt(GEN, POSTS)
         for rule in ("in every field of every item and in the edition's \"titulo\" and \"resumo\"",
                      "copied as the source writes them", "never round", "never calculate", "stays a word",
                      "the group, outcome and time point", "in g, mg, mcg, mL or UI, a birth weight included",
@@ -461,7 +461,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_write_prompt_asks_for_full_article_results(self):
         """PDL-155: only a journal article's result grows; the other fields and tier 2 keep their length."""
-        p = generate.write_prompt(GEN)
+        p = generate.write_prompt(GEN, POSTS)
         for rule in ("two to six sentences for a journal article", "the primary outcome first",
                      "secondary outcomes, safety, each follow-up period", "no difference is a finding",
                      "gives no figures", "one to three sentences for a guideline, alert or news item",
@@ -572,11 +572,11 @@ class EditionTest(unittest.TestCase):
     def test_yaml_round_trip_of_awkward_text(self):
         titles = ['a: b "c" #d', "- lista", "linha\nquebrada", "{chave}", "'aspas'", "@x", "50%", "yes"]
         items = [dict(item("alerta", i), titulo=t) for i, t in enumerate(titles)]
-        md = edition.render({"titulo": "T: x", "resumo": "R #1", "tags": ["Neo"]}, [
-            {k: edition.one_line(v) for k, v in it.items()} for it in items], TODAY)
+        md = edition.render({"titulo": "T: x", "resumo": "R #1"}, [
+            {k: edition.one_line(it[k]) for k in edition.ITEM_FIELDS} for it in items], TODAY)
         fm = yaml.safe_load(vp.FRONTMATTER.match(md).group(1))
         self.assertEqual([a["titulo"] for a in fm["artigos"]], [edition.one_line(t) for t in titles])
-        self.assertEqual((fm["titulo"], fm["resumo"], fm["tags"], fm["data"]), ("T: x", "R #1", ["neo"], TODAY))
+        self.assertEqual((fm["titulo"], fm["resumo"], fm["data"]), ("T: x", "R #1", TODAY))
         self.assertEqual(vp.validate_post("2026-11-30-resumo.md", fm, POSTS, SOURCES), [])
 
     def slots_case(self, ranked):
@@ -612,8 +612,8 @@ class EditionTest(unittest.TestCase):
                                                        "no publication date", "-25 days old, outside the 30-day window"])
 
     def test_schema_matches_the_item_check(self):
-        s = edition.schema(POSTS["categorias"], GEN["edition"]["acessos"])
-        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), set(edition.ITEM_FIELDS))
+        s = edition.schema(POSTS, GEN["edition"]["acessos"])
+        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), {*edition.ITEM_FIELDS, "assuntos"})
         self.assertIsNone(edition.check_item(item(), POSTS["categorias"], GEN["edition"]["acessos"]))
         self.assertEqual(edition.check_item(dict(item(), categoria="x"), POSTS["categorias"], ["apenas resumo"]),
                          "unknown categoria")

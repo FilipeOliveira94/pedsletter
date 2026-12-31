@@ -107,13 +107,15 @@ def search_prompt(gen: dict) -> str:
     return _template("search.md").substitute(max_searches=gen["calls"]["search"]["maxUses"], windows="\n".join(lines))
 
 
-def write_prompt(gen: dict) -> str:
+def write_prompt(gen: dict, posts: dict) -> str:
     ed = gen["edition"]
     lines = [f"  - {CATEGORY_NAMES[s['categoria']]} ({s['categoria']}): up to {s['max']} from the last {s['days']} days;"
              for s in ed["slots"]]
+    subjects = [f"  - {a['id']}: {a['nome']}" + (f" ({a['nota']})" if "nota" in a else "") for a in posts["assuntos"]]
     return _template("write.md").substitute(
         max_ranked_articles=ed["maxRankedArticles"], max_ranked_search=ed["maxRankedSearch"],
-        max_items=ed["maxItems"], slot_rules="\n".join(lines))
+        max_items=ed["maxItems"], slot_rules="\n".join(lines),
+        max_subjects=posts["maxAssuntos"], subject_list="\n".join(subjects))
 
 
 def data_json(value: Any) -> str:
@@ -153,10 +155,10 @@ def build_write_request(gen: dict, posts: dict, candidates: list[dict], notes: s
     return {
         "model": c["model"],
         "max_tokens": c["maxTokens"],
-        "system": write_prompt(gen),
+        "system": write_prompt(gen, posts),
         "messages": [{"role": "user", "content": user}],
         "output_config": {"effort": c["effort"], "format": {
-            "type": "json_schema", "schema": edition.schema(posts["categorias"], gen["edition"]["acessos"])}},
+            "type": "json_schema", "schema": edition.schema(posts, gen["edition"]["acessos"])}},
         # No cache_control: the write call is one request, so a cache write (1.25x input) is never read;
         # the F2-12 live run wrote 44,385 tokens for nothing. The search loop is where the cache pays.
     }
@@ -287,6 +289,8 @@ def report(metrics: dict) -> str:
     if metrics.get("topic_notes"):
         lines += ["", "Topics left out of the title and summary:"]
         lines += [f"- rank {n['rank']}: {n['note']}" for n in metrics["topic_notes"]]
+    if metrics.get("subject_notes"):
+        lines += ["", "Subjects:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["subject_notes"]]
     if metrics["warnings"]:
         lines += ["", "Warnings:"] + [f"- {w}" for w in metrics["warnings"]]
     lines += ["", f"Prices checked on {metrics['prices_checked']}; message IDs in `metrics.json`."]
@@ -326,12 +330,13 @@ def load_candidates(args, today: dt.date | None, sources: dict, used: set[str]) 
 
 
 def selection_metrics(log: list[dict]) -> dict:
-    """The dropped items, link notes and topic notes of the selection log, for the report: rank, category, the
+    """The dropped items, link, topic and subject notes of the selection log, for the report: rank, category, the
     URL only when it passed the allow list (as in the log), and the reason; never model text."""
     return {"dropped": [{"rank": r["rank"], "categoria": r.get("categoria"), "url": r.get("url"),
                          "reason": r["dropped"]} for r in log if "dropped" in r],
             "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r],
-            "topic_notes": [{"rank": r["rank"], "note": r["tema"]} for r in log if "tema" in r]}
+            "topic_notes": [{"rank": r["rank"], "note": r["tema"]} for r in log if "tema" in r],
+            "subject_notes": [{"rank": r["rank"], "note": r["assuntos"]} for r in log if "assuntos" in r]}
 
 
 def lower_cap(value: str, config_cap: float) -> float:
@@ -362,7 +367,7 @@ def run(args, client=None, links=None) -> int:
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
                      "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
-                     "topic_notes": [], "opening_rebuilt": False,
+                     "topic_notes": [], "subject_notes": [], "opening_rebuilt": False,
                      "edition_dropped": None}
     code = EXIT_OK
     started = time.monotonic()

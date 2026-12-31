@@ -12,7 +12,7 @@ window. Nothing outside the model checks a tier 2 date against the page yet.
 The pre-push gate (F2-13) then checks each item: grounding, numbers, doses,
 names and raw HTML (`pipeline/gate.py`), then its links (`pipeline/links.py`).
 An item that fails is dropped and logged with the reason. After the slots, the
-edition title, summary and tags go through the same content checks; a failure
+edition title and summary go through the same content checks; a failure
 there means no edition.
 
 The model writes the edition title and summary before any of this, so they can
@@ -20,6 +20,10 @@ describe an item that is not published. When a ranked item is dropped or left ou
 the script rebuilds both from the published items' topics (`tema`), with no count
 (PDL-174). A topic that breaks a rule is left out of the text and noted in the log;
 its item still publishes.
+
+Each item's subjects (`assuntos`, PDL-180) come from the fixed list in
+`src/config/posts.json`. The script keeps the listed ones, up to `maxAssuntos`, and
+notes the rest in the log as counts; a bad or missing subject never drops the item.
 
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
@@ -55,11 +59,13 @@ import gate as gt  # noqa: E402
 # it after the item's text.
 ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "publicadoEm", "acesso",
                "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato", "tema")
+# The one item field that is not text, after `tema`. Never a reason to drop the item, so not in ITEM_FIELDS.
+SUBJECTS_FIELD = "assuntos"
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
 REQUIRED_TEXT = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "acesso",
                  "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes")
-EDITION_FIELDS = ("titulo", "resumo", "tags", "artigos")
+EDITION_FIELDS = ("titulo", "resumo", "artigos")
 ARTICLE_ACCESS = "apenas resumo"  # the collector reads only the abstract (F2-11)
 # A URL goes into the body as an autolink, so it may hold only URL characters that cannot close
 # the autolink or start Markdown: no <, >, [, ], quotes, backticks or braces.
@@ -90,8 +96,9 @@ class InvalidEdition(ValueError):
     pass
 
 
-def schema(categorias: list[str], acessos: list[str]) -> dict:
-    """The JSON schema sent as the write call's output format."""
+def schema(posts: dict, acessos: list[str]) -> dict:
+    """The JSON schema sent as the write call's output format. The API refuses `maxItems`, so
+    `item_subjects` applies the limit."""
     return {
         "type": "object",
         "additionalProperties": False,
@@ -99,17 +106,18 @@ def schema(categorias: list[str], acessos: list[str]) -> dict:
         "properties": {
             "titulo": {"type": "string"},
             "resumo": {"type": "string"},
-            "tags": {"type": "array", "items": {"type": "string"}},
             "artigos": {
                 "type": "array",
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": list(ITEM_FIELDS),
+                    "required": [*ITEM_FIELDS, SUBJECTS_FIELD],
                     "properties": {
                         **{k: {"type": "string"} for k in ITEM_FIELDS},
-                        "categoria": {"type": "string", "enum": list(categorias)},
+                        "categoria": {"type": "string", "enum": list(posts["categorias"])},
                         "acesso": {"type": "string", "enum": list(acessos)},
+                        SUBJECTS_FIELD: {"type": "array", "items": {
+                            "type": "string", "enum": [a["id"] for a in posts["assuntos"]]}},
                     },
                 },
             },
@@ -144,8 +152,6 @@ def parse_output(text: str) -> dict:
             raise InvalidEdition(f"{k} is not non-empty text")
         if LINK_IN_TEXT.search(resp[k]):
             raise InvalidEdition(f"{k} carries a link")
-    if not isinstance(resp["tags"], list) or not all(isinstance(t, str) for t in resp["tags"]):
-        raise InvalidEdition("tags is not a list of text")
     if not isinstance(resp["artigos"], list):
         raise InvalidEdition("artigos is not a list")
     return resp
@@ -155,7 +161,7 @@ def check_item(item: object, categorias: list[str], acessos: list[str]) -> str |
     """Why the item breaks the schema, or None."""
     if not isinstance(item, dict):
         return "not an object"
-    if set(item) != set(ITEM_FIELDS):
+    if set(item) - {SUBJECTS_FIELD} != set(ITEM_FIELDS):
         return "keys differ from the schema"
     if not all(isinstance(item[k], str) for k in ITEM_FIELDS):
         return "a field is not text"
@@ -169,6 +175,24 @@ def check_item(item: object, categorias: list[str], acessos: list[str]) -> str |
     if any(LINK_IN_TEXT.search(item[k]) for k in TEXT_FIELDS):
         return "a text field carries a link"
     return None
+
+
+def item_subjects(raw: object, posts: dict) -> tuple[list[str], str | None]:
+    """(the listed subjects among the model's values, as the list spells them; what to record, in counts only).
+    The API may change the capitals of an enum value, so they are compared without case."""
+    listed = {a["id"].casefold(): a["id"] for a in posts["assuntos"]}
+    notes = [] if isinstance(raw, list) else ["not a list"]
+    values = raw if isinstance(raw, list) else []
+    known = [listed.get(one_line(v).casefold()) if isinstance(v, str) else None for v in values]
+    kept = list(dict.fromkeys(k for k in known if k))
+    limit = posts["maxAssuntos"]
+    if off := known.count(None):
+        notes.append(f"{off} outside the list")
+    if len(kept) > limit:
+        notes.append(f"{len(kept) - limit} over the limit of {limit}")
+    if not kept:
+        notes.append("no subject")
+    return kept[:limit], "; ".join(notes) or None
 
 
 def _age(when: str, today: dt.date) -> int | None:
@@ -334,7 +358,6 @@ def render(resp: dict, items: list[dict], today: dt.date) -> str:
         "titulo": one_line(resp["titulo"]),
         "data": today,
         "resumo": one_line(resp["resumo"]),
-        "tags": [one_line(t).lower() for t in resp["tags"] if one_line(t)],
         "status": "publicado",
         "artigos": [
             {
@@ -345,12 +368,11 @@ def render(resp: dict, items: list[dict], today: dt.date) -> str:
                 "tipo": it["tipo"],
                 "categoria": it["categoria"],
                 "acesso": it["acesso"],
+                **({SUBJECTS_FIELD: it[SUBJECTS_FIELD]} if it.get(SUBJECTS_FIELD) else {}),
             }
             for it in items
         ],
     }
-    if not front["tags"]:
-        del front["tags"]
     head = yaml.safe_dump(front, sort_keys=False, allow_unicode=True, default_flow_style=False, width=10**6)
     body = ["", md(front["resumo"]), ""]
     for it in items:
@@ -402,10 +424,15 @@ def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: di
         err = InvalidEdition(f"{len(items)} valid item(s) placed, below the {ed['minItems']}-item minimum")
         err.log = log  # type: ignore[attr-defined]
         raise err
+    rows = {r["url"]: r for r in log if "dropped" not in r}  # one row per URL: a repeated one is dropped
+    for it in items:
+        row = rows[it["url"]]
+        it[SUBJECTS_FIELD], note = item_subjects(resp["artigos"][row["rank"] - 1].get(SUBJECTS_FIELD), posts)
+        if note:
+            row[SUBJECTS_FIELD] = note
     if len(items) < len(log):  # a ranked item is not in the edition: the model's title and summary may name it
         opening, notes = rebuild_opening(items, gate)
         resp = {**resp, **opening}
-        rows = {r["url"]: r for r in log if "dropped" not in r}  # one row per URL: a repeated one is dropped
         for i, note in notes.items():
             rows[items[i]["url"]]["tema"] = note
     by_pmid = {c["pmid"]: c for c in candidates}

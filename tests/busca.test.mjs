@@ -16,6 +16,7 @@ const doses = json("../src/config/dose-patterns.json");
 const AVISO = doses.mark;
 const OPCOES = { dose: regexDoses(doses), doseAviso: AVISO };
 
+const ASSUNTOS = new Map([["idassunto", "Marcadorassunto"]]);
 const artigo = (titulo, resto = {}) => ({ titulo, fonte: "Periódico Fictício", tipo: "coorte", categoria: "artigo", ...resto });
 
 /** An edition as the endpoint hands it over: the body rendered by the site's own plugins. */
@@ -24,7 +25,7 @@ function edicao(id, artigos, corpo, resto = {}) {
   let fm = {};
   const ler = { name: "ler", after: (_root, ctx) => void (fm = ctx.data.astro.frontmatter) };
   markdownToHtml(corpo ?? artigos.map((a) => `## ${a.titulo}\n\nTexto.`).join("\n\n"), {
-    hastPlugins: [categorizeItems, searchText, readerComments(json("../src/config/comments.json")), ler],
+    hastPlugins: [categorizeItems(ASSUNTOS), searchText, readerComments(json("../src/config/comments.json")), ler],
     data,
     fileURL: new URL(`file:///x/${id}.md`),
   });
@@ -61,16 +62,16 @@ test("a withdrawn edition is not in the index, neither title nor text", () => {
   for (const status of [undefined, "", "rascunho"]) assert.deepEqual(montarIndice([{ ...publicada, status }], OPCOES).edicoes, []);
 });
 
-test("reader comments, edition tags and the template's own text are not in the index", () => {
+test("reader comments, subjects, edition tags and the template's own text are not in the index", () => {
   const e = edicao(
     "2026-12-01-resumo",
-    [artigo("Um", { url: "https://exemplo.invalid/a", comentarios: [{ texto: "Marcadorcomentario." }] })],
+    [artigo("Um", { url: "https://exemplo.invalid/a", assuntos: ["idassunto"], comentarios: [{ texto: "Marcadorcomentario." }] })],
     "Aberturafora.\n\n## Um\n\n**Por que importa:** Controle.\n**O que foi feito:** Ensaio.\n**Limitações:** Poucos casos.\n\n**Resultado:** Bom.\n\nFonte: <https://exemplo.invalid/a>",
     { tags: ["marcadortag"] },
   );
   const [item] = indice(e);
   assert.ok(item.palavras.includes("controle") && item.palavras.includes("ensaio") && item.palavras.includes("casos"));
-  for (const fora of ["marcadorcomentario", "marcadortag", "aberturafora", "importa", "resultado", "limitacoes", "voltar", "lista", "fonte", "https", "invalid"]) {
+  for (const fora of ["marcadorcomentario", "marcadorassunto", "idassunto", "marcadortag", "aberturafora", "importa", "resultado", "limitacoes", "voltar", "lista", "fonte", "https", "invalid"]) {
     assert.ok(!item.palavras.includes(fora), fora);
   }
   // The same word in the item's own sentence does count.
@@ -181,5 +182,5 @@ test("letters counted for the minimum are letters and digits only", () => {
 
 test("the search text plugin runs right after the items are cut", () => {
   const config = readFileSync(new URL("../astro.config.mjs", import.meta.url), "utf8");
-  assert.match(config, /hastPlugins:\s*\[categorizeItems,\s*searchText,/);
+  assert.match(config, /hastPlugins:\s*\[categorizar,\s*searchText,/);
 });

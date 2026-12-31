@@ -11,7 +11,7 @@ const config = JSON.parse(readFileSync(new URL("../src/config/comments.json", im
 const CORPO = "Abertura.\n\n## Um\n\nTexto.\n\n## Dois\n\nOutro.";
 const render = (artigos, resto = {}, md = CORPO) =>
   markdownToHtml(md, {
-    hastPlugins: [categorizeItems, readerComments(config)],
+    hastPlugins: [categorizeItems(), readerComments(config)],
     data: { astro: { frontmatter: { status: "publicado", artigos, ...resto } } },
     fileURL: new URL("file:///x/2026-12-21-resumo.md"),
   }).html;

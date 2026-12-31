@@ -14,6 +14,7 @@ const artigo = z.object({
   tipo: z.string(),
   categoria: z.string(),
   acesso: z.string(),
+  assuntos: z.array(z.string()).default([]),
   // Reader comments Filipe approved (PDL-160); src/markdown/reader-comments.ts shows them.
   comentarios: z.array(z.strictObject({ texto: z.string().trim().min(1), uf: z.enum(comentarios.ufs).optional() })).optional(),
 });
@@ -24,7 +25,6 @@ const posts = defineCollection({
     titulo: z.string(),
     data: z.coerce.date(),
     resumo: z.string(),
-    tags: z.array(z.string()).default([]),
     status: z.enum(["publicado", "retirado"]),
     motivoRetirada: z.string().nullish(),
     // Corrections made after publication, for the log (PDL-163). Written by hand

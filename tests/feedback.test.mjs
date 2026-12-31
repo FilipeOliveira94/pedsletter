@@ -22,7 +22,7 @@ const repetido = (campos, valor) => campos.map(() => valor);
 const plugin = feedbackLinks({ feedback, siteUrl: `${SITE}/`, marcar: (t) => marcarDoses(t, regexDoses(doses), doses.mark) });
 const render = (md, titulos = [], fileURL = new URL("file:///x/2026-12-21-resumo.md")) =>
   markdownToHtml(md, {
-    hastPlugins: [categorizeItems, plugin],
+    hastPlugins: [categorizeItems(), plugin],
     data: { astro: { frontmatter: { artigos: titulos.map((titulo) => ({ titulo })) } } },
     fileURL,
   }).html;
