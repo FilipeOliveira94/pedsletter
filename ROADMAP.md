@@ -102,6 +102,7 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-50](https://github.com/FilipeOliveira94/pedsletter/issues/50) | Evaluation set | generation | infrastructure | - | Med/- | Sm/- | Planned |
 | [PDL-60](https://github.com/FilipeOliveira94/pedsletter/issues/60) | Lighthouse CI | site | infrastructure | - | Med/- | Sm/- | Planned |
+| [PDL-238](https://github.com/FilipeOliveira94/pedsletter/issues/238) | Verify skill: add the lessons on CI steps, header rules and page numbers | site | infrastructure | - | Hi/- | Sm/- | Planned |
 
 ### Visibility
 
