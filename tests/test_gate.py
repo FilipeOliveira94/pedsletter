@@ -650,6 +650,21 @@ class RunGateTest(tg.RunCase):
         edition_file, = self.out.glob("*-resumo.md")
         self.assertNotIn(tr.MEMBERS, edition_file.read_text())
 
+    def test_page_fda_refuses_to_show_is_placed_and_named(self):
+        title = "FDA alert"
+        web = tr.FakeWeb({tg.tier2_url("diretriz", 3): "200", tg.tier2_url("alerta", 4): "200",
+                          "https://doi.org/api/handles/10.1000/test.2": "200", tr.FDA: ("302", tr.FDA_BLOCK)})
+        self.links = lk.Links(SOURCES, answer=web, fetch=lambda url: efetch_xml(url.split("id=")[1].split("&")[0]))
+        search = tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5", results=[*tg.RESULTS, (tr.FDA, title)])
+        items = [tg.item("artigo", 2), tg.item("diretriz", 3), tg.item("alerta", 5, url=tr.FDA, tituloOriginal=title)]
+        code, _ = self.run_gen([search, tg.msg(tg.output(items))])
+        self.assertEqual(code, 0)
+        self.assertIn(tr.FDA, web.urls)
+        self.assertNotIn(tr.FDA_BLOCK, web.urls)
+        self.assertIn(f"- rank 3: {tr.FDA_NOTE}", (self.out / "summary.md").read_text())
+        edition_file, = self.out.glob("*-resumo.md")
+        self.assertIn(tr.FDA, edition_file.read_text())
+
     def test_missing_names_stops_before_any_request(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             code, fake = self.run_gen([self.search_ok(), tg.msg(tg.output(self.base()))])
@@ -908,6 +923,19 @@ class CheckContentTest(unittest.TestCase):
         code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
         self.assertEqual((code, web.urls), (1, [url]))
         self.assertIn(f"artigos[2]: link: {tr.TO_LOGIN}\n", err)
+
+    def test_page_fda_refuses_to_show_passes_the_pr_and_its_own_404_fails(self):
+        items = self.items()
+        items[2]["url"] = tr.FDA
+        self.write(items)
+        links = FakeCILinks(self.records)
+        links.page = lk.Links(SOURCES, answer=tr.FakeWeb({tr.FDA: ("302", tr.FDA_BLOCK)}), fetch=tr.no_fetch).page
+        self.assertEqual(self.run_check("--online", "2026-11-30-resumo.md", links=links), (0, ""))
+        self.assertIn(f"note: 2026-11-30-resumo.md: artigos[2]: {tr.FDA_NOTE}", self.stdout.getvalue())
+        links.page = lk.Links(SOURCES, answer=tr.FakeWeb({tr.FDA: "404"}), fetch=tr.no_fetch).page
+        code, err = self.run_check("--online", "2026-11-30-resumo.md", links=links)
+        self.assertEqual(code, 1)
+        self.assertIn("artigos[2]: link: page answered 404", err)
 
     def test_sections_that_do_not_map_fail(self):
         path = self.write(self.items())
