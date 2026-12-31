@@ -49,6 +49,8 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-188](https://github.com/FilipeOliveira94/pedsletter/issues/188) | Number check: read a decimal with no leading zero | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-190](https://github.com/FilipeOliveira94/pedsletter/issues/190) | Feedback link shows twice under an item | community | fix | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-193](https://github.com/FilipeOliveira94/pedsletter/issues/193) | Dose mark: read a dose with no leading zero | content-rules | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-219](https://github.com/FilipeOliveira94/pedsletter/issues/219) | Link check: an FDA page that opens was dropped as 404 | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-220](https://github.com/FilipeOliveira94/pedsletter/issues/220) | Leave out pages that only list alerts or news | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-236](https://github.com/FilipeOliveira94/pedsletter/issues/236) | Tier 2 title: the document's year dropped when the search title lacks it | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
@@ -62,6 +64,7 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-183](https://github.com/FilipeOliveira94/pedsletter/issues/183) | Edition page 1 px too wide on a 320 px screen | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
+| [PDL-237](https://github.com/FilipeOliveira94/pedsletter/issues/237) | Search popup test fails now and then in CI | site | fix | - | Lo/- | Sm/- | Planned |
 
 ### User Requested Features
 
@@ -100,6 +103,7 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-50](https://github.com/FilipeOliveira94/pedsletter/issues/50) | Evaluation set | generation | infrastructure | - | Med/- | Sm/- | Planned |
 | [PDL-60](https://github.com/FilipeOliveira94/pedsletter/issues/60) | Lighthouse CI | site | infrastructure | - | Med/- | Sm/- | Planned |
+| [PDL-238](https://github.com/FilipeOliveira94/pedsletter/issues/238) | Verify skill: add the lessons on CI steps, header rules and page numbers | site | infrastructure | - | Hi/- | Sm/- | Planned |
 
 ### Visibility
 

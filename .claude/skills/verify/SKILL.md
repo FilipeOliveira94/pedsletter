@@ -19,6 +19,7 @@ A new worktree needs `make install` first, and `make help` says what each target
 | Editions | `make validate-posts`, `make content-check CONTENT_ARGS="--online-since origin/main"` once the edition is committed, and the site row |
 | Dependencies | `make install` again, from the committed lockfile, then every row |
 
+- When a skill or doc you change lists checks, compare it with every step of `.github/workflows/ci.yml` before the first review.
 - After merging `main`, run them all again. Two changes that pass alone can fail together, most often through something they share.
 - A check you know is red will be red in CI. Fix it, or name what blocks it before you push.
 - Before each push, and before you open or edit the PR: `make authorship` after `make build`, with the real `AUTHORSHIP_BLOCKED_NAMES` (AGENTS.md §13; without it, report the check as not run) and the draft text in `PR_TITLE` and `PR_BODY`. What it finds later is already public.
@@ -41,8 +42,8 @@ Take each class the change touches and try the cases its tests do not have.
 - **Untrusted text:** treat article, model and search text as hostile. Try every place a link can sit, odd schemes and hosts, HTML, control characters. Check logs and error messages too.
 - **Browsers:** an API that is missing, there in part, or refuses; storage blocked; scripts off; a slow or failed request; Back; forced colours; print. CI only runs Chromium, so open the page in Firefox and WebKit too, with a throwaway script outside the repo (`npx playwright install firefox webkit`; WebKit also needs the system packages `libevent-2.1-7t64`, `libavif16` and `libmanette-0.2-0`, which Filipe installs). WebKit on Linux is close to Safari, not the same as Safari on an iPhone: report it as WebKit.
 - **Hands and ears:** keyboard only, with focus visible, and after closing back where it was or on what the reader opened; messages announced; a message or result that stays after the field behind it changed.
-- **Calculators:** just inside and outside each limit, exact halves against integer arithmetic, the wrong unit, a unit changed after typing, blank and zero. Check reference values, and the page they cite, against the source itself.
-- **Every page:** fixture pages, withdrawn editions, 404, feed, search and pages nothing links to. A shared component or list changes its neighbours: open those too.
+- **Calculators:** just inside and outside each limit, exact halves against integer arithmetic, the wrong unit, a unit changed after typing, blank and zero. Check reference values, and the page they cite, against the source itself. Take each page number from the number printed on the page, not from the PDF's page order.
+- **Every page:** fixture pages, withdrawn editions, 404, feed, search and pages nothing links to. A shared component or list changes its neighbours: open those too. A new `_headers` path rule: list every built page that needs it, fixture pages under `teste/` included.
 - **Pipeline:** an empty, cut or malformed reply; every item dropped; a second run on the same day; a timeout. Confirm that the failure path ran and that a missing value stops the run instead of passing.
 
 A bug in your change: fix it and add a test that fails without the fix. A bug that was already there: file an issue as `issue-cycle` says. In code, commits, issues and the PR text, use an invented stand-in for any name or term AGENTS.md §4 forbids.
