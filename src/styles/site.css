@@ -246,6 +246,38 @@ main,
   stroke: var(--capa);
   stroke-width: 2.5;
 }
+/* Search icon (Busca.astro, PDL-93), beside the theme switch. */
+.lupa {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  color: var(--capa-texto);
+}
+.lupa svg,
+.busca-barra svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+/* As on the theme switch, the pink ring reads too low on the light cover. */
+.lupa:focus-visible {
+  outline-color: var(--capa-texto);
+  outline-offset: -3px;
+}
+/* The wordmark, the icon and the theme switch keep one line on a 320 px phone. */
+@media (max-width: 22.4rem) {
+  .barra {
+    column-gap: 0;
+  }
+  .barra .marca-svg {
+    height: 1.8rem;
+  }
+}
 /* Theme switch (Tema.astro): three 44 px targets on one track, with a thumb
    under the chosen one. The place of the thumb comes from data-theme, which
    tema.js sets before the first paint; no attribute, no control. */
@@ -253,7 +285,6 @@ main,
   position: relative;
   isolation: isolate;
   display: none;
-  margin-left: auto;
 }
 :root[data-theme] .tema {
   display: flex;
@@ -1065,6 +1096,186 @@ main > .itens-categoria {
   display: block;
   padding: 0.6rem 0;
 }
+/* ---- Search popup (Busca.astro, PDL-93) ------------------------------- */
+.busca {
+  --topo: 0.75rem;
+  top: var(--topo);
+  width: min(40rem, 100% - 1.5rem);
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--texto);
+}
+@media (min-width: 60rem) {
+  .busca {
+    --topo: 4.5rem;
+  }
+}
+/* The page behind fades, so the bar has the focus. */
+.busca::backdrop {
+  background: rgb(18 11 32 / 0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .busca,
+  .busca::backdrop {
+    opacity: 0;
+    transition:
+      opacity 200ms ease-out,
+      transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+  .busca {
+    transform: translateY(-0.75rem);
+  }
+  .busca[open],
+  .busca[open]::backdrop {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .busca[open],
+    .busca[open]::backdrop {
+      opacity: 0;
+    }
+    .busca[open] {
+      transform: translateY(-0.75rem);
+    }
+  }
+}
+.busca-caixa {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--topo) - 0.75rem - 2px);
+}
+.busca-barra {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.35rem 0.25rem 1rem;
+}
+.busca-barra > svg {
+  flex: none;
+  color: var(--suave);
+}
+.busca-barra input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--sans);
+  font-size: 1.125rem;
+}
+.busca-barra input::placeholder {
+  color: var(--suave);
+  opacity: 1;
+}
+/* The bar shows the field's focus; it is the only field here. */
+.busca-barra input:focus-visible {
+  outline: 0;
+}
+.busca-barra:has(input:focus-visible) {
+  border-radius: 10px;
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+.busca-fechar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--suave);
+  cursor: pointer;
+}
+.busca-fechar:hover {
+  color: var(--texto);
+}
+.busca-fechar:focus-visible,
+.abrir-busca:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -1px;
+}
+.busca-miolo {
+  padding: 0 1rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--linha);
+}
+.busca-estado {
+  margin: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.busca-estado:not(:empty) {
+  padding-top: 0.75rem;
+}
+.busca ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.busca ol li + li {
+  border-top: 1px solid var(--linha);
+}
+.busca ol a {
+  display: block;
+  margin: 0 -0.5rem; /* room for the focus ring beside the text */
+  padding: 0.85rem 0.5rem;
+  color: var(--texto);
+  text-decoration: none;
+}
+.busca ol a:focus-visible {
+  outline-offset: -3px;
+}
+.busca-titulo {
+  display: block;
+  margin: 0.3rem 0 0.15rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.busca ol a:hover .busca-titulo {
+  text-decoration: underline;
+}
+.busca-categorias ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+}
+.busca-categorias a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--sans);
+  font-size: 1rem;
+}
+.abrir-busca {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1.5px solid var(--destaque);
+  border-radius: 999px;
+  background: none;
+  color: var(--destaque);
+  font: 600 1rem var(--sans);
+  cursor: pointer;
+}
 /* ---- Fontes (PDL-159) ------------------------------------------------ */
 .grupo-fontes {
   margin-top: 2rem;
@@ -1292,6 +1503,9 @@ main > .itens-categoria {
 /* Print shows every item with its source's address, and no list. */
 @media print {
   :root[data-theme] .tema,
+  .lupa,
+  .busca,
+  .abrir-busca,
   .indice,
   .voltar-lista,
   .item-feedback,

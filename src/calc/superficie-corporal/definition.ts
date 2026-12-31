@@ -3,13 +3,15 @@
 // textbook found prints a case for it. Limits approved by Filipe with the
 // PDL-61 plan; no published source gives them.
 import { defineCalculator } from "../contract.ts";
+import { exact } from "../exact.ts";
 
 // Weight in kg and height in cm, area in m². The constants are those of the
-// Cancer Care Ontario appendix (cco-2012), which prints the four formulas.
+// Cancer Care Ontario appendix (cco-2012), which prints the four formulas. Only
+// Mosteller can give exactly a half, so only it needs `exact` (PDL-221).
 const FORMULAS = {
   mosteller: {
     text: "√(altura × peso ÷ 3600)",
-    area: (peso: number, altura: number) => Math.sqrt((altura * peso) / 3600),
+    area: (peso: number, altura: number) => exact(Math.sqrt((altura * peso) / 3600), 11),
   },
   dubois: {
     text: "0,007184 × altura^0,725 × peso^0,425",

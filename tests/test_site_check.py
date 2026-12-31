@@ -29,7 +29,8 @@ LOAD_RULES = sc.load_rules  # SiteCheckTest replaces it
 RULES = LOAD_RULES()
 # The switch in src/config/indexing.json is on (PDL-86); each mode is tested on its own.
 ON = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=True))
-OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False))
+# The search index (PDL-93) has its tests in IndexingOnTest.
+OFF = dataclasses.replace(RULES, indexing=dataclasses.replace(RULES.indexing, on=False), search_index="")
 PUBLICO = RULES.avisos["publico"]
 CURADORIA = RULES.avisos["curadoriaIA"]
 JULGAMENTO = RULES.avisos["julgamentoClinico"]
@@ -82,6 +83,15 @@ def rss(*items, channel_desc=None):
     desc = f"{CURADORIA} {PUBLICO}" if channel_desc is None else channel_desc
     return (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>P</title>'
             f"<link>{SITE}/</link><description>{desc}</description>{''.join(items)}</channel></rss>")
+
+
+SEARCH = RULES.search_index
+
+
+def search_index(*editions):
+    """The search index (PDL-93) of (edition, items); an item is (n, title)."""
+    return json.dumps({"aviso": RULES.dose_mark, "edicoes": [
+        {"id": e, "data": "01/12/2026", "itens": [[n, "artigo", "Fonte", t, "palavra"] for n, t in items]} for e, items in editions]})
 
 
 OG = RULES.og
@@ -1071,6 +1081,8 @@ HEADERS_ON = f"""/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /rss.xml
   X-Robots-Tag: noindex, nofollow
+/busca/indice.json
+  X-Robots-Tag: noindex, nofollow
 """ + CALC_RULE
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
@@ -1108,6 +1120,7 @@ class IndexingOnTest(unittest.TestCase):
         self.write("robots.txt", ROBOTS_TXT_ON)
         self.write(OG.image, "png")
         self.write(FEED, rss(item(1)))
+        self.write(SEARCH, search_index(("e1", [(0, "Um")])))
 
     def write(self, rel, text):
         path = self.dist / rel
@@ -1246,6 +1259,50 @@ class IndexingOnTest(unittest.TestCase):
         self.write("_headers", HEADERS_ON.split("/rss.xml")[0])
         self.assertFails("_headers", "no X-Robots-Tag with noindex on /rss.xml")
 
+    def test_headers_without_search_index_noindex_fails(self):
+        self.write("_headers", HEADERS_ON.replace("/busca/indice.json\n  X-Robots-Tag: noindex, nofollow\n", ""))
+        self.assertFails("_headers", "no X-Robots-Tag with noindex on /busca/indice.json")
+
+    # Search index (PDL-93). e1 is published, e2 is withdrawn.
+    def test_search_index_missing_fails(self):
+        (self.dist / SEARCH).unlink()
+        self.assertFails(SEARCH, "search index missing")
+
+    def test_search_index_unreadable_fails(self):
+        for bad in ("{", "[]", "null", "{}", '{"edicoes": [1]}', '{"edicoes": [{"id": "e1"}]}', '{"edicoes": [{"id": "e1", "itens": [[1]]}]}',
+                    '{"edicoes": [{"id": "e1", "itens": [[0, "artigo", "F", 5, "p"]]}]}'):
+            with self.subTest(bad):
+                self.write(SEARCH, bad)
+                self.assertFails(SEARCH, "not a search index")
+
+    def test_search_index_with_a_withdrawn_or_unknown_edition_fails(self):
+        for edition in ("e2", "e9", "../e1"):
+            with self.subTest(edition):
+                self.write(SEARCH, search_index(("e1", []), (edition, [(0, "Um")])))
+                self.assertFails(SEARCH, f"edition {edition!r} has no published page")
+
+    def test_search_index_without_a_published_edition_or_with_it_twice_fails(self):
+        self.write(SEARCH, search_index())
+        self.assertFails(SEARCH, "published edition 'e1' is not in the index")
+        self.write(SEARCH, search_index(("e1", []), ("e1", [])))
+        self.assertFails(SEARCH, "edition 'e1' listed twice")
+
+    def test_search_index_item_without_its_section_fails(self):
+        self.write("edicoes/e1/index.html", indexed(
+            "/edicoes/e1/", f'<div class="corpo">{section(1, feedback(item="Item 1: T"))}</div>{REPORT}', ai=True))
+        self.write(SEARCH, search_index(("e1", [(1, "Um"), (0, "Dois")])))
+        self.assertEqual(self.findings(), [])
+        for n in (2, -1, None):
+            with self.subTest(n):
+                self.write(SEARCH, search_index(("e1", [(n, "Um")])))
+                self.assertFails(SEARCH, "is not a section of its page")
+
+    def test_search_index_title_dose_needs_the_mark(self):
+        self.write(SEARCH, search_index(("e1", [(0, "Usa 5 mg/kg em dose única")])))
+        self.assertFails(SEARCH, "title: 1 dose(s) without the mark")
+        self.write(SEARCH, search_index(("e1", [(0, f"Usa 5 mg/kg ({RULES.dose_mark}) em dose única")])))
+        self.assertEqual(self.findings(), [])
+
     def test_headers_still_need_csp_and_hsts(self):
         self.write("_headers", "/rss.xml\n  X-Robots-Tag: noindex\n")
         self.assertFails("_headers", "Content-Security-Policy")
@@ -1317,7 +1374,7 @@ class RealConfigTest(unittest.TestCase):
         self.assertTrue(RULES.indexing.on)
         self.assertEqual(RULES.indexing.sitemap, "sitemap.xml")
         self.assertEqual(RULES.indexing.robots, "noarchive")
-        self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml",))
+        self.assertEqual(RULES.indexing.noindex_header_paths, ("/rss.xml", "/busca/indice.json"))
         self.assertEqual(JULGAMENTO, "Não substitui o julgamento clínico.")
         self.assertTrue(FORM.form_url.startswith("https://docs.google.com/forms/d/e/"))
 

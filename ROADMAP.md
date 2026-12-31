@@ -51,6 +51,7 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-193](https://github.com/FilipeOliveira94/pedsletter/issues/193) | Dose mark: read a dose with no leading zero | content-rules | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-219](https://github.com/FilipeOliveira94/pedsletter/issues/219) | Link check: an FDA page that opens was dropped as 404 | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-220](https://github.com/FilipeOliveira94/pedsletter/issues/220) | Leave out pages that only list alerts or news | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## Later
 
@@ -62,7 +63,6 @@ Unscheduled work, no milestone, by type.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PDL-183](https://github.com/FilipeOliveira94/pedsletter/issues/183) | Edition page 1 px too wide on a 320 px screen | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
-| [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 

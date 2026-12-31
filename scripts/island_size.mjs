@@ -4,9 +4,10 @@
 // zlib at its default level. Each island is the page script of PDL-54 (the
 // DOM layer, src/calc/mount.ts, mounting one definition) plus every runtime
 // export: every src/calc/<id>/definition.ts, plus the fixture under tests/ so
-// the check never runs empty.
+// the check never runs empty. The search popup (PDL-93), which every other page
+// loads, is held to the same budget.
 //   node scripts/island_size.mjs [--budget BYTES]    (make island-size)
-// Prints one line per calculator; exits 1 when any island is over the budget.
+// Prints one line per island; exits 1 when any island is over the budget.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,6 +21,8 @@ export const SOURCES = [
   { dir: "src/calc", fixture: false },
   { dir: "tests/fixtures/calc", fixture: true },
 ];
+/** The page scripts that are no calculator: the module and the function its page calls. */
+export const SCRIPTS = [{ id: "busca", file: "src/lib/busca-caixa.ts", mount: "montarBusca" }];
 const ENTRY = "\0pedsletter-island";
 
 /** Every <dir>/<id>/definition.ts, real calculators first. */
@@ -39,7 +42,8 @@ export function findDefinitions(root) {
 // The entry is a calculator page's script (Calculator.astro) and also keeps
 // every runtime export alive through a global, so the measure never shrinks
 // because the bundler dropped something the page does not call yet.
-function entrySource(root, file) {
+function entrySource(root, { file, mount: call }) {
+  if (call) return `import { ${call} } from ${JSON.stringify(resolve(root, file))};\n${call}();`;
   const runtime = JSON.stringify(resolve(root, RUNTIME));
   const mount = JSON.stringify(resolve(root, MOUNT));
   return [
@@ -51,7 +55,7 @@ function entrySource(root, file) {
   ].join("\n");
 }
 
-async function bundle(root, file) {
+async function bundle(root, island) {
   const result = await build({
     configFile: false,
     logLevel: "silent",
@@ -60,7 +64,7 @@ async function bundle(root, file) {
       {
         name: "island-entry",
         resolveId: (id) => (id === ENTRY ? ENTRY : null),
-        load: (id) => (id === ENTRY ? entrySource(root, file) : null),
+        load: (id) => (id === ENTRY ? entrySource(root, island) : null),
       },
     ],
     build: {
@@ -74,11 +78,11 @@ async function bundle(root, file) {
   return outputs.filter((o) => o.type === "chunk").map((o) => o.code).join("\n");
 }
 
-/** Bundles and measures each definition; returns [{ id, fixture, code, gzipBytes }]. */
+/** Bundles and measures each definition or script; returns [{ id, fixture, code, gzipBytes }]. */
 export async function measure(root, definitions) {
   const sizes = [];
   for (const def of definitions) {
-    const code = await bundle(root, def.file);
+    const code = await bundle(root, def);
     sizes.push({ ...def, code, gzipBytes: gzipSync(code).length });
   }
   return sizes;
@@ -93,7 +97,7 @@ async function main(argv) {
   const definitions = findDefinitions(root);
   if (definitions.length === 0) throw new Error("no definition found, not even the fixture");
   let over = 0;
-  for (const s of await measure(root, definitions)) {
+  for (const s of await measure(root, [...definitions, ...SCRIPTS])) {
     const name = `${s.id}${s.fixture ? " (fixture)" : ""}`;
     if (s.gzipBytes > budget) {
       over += 1;

@@ -1,0 +1,67 @@
+---
+// Search (PDL-93), in the header: a magnifier that opens a popup with one field
+// over the faded page (Filipe, 2026-12-26). The icon is a link to /busca/, so
+// it works without JavaScript, and on a calculator page, whose policy allows no
+// connection to fetch the index (`popup` false: no popup and no script there).
+// src/lib/busca-caixa.ts runs the popup. The field has no name and sits in no
+// form, so Enter sends nothing. It must not set autocomplete="off": the browser
+// would no longer refill it when the reader comes back from a result.
+import { CATEGORIAS } from "../lib/categorias";
+import { busca } from "../config/site";
+
+interface Props {
+  popup: boolean;
+}
+
+const { popup } = Astro.props;
+const categorias = Object.entries(CATEGORIAS).map(([id, c]) => ({ id, rotulo: c.plural.charAt(0).toUpperCase() + c.plural.slice(1) }));
+---
+
+<a class="lupa" href={busca.page} aria-label="Buscar" title="Buscar" data-abre-busca={popup ? "" : undefined}>
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.25"></circle><path d="m15.2 15.2 5.3 5.3"></path></svg>
+</a>
+{
+  popup && (
+    <dialog class="busca" aria-label="Busca">
+      <div class="busca-caixa">
+        <div class="busca-barra" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="6.25" />
+            <path d="m15.2 15.2 5.3 5.3" />
+          </svg>
+          <input type="text" inputmode="search" enterkeyhint="search" autocapitalize="none" spellcheck="false" aria-label="Buscar nas edições" placeholder="Buscar nas edições" />
+          <button type="button" class="busca-fechar" aria-label="Fechar a busca" title="Fechar a busca">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div class="busca-miolo">
+          <p
+            class="busca-estado"
+            role="status"
+            data-curta="Digite pelo menos 2 letras."
+            data-carregando="Carregando a busca…"
+            data-nada="Nenhum item encontrado. Confira a grafia ou veja por categoria."
+            data-erro="Não foi possível carregar a busca. Digite de novo para tentar outra vez ou veja por categoria."
+          />
+          <ol hidden />
+          <nav class="busca-categorias" aria-label="Itens por categoria">
+            <ul>
+              {categorias.map((c) => (
+                <li>
+                  <a href={`/categorias/${c.id}/`}>{c.rotulo}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      import { montarBusca } from "../lib/busca-caixa.ts";
+
+      montarBusca();
+    </script>
+  )
+}

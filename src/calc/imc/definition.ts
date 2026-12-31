@@ -2,6 +2,7 @@
 // classification: a child's BMI is read by age and sex (PDL-63, PDL-66).
 // Limits approved by Filipe with the plan; no published source gives them.
 import { defineCalculator } from "../contract.ts";
+import { exact } from "../exact.ts";
 
 export default defineCalculator({
   id: "imc",
@@ -42,7 +43,8 @@ export default defineCalculator({
   ],
   compute: ({ peso, altura }) => {
     const altura2 = (altura / 100) ** 2;
-    const imc = peso / altura2;
+    // 11 decimals: 9 would lift 56.99 kg and 186.13 cm (16.44999999986) to the half.
+    const imc = exact(peso / altura2, 11);
     return {
       values: { imc },
       steps: [

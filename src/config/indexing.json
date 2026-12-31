@@ -4,5 +4,5 @@
   "sitemap": "sitemap.xml",
   "pages": ["/", "/sobre/", "/aviso/", "/privacidade/"],
   "robots": "noarchive",
-  "noindexHeaderPaths": ["/rss.xml"]
+  "noindexHeaderPaths": ["/rss.xml", "/busca/indice.json"]
 }
