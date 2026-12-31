@@ -50,6 +50,7 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-190](https://github.com/FilipeOliveira94/pedsletter/issues/190) | Feedback link shows twice under an item | community | fix | v0.5.0 Better editions that readers help shape | Lo/- | Sm/- | Planned |
 | [PDL-193](https://github.com/FilipeOliveira94/pedsletter/issues/193) | Dose mark: read a dose with no leading zero | content-rules | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-236](https://github.com/FilipeOliveira94/pedsletter/issues/236) | Tier 2 title: the document's year dropped when the search title lacks it | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## Later
 
