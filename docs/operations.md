@@ -410,23 +410,25 @@ The next merge to `main` deploys again and replaces the rollback. So pause the s
 
 ## Monthly review
 
-Once, at the end of each month, in one sitting (PDL-241). It replaces the check of each edition and of each dropped item, so nothing needs a look after a run unless GitHub e-mails that it failed ("Schedule" above says what to do then). Drops are counted, not judged one by one.
+Once, at the end of each month, in one sitting (PDL-241). It replaces the check of each edition and of each dropped item, so a run needs a look only when GitHub e-mails that it failed ("Schedule" above says what to do then). Two failures send no such e-mail, and the missed dates below show them: the external trigger starting no run, and an edition PR held by a failed check. Drops are counted, not judged one by one.
 
 Set the month first, then run each command:
 
 ```sh
 M=2026-12
-# 1. Failed runs, then the editions published
-gh run list --workflow generate.yml --created "$M-01..$M-31" --status failure --limit 100
-gh pr list --author app/pedsletter-bot --state merged --search "created:$M-01..$M-31" --limit 100 --json title --jq '.[].title'
+# The month's real last day: GitHub answers an empty list, with no error, for a date such as 2027-02-31
+D="$M-01..$(date -d "$M-01 +1 month -1 day" +%F)"; echo "$D"
+# 1. Runs that did not succeed, then the editions published
+gh run list --workflow generate.yml --created "$D" --limit 100 --json conclusion,createdAt,databaseId --jq '.[] | select(.conclusion != "success") | "\(.databaseId)  \(.createdAt)  \(.conclusion)"'
+gh pr list --author app/pedsletter-bot --state merged --search "created:$D" --limit 100 --json title --jq '.[].title'
 # 2. Dropped items by reason, from the edition PRs' text
-gh pr list --author app/pedsletter-bot --state all --search "created:$M-01..$M-31" --limit 100 --json body --jq '[.[].body | split("\n")[] | select(test("^\\| [0-9]+ \\| ")) | split(" | ")[3] | rtrimstr(" |")] | group_by(.) | sort_by(-length)[] | "\(length)  \(.[0])"'
+gh pr list --author app/pedsletter-bot --state all --search "created:$D" --limit 100 --json body --jq '[.[].body | split("\n")[] | select(test("^\\| [0-9]+ \\| ")) | split(" | ")[3] | rtrimstr(" |")] | group_by(.) | sort_by(-length)[] | "\(length)  \(.[0])"'
 ```
 
 | Look at | Where | Open an issue when |
 | --- | --- | --- |
 | Failed runs and missed dates | Command 1. Open each failed run (`gh run view <run id> --web`): its summary says why, and its drops count in the next row, because it has no PR | More than 2 scheduled dates had no edition, or the same failure came twice |
-| Drops by reason | Command 2, plus the failed runs' drops | One reason appears 5 times or more. December 2026 had 20 drops in 13 editions, no reason more than 3 times |
+| Drops by reason | Command 2, plus the failed runs' drops | One reason appears 5 times or more. December 2026 had 20 drops in 13 editions, no reason more than 3 times. A reason names the field, so one check can take several lines: count each line by itself |
 | Withdrawals and corrections | <https://pedsletter.com.br/correcoes/> | The same kind of error came twice |
 | Cost | Claude Console, the month's total | The total nears the US$30 limit (ADR-004) |
 | One edition | The latest one, each item against its source: titles, numbers, doses, and that each link opens the right page | Never for the edition itself: on an error, follow "Takedown" from step 1, within 24 hours |
