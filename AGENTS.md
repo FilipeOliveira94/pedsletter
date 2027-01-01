@@ -40,14 +40,14 @@ For each task:
 - The roadmap changes at a milestone's start and end, not in every issue PR (`~/.agents/claude/frameworks/epics.md`, "Roadmap and ratings"). Other issue PRs leave the roadmap rows alone: the plan's rating, a raised one and the seen one go to the ledger (`change-ledger finish --risk --size --seen-risk --seen-size`) and the PR text, and a raised expected rating also updates the issue's labels. The milestone's last open issue records its seen rating with `change-ledger set`, runs `change-ledger roadmap --write`, sets the Status of the milestone's rows, writes the release notes and walks the milestone-close checklist. Exceptions: a new issue's row, added in the PR that found it, and a row whose scope Filipe changed in feedback.
 - **Sm + Lo:** Claude plans and implements straight through to the PR.
 - **Anything else:** Claude plans and stops: it runs `po-reviewer` on the plan, presents the plan with its verdict in the thread and waits for Filipe's approval before touching code. Approval arrives in the same thread, sometimes with adjustments, which go into the plan before implementation.
-- **Hi risk or Lg size:** the thread runs at Opus high effort, set when it starts; Claude never switches its model or effort by itself; a switch happens only when Filipe decides it. A Hi-risk plan names the §4 rules or the workflow at stake and the tests written first; an Lg plan says whether to split the issue.
+- **Hi risk or Lg size:** the thread runs at Opus high effort, set when it starts; Claude never switches its model or effort by itself; a switch happens only when Filipe decides it, except the Codex fallback at a confirmed Claude weekly limit, which needs no approval per switch (`~/.agents/claude/workflow.md`, "Model policy"). A Hi-risk plan names the §4 rules or the workflow at stake and the tests written first; an Lg plan says whether to split the issue.
 - Claude may raise a rating while planning and says why; it never lowers one without Filipe.
 
 ### Roles (flow in force since 2026-11-24)
 
 | Role | Responsibility |
 | --- | --- |
-| Filipe | Picks the issue, approves plans, reviews the PR and merges it (GitHub deletes the merged branch automatically). Decides any switch of a thread's model or effort. |
+| Filipe | Picks the issue, approves plans, reviews the PR and merges it (GitHub deletes the merged branch automatically). Decides any switch of a thread's model or effort, except the Codex fallback at a confirmed Claude weekly limit ("Size and risk" above). |
 | Claude in T3 Code (Claude Opus) | Per issue: rating, plan, implementation on a new branch from an up-to-date `main`, checks, tests and review gates, commit, push of the branch and PR with a summary. Never merges. |
 | Review subagents (Sonnet) | `po-reviewer` checks the plan and the finished branch of every issue rated above Sm + Lo against the acceptance; `code-reviewer` checks the branch for bugs, security flaws and regressions. They only report: they never edit, merge or push. |
 
