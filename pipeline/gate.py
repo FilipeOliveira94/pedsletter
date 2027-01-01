@@ -286,16 +286,20 @@ def split_dates(source: str) -> tuple[str, set[Day]]:
 
 def without_source_dates(text: str, source: str, years: bool = True) -> str:
     """The text with each day that is a date of the source taken out. A day that is not in the source, or is there
-    with another year, stays; so does the year, to be checked as a number, unless `years` is off."""
+    with another year, stays; so does the year, to be checked as a number. With `years` off, no year is read."""
     days = split_dates(source)[1]
 
     def known(day: Day) -> bool:
-        return any(day[:2] == d[:2] and (None in (day[2], d[2]) or day[2] == d[2]) for d in days)
+        return any(day[:2] == d[:2] and (not years or None in (day[2], d[2]) or day[2] == d[2]) for d in days)
 
     def words(m: re.Match[str]) -> str:
         found = _days(m["d"], m["m"], m["y"])
         left = [str(d[0]) for d in found if not known(d)]
-        return m[0] if len(left) == len(found) else f" | {' | '.join([*left, years and m['y'] or ''])} | "
+        if len(left) == len(found):
+            return m[0]
+        if left and not years:  # still a date, for `without_dates`
+            return f" | {' e '.join(left)} de {m['m']} | "
+        return f" | {' | '.join([*left, years and m['y'] or ''])} | "
 
     def digits(m: re.Match[str]) -> str:
         found = _digit_days(m, day_first=True)

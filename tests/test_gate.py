@@ -383,6 +383,14 @@ class NumbersTest(unittest.TestCase):
                 for part in parts.split():
                     self.assertEqual(ungrounded(f"{part} casos", source), 1, part)
 
+    def test_a_date_in_the_edition_fields_stays_free(self):
+        """Also a list of days of which a placed article has only one; a count is still checked."""
+        source = ["Enrolled until December 8, 2020. Of 120 children"]
+        for text, ok in (("Semana de 8 a 12 de dezembro", True), ("8 e 9 de dezembro de 2026", True), ("7 e 8 de dezembro", True),
+                         ("8 de dezembro de 2026", True), ("Foram 8 casos", False), ("12 casos em 8 de dezembro", False)):
+            with self.subTest(text=text):
+                self.assertEqual(gate().edition_reason({"titulo": "Edição", "resumo": text}, source) is None, ok)
+
     def test_numbers_beside_a_month_still_ground(self):
         for source, text in (("On April 14, 30 children were seen", "30"), ("In May 10 000 births", "10.000"),
                              ("In May 12% had it", "12%"), ("In May 8-year-old children", "8"), ("In May 8.5 kg", "8,5"),
