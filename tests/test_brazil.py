@@ -35,7 +35,8 @@ class RequestTest(unittest.TestCase):
         self.assertIn("brasil", items["required"])
         self.assertIn('"brasil": true when', req["system"])
         self.assertIn('"autoresBrasil"', req["system"])
-        self.assertIn("for up to 2 of them", req["system"])
+        self.assertIn("The script places at most 2 studies done in Brazil: rank at most 3", req["system"])
+        self.assertIn("only when Brazil is its main subject", req["system"])
         self.assertIn("Never rank a study for its country alone", req["system"])
         self.assertEqual(tg.GEN["edition"]["maxBrasil"], 2)
 

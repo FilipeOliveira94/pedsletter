@@ -113,7 +113,8 @@ def write_prompt(gen: dict, posts: dict) -> str:
     subjects = [f"  - {a['id']}: {a['nome']}" + (f" ({a['nota']})" if "nota" in a else "") for a in posts["assuntos"]]
     return _template("write.md").substitute(
         max_ranked_articles=ed["maxRankedArticles"], max_ranked_search=ed["maxRankedSearch"],
-        max_items=ed["maxItems"], max_brazil=ed["maxBrasil"], slot_rules="\n".join(lines),
+        max_items=ed["maxItems"], max_brazil=ed["maxBrasil"], max_ranked_brazil=ed["maxBrasil"] + 1,
+        slot_rules="\n".join(lines),
         max_subjects=posts["maxAssuntos"], subject_list="\n".join(subjects))
 
 
