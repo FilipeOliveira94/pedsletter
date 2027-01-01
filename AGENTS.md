@@ -80,6 +80,7 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
 - **Extra reviewers:** none
 - **Skip review:** content PRs in `src/content/posts/` that the generation job opens and GitHub's auto-merge merges (F2-05, ADR-003). A PR that mixes content and code goes through the gates.
 - **Model exceptions:** none
+- **OpenAI project access:** approved
 - **Shared resources:** none (each worktree has its own `node_modules/`, `dist/` and Python environment, and `make dev` moves to the next free port when 4321 is taken)
 
 Do not mark a task as done without checking the acceptance.
