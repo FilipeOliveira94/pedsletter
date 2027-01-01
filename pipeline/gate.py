@@ -152,7 +152,9 @@ DIGIT_DATE = re.compile(rf"(?<![0-9])(?<![0-9][.,·])(?:{_YMD}|{_DMY})(?![0-9]){
 # A comma joins two days only with a space after it: "2,8 de dezembro" is a decimal.
 SUMMARY_DATE = re.compile(
     rf"(?<![0-9])(?<![0-9][.,·])(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+(?:o\s+)?(?:dia\s+)?){_DAY}){{0,9}})"
-    rf"\s+de\s+(?P<m>{_MONTH_NAME})\.?(?:\s+de\s+(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
+    rf"(?:\s+(?:de\s+)?|[-‐‑/])(?P<m>{_MONTH_NAME})\.?(?:(?:\s+(?:de\s+)?|[-‐‑/])(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
+# A day and month alone, two digits each so that "1/3" stays a ratio. Read only against a date the source has in digits.
+SHORT_DATE = re.compile(r"(?<![0-9])(?<![0-9][./,·])([0-3][0-9])/([01][0-9])(?![0-9/]|[.,·][0-9])")
 # A number from 21 to 99 in words where an article opens a sentence with it ("RESULTS: Ninety-four patients"), the only
 # form a run has shown (PDL-259). What follows must be a word that cannot make it another number: not "Ninety-four
 # thousand", "point five", "and a half", "½", "hundredths", "Twenty-five to thirty thousand" or "Twenty-one
@@ -286,26 +288,33 @@ def split_dates(source: str) -> tuple[str, set[Day]]:
 
 def without_source_dates(text: str, source: str, years: bool = True) -> str:
     """The text with each day that is a date of the source taken out. A day that is not in the source, or is there
-    with another year, stays; so does the year, to be checked as a number. With `years` off, no year is read."""
+    with another year, stays; so does the year, to be checked as a number. With `years`
+    off, the year of a date `without_dates` knows is free: it goes too, and the day matches in any year."""
     days = split_dates(source)[1]
 
     def known(day: Day) -> bool:
         return any(day[:2] == d[:2] and (not years or None in (day[2], d[2]) or day[2] == d[2]) for d in days)
 
+    def year(m: re.Match[str], y: str | None) -> str:
+        return y or "" if years or not DATE.search(m[0]) else ""
+
     def words(m: re.Match[str]) -> str:
-        found = _days(m["d"], m["m"], m["y"])
+        found = [day for d in re.findall("[0-9]+", m["d"]) for day in _days(d, m["m"], m["y"])]
         left = [str(d[0]) for d in found if not known(d)]
         if len(left) == len(found):
             return m[0]
-        if left and not years:  # still a date, for `without_dates`
-            return f" | {' e '.join(left)} de {m['m']} | "
-        return f" | {' | '.join([*left, years and m['y'] or ''])} | "
+        # `without_dates` reads the last day of a list as the date, so only an unknown last day keeps its month.
+        tail = m[0][m.end("d") - m.start():] if not years and not known(found[-1]) else ""
+        return f" | {' | '.join(left)}{tail} | {year(m, m['y'])} | "
 
     def digits(m: re.Match[str]) -> str:
         found = _digit_days(m, day_first=True)
-        return f" | {years and (m['y3'] or m['y4']) or ''} | " if found and all(map(known, found)) else m[0]
+        return f" | {year(m, m['y3'] or m['y4'])} | " if found and all(map(known, found)) else m[0]
 
-    return SUMMARY_DATE.sub(words, DIGIT_DATE.sub(digits, normalized(text)))
+    in_digits = {d[:2] for m in DIGIT_DATE.finditer(normalized(source)) for d in _digit_days(m)}
+    text = SHORT_DATE.sub(lambda m: " | " if (int(m[1]), int(m[2])) in in_digits else m[0],
+                          DIGIT_DATE.sub(digits, normalized(text)))
+    return SUMMARY_DATE.sub(words, text)
 
 
 def ungrounded(text: str, source: str, max_year: int) -> int:

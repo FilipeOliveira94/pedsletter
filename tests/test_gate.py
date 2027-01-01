@@ -367,6 +367,11 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(ungrounded("De 16 a 27 de abril de 2026", source), 1)
         self.assertEqual(ungrounded("8 de dezembro de 2023", source), 1)  # the year of the other date
         self.assertEqual(ungrounded("1º de julho", "July 1, 2022"), 0)
+        for same in ("30/11", "30 nov 2026", "30 de nov. de 2026", "30/nov/2026", "30 novembro 2026"):
+            self.assertEqual(ungrounded(f"Até {same}, ao todo", "Until 2026-11-30"), 0, same)
+        self.assertEqual(ungrounded("Até 29/11, ao todo", "Until 2026-11-30"), 2)
+        self.assertEqual(ungrounded("1/3 dos casos", "Until 2026-03-01"), 2)  # a ratio
+        self.assertEqual(ungrounded("30/11", "Until November 30, 2026"), 2)  # as before: the source has no 11
         self.assertEqual(ungrounded("12/07/2021", "7 December 2021"), 2)  # a summary writes the day first
         self.assertEqual(ungrounded("caiu 2,8 de dezembro a março", "Died: 2. December 8, 2020"), 1)  # a decimal
 
@@ -386,8 +391,12 @@ class NumbersTest(unittest.TestCase):
     def test_a_date_in_the_edition_fields_stays_free(self):
         """Also a list of days of which a placed article has only one; a count is still checked."""
         source = ["Enrolled until December 8, 2020. Of 120 children"]
-        for text, ok in (("Semana de 8 a 12 de dezembro", True), ("8 e 9 de dezembro de 2026", True), ("7 e 8 de dezembro", True),
-                         ("8 de dezembro de 2026", True), ("Foram 8 casos", False), ("12 casos em 8 de dezembro", False)):
+        for text, ok in (("Semana de 8 a 12 de dezembro", True), ("8 e 9 de dezembro de 2026", True), ("7 e 8 de dezembro", False),
+                         ("8 de dezembro de 2026", True), ("Foram 8 casos", False), ("12 casos em 8 de dezembro", False),
+                         # A count joined to a date of the source never takes its month.
+                         ("Surto deixa 30 e 8 de dezembro é o prazo", False), ("Foram 12, 8 de dezembro", False),
+                         ("Dos graves, 15; 8 de dezembro", False), ("Total de 31 - 8 de dezembro", False),
+                         ("De 8, 30 a 12 de dezembro", False), ("8 e 12 dezembro", False), ("8 dez 2020", True), ("8 dez 2026", False)):
             with self.subTest(text=text):
                 self.assertEqual(gate().edition_reason({"titulo": "Edição", "resumo": text}, source) is None, ok)
 
