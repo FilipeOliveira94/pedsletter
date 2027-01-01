@@ -45,7 +45,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - A category page has no pagination. "Artigos" had 39 items on 2026-12-22 and grows about 12 a week; revisit at a few hundred (PDL-92).
 - The search index is one file that grows about 0.2 kB gzip per item: about 180 kB after a year (estimate of 2026-12-25). Past 300 kB, split it by year or weigh Pagefind again (PDL-93).
 - CI tests the search in Chromium only; Firefox and WebKit were checked by hand once (PDL-228). It is not tested in Safari or a screen reader (PDL-93).
-- The search matches a number as it is written (`1,3` does not find `1,30`), shows nothing while a number is half typed (`asma 2` on the way to `2,5`), and reads `país` as `pais`, since accents are dropped (PDL-228).
+- The search matches a number as it is written (`1,3` does not find `1,30`), reads a bare digit as a whole number (`asma 2` does not yet find `2,5`), reads digits joined by a dot or comma as one number (`4` does not find `2,4,6`, nor `2026` `30.11.2026`), and reads `país` as `pais`, since accents are dropped (PDL-228).
 - The search does not know the items' subjects (PDL-180) yet: an item is found by the words of its title, summary, source and study type (PDL-93).
 - Most editions share the `artigo` category, so an edition with no subject in common still shows three related ones, picked mostly by date (PDL-92). Broad subjects such as "Infectologia" weigh the same as rare ones, so an edition with many of them ranks high for most others (PDL-180).
 
