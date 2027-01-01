@@ -65,6 +65,8 @@ class GoodQuestionTest(unittest.TestCase):
         "Como você acompanha o diabetes tipo 1 na transição para o cuidado de adultos?",
         "Quando você indica a polissonografia na criança que ronca?",
         "Como a nova recomendação muda a triagem na sua unidade?",
+        "Como abordar o sono de crianças do ensino fundamental?",
+        "Como garantir ácidos graxos essenciais na dieta vegetariana?",
         "Que sinais de infecção por E. coli levam você a investigar mais?",
     )
 
@@ -101,7 +103,7 @@ class BadQuestionTest(unittest.TestCase):
                    "Como usar mg por quilo na obesidade?"),
         "advice": ("Quando devemos iniciar corticoide?", "Como melhor suspender o antibiótico?", "Que tal suspender o antibiótico?",
                    "Como iniciar e por que não esperar?", "O que temos que mudar na triagem?", "Quando o pediatra devia suspender o antibiótico?",
-                   "Quando é essencial suspender o antibiótico?", "Quando vale a pena suspender o antibiótico?",
+                   "Quando é essencial suspender o antibiótico?", "Quando é importante suspender o antibiótico?", "Quando vale a pena suspender o antibiótico?",
                    "Quando é melhor não usar antibiótico?"),
         "link": ("Como usar [isto](https://x.com)?", "Como usar [isto]: https://x.com?", "Como usar www.x.com?", "Como usar exemplo.com?",
                  "Como falar com a@b.com?", "Como usar https://x.com?", "Como usar [isto](/x)?"),

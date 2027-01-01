@@ -642,6 +642,7 @@ def check(dist: Path) -> list[str]:
     need(re.findall(r'href="(#[^"]*)"', asked) == ["#Item-2"] and "Artigo fictício F" in asked, "question: does not link its item")
     need(re.findall(r"<figcaption>([^<]*)</figcaption>", asked) == ["Comentário de leitor — médico, RJ", "Comentário de leitor"],
          "question: wrong labels on the answers")
+    need(re.findall(r"<h3[^>]*>([^<]*)</h3>", asked) == ["Respostas de leitores"], "question: the answers' heading reads like an item's comments")
     need("&lt;b&gt;HTML&lt;/b&gt; e [link](https://exemplo.invalid/r)." in asked and 'class="dose-aviso"' in asked,
          "question: an answer's markup did not come out as text, or its dose has no mark")
     need("comentarios" not in blocks.get("2026-11-13", "comentarios"), "question: an answers block with no answer")

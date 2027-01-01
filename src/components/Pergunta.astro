@@ -37,7 +37,7 @@ const responder = linkFeedback(feedback, { pagina, item: `${config.titulo}: ${pe
   </p>
   {respostas.length > 0 && (
     <div class="comentarios">
-      <h3>{textos.titulo}</h3>
+      <h3>{config.respostas}</h3>
       <p class="comentarios-nota">{textos.nota}</p>
       {respostas.map((c) => (
         <figure class="comentario">

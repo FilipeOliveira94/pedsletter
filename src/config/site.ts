@@ -35,7 +35,12 @@ export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias
 export const comentarios = commentsJson;
 
 // The discussion question at the end of an edition (PDL-165): its texts.
-export const pergunta = { titulo: questionJson.titulo, sobre: questionJson.sobre, responder: questionJson.responder } as const;
+export const pergunta = {
+  titulo: questionJson.titulo,
+  sobre: questionJson.sobre,
+  responder: questionJson.responder,
+  respostas: questionJson.respostas,
+} as const;
 
 // Search (PDL-93): the page behind the header icon and the settings of the popup.
 export const busca = searchJson;

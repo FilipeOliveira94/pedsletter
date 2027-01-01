@@ -177,7 +177,7 @@ Each `##` section of an edition body becomes `<section class="item" id="Item-n">
 
 ### Discussion question (`Pergunta.astro`)
 
-One block after the items and the loose sources, above the edition's feedback line (PDL-165), so it stays in view whichever item is open. A 2 px accent rule on top, a small muted heading in the style of "Comentários de leitores", the question in the serif at 1.25rem, then the item it is about and "Responder", both as text links with a tap target of about 44 px. Approved answers follow in the reader-comment block. Print keeps the question and drops "Responder".
+One block after the items and the loose sources, above the edition's feedback line (PDL-165), so it stays in view whichever item is open. A 2 px accent rule on top, a small muted heading in the style of "Comentários de leitores", the question in the serif at 1.25rem, then the item it is about and "Responder", both as text links with a tap target of about 44 px. Approved answers follow in the reader-comment block, under "Respostas de leitores". Print keeps the question and drops "Responder".
 
 ### Item list ("Nesta edição", `#Lista`)
 
