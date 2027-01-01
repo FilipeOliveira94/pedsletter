@@ -21,6 +21,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## Waiting on Filipe
 
+- Remove the App's Issues permission, which nothing uses since PDL-241 (GitHub → the App's Permissions & events).
 - Deploy the schedule Worker, so the backup runs at 07:17 instead of 08:47 (`docs/operations.md`, "Deploy").
 - [PDL-83](https://github.com/FilipeOliveira94/pedsletter/issues/83) (`needs:filipe`): the clinical review starts the public release, only on Filipe's decision.
 - Milestone v0.6.0: close it after PDL-213's PR merges.
@@ -33,4 +34,4 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
   - It passes an FDA page unverified while FDA blocks GitHub's runners (PDL-219).
   - Its title check is tested offline only.
   - It passes a login page that answers without a redirect, or that has a path name it does not know.
-- Until F3-03 (PDL-49), only Filipe's read catches an error that got past the checks ([validation](docs/epics/validation.md)).
+- Nobody reads each edition (PDL-241): an error that got past the checks stays up until a reader reports it or the monthly review reads that edition ([validation](docs/epics/validation.md)).

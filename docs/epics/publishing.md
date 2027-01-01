@@ -5,13 +5,13 @@ Its issues are the epic issue's sub-issues on GitHub; this doc does not list the
 
 ## Definition
 
-Runs the path from a validated edition file to the live site: App PR, auto-merge, schedule, withdrawal and run reports.
+Runs the path from a validated edition file to the live site: App PR, auto-merge, schedule, withdrawal and the monthly review.
 
 ## Decisions
 
 - 2026-11-27: editions are published by a PR that the project's GitHub App opens and GitHub's auto-merge merges once the `main` ruleset's required checks pass; no workflow merges ([ADR-003](../decisions/0003-publishing-format-and-path.md), approved 2026-12-19 after the F2-09 trial).
 - 2026-11-26: waiver W1 let phase 2 issues start before phase 1 closed, with Filipe merging the first editions by hand. It ended on 2026-11-30, when the first App PR (#37) merged by itself ([`docs/history/waivers.md`](../history/waivers.md)).
-- 2026-11-30: the App has contents, pull requests and issues access, the last only for the drop report. Its private key is a secret of the `publishing` environment, read only by the generation workflow's `publish` and `report` jobs (F2-05 PRs #36 and #38, F2-19 PR #95).
+- 2026-11-30: the App has contents, pull requests and issues access, the last only for the drop report. Its private key is a secret of the `publishing` environment, read only by the generation workflow's `publish` and `report` jobs (F2-05 PRs #36 and #38, F2-19 PR #95). The issues part ended with PDL-241 (2026-12-31, below).
 - 2026-11-30: the schedule is Monday, Wednesday and Friday at 06:17 Brasília, with a backup at 08:47 that stops when the day's edition exists (F2-09, PR #89).
 - 2026-11-30: Filipe accepted GitHub's documented notice rules for App PR checks and scheduled runs.
 - 2026-12-02: the upload page (F7-06, #71) is not planned: the App publishes every edition by itself.
@@ -19,6 +19,7 @@ Runs the path from a validated edition file to the live site: App PR, auto-merge
 - 2026-12-12: GitHub's crons are removed from `generate.yml`; the Worker is the only schedule (Filipe). Friday 2026-12-11's cron started at 01:31 Brasília on Saturday, the guard took it as a new day, and it published an extra 2026-12-12 edition (App PR #130), deleted in the same PR as the crons.
 - 2026-12-19: the F2-09 trial closes (PDL-42) and ADR-003 is approved (Filipe). The acceptance's "runs on schedule" is met by the Worker's dispatches (ADR-005), which replaced the cron inside `generate.yml`; the workflow's only trigger is `workflow_dispatch`, from the Worker or by hand.
 - 2026-12-24: the backup moves from 08:47 to 07:17 Brasília, and Dependabot to Saturday (Filipe). It takes effect when Filipe deploys the Worker.
+- 2026-12-31: one monthly review replaces the check of each edition and of each dropped item (Filipe, PDL-241). A run opens no issue for its drops, and the `report` job is gone, so the App needs contents and pull requests only. The review counts failed runs, missed dates, drops by reason, withdrawals and cost, and reads one edition against its sources ([`docs/operations.md`](../operations.md), "Monthly review"). A failed run still reaches Filipe by GitHub's e-mail; an edition the gate drops whole is a failed run.
 
 ## Reports
 
