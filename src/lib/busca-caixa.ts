@@ -131,16 +131,45 @@ export function montarBusca(): void {
     if (fora && e.target === caixa) caixa.close();
   });
   // An item of the page the reader is on: nothing loads, so the popup must go.
+  let paraItem = false;
   lista.addEventListener("click", (e) => {
     const a = (e.target as Element).closest("a");
-    if (a?.pathname === location.pathname && !e.ctrlKey && !e.metaKey && !e.shiftKey) caixa.close();
+    if (a?.pathname !== location.pathname || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    paraItem = true;
+    caixa.close();
+    // close() gave the focus back to the icon; move it to the item, so the next
+    // Tab reaches the item's first link (PDL-230). Leaving it to the jump is
+    // not enough: Firefox then skips that link.
+    const item = document.getElementById(a.hash.slice(1));
+    if (!item) return;
+    item.tabIndex = -1;
+    // A ring around the whole item is for the keyboard only, whose click has no
+    // pointer type (Firefox gives it a click count of 1, like a mouse).
+    if ((e as PointerEvent).pointerType) item.style.outline = "none";
+    item.addEventListener(
+      "blur",
+      () => {
+        item.removeAttribute("tabindex");
+        item.style.outline = "";
+      },
+      { once: true },
+    );
+    // A jump to the address already open would do the same after the focus.
+    if (a.hash === location.hash) {
+      e.preventDefault();
+      item.scrollIntoView();
+    }
+    item.focus({ preventScroll: true });
   });
   caixa.addEventListener("close", () => {
     if (caixa.open) return; // the event comes late, and the reader has reopened it
     campo.value = "";
     void procurar();
-    // It opened by itself (below), so the browser has no focus to give back.
-    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".lupa")?.focus({ preventScroll: true });
+    if (paraItem) return void (paraItem = false);
+    // It opened by itself (below), so the browser has no focus to give back:
+    // it is on the body, or still inside the closed popup (WebKit, Firefox).
+    const foco = document.activeElement;
+    if (foco === document.body || caixa.contains(foco)) document.querySelector<HTMLElement>(".lupa")?.focus({ preventScroll: true });
   });
   // Back from a result: the browser refills the field, so the search reopens.
   // /busca/ exists to search, so it opens there at once.
