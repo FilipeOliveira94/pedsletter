@@ -28,6 +28,11 @@ on the PR (`scripts/check_content.py`).
   the first year is from 1900 to the run's year and the two digits give a
   later year in the same century (F2-18); "5-12", "2021-19" and a date
   ("2001-11-30") give nothing, while a year and month ("2005-12") read as a range.
+  A number from 21 to 99 in words that opens a sentence of an article's source
+  ("RESULTS: Ninety-four patients") is its figure, 94 (PDL-259); no other number in
+  words is. A date there ("December 8, 2020", "2026-11-30", "12/31/2021") gives
+  its year as a number, and its day and month only to the same date in the summary
+  ("8 de dezembro"), never to "8 casos" (PDL-259).
 - Doses: the patterns of `src/config/dose-patterns.json` (F1-04). A sentence
   with a dose passes only with an attribution phrase of
   `src/config/content-gate.json` in the same sentence; any dose in a guideline,
@@ -119,6 +124,50 @@ _RANGE_SEP = r"\-‐‑–/"  # escaped hyphen: the class is joined with others
 YEAR_RANGE = re.compile(rf"(?<![^\W_])(?<![0-9][.,·{_RANGE_SEP}])([0-9]{{4}})[{_RANGE_SEP}]([0-9]{{2}})"
                         rf"(?![0-9]|[.,·{_RANGE_SEP}][0-9])")
 RANGE_FIRST_YEAR = 1900
+# The dates of an article's abstract (PDL-259): their day and month ground only that same date, never another number.
+# A month is capitalized ("may 8" is a verb), and a comma never joins two days: "On April 14, 30 children" has 30.
+_MONTHS3 = {m: i % 12 + 1 for i, m in enumerate(
+    "jan feb mar apr may jun jul aug sep oct nov dec jan fev mar abr mai jun jul ago set out nov dez".split())}
+# Only a short month has a full stop: "until September. 12 patients left" has 12.
+_EN_MONTH = (r"(?:(?:January|February|March|April|May|June|July|August|September|October|November|December)(?![^\W\d_])"
+             r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)(?![^\W\d_])\.?)")
+_EN_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])(?:st|nd|rd|th)?(?![^\W_])"
+# Atomic: when the last number is not a day ("In March 10-15% had it"), the first is not one either.
+_EN_DAYS = rf"(?>{_EN_DAY}(?:\s*(?:[{_DASH}]|and|to|through|until)\s*{_EN_DAY}){{0,9}})"
+_YEAR = r"(?:19|20)[0-9]{2}(?![0-9])"
+# Not inside a number, nor the digits of a name (H1N1, COVID-19), as in NUMBER.
+_NOT_IN_NUMBER = r"(?<![^\W_])(?<![0-9][.,·])(?<!(?-i:[A-ZÀ-ÖØ-Þ])[-‐‑])"
+ARTICLE_DATE = re.compile(
+    # December 8, 2020; April 15 to 27; March 3-June 30; 08-Dec-2020. Not "May 1,200", "May 10 000", "May 8.5",
+    # "May 12%" or "May 8-year-olds".
+    rf"(?:\b(?P<m1>{_EN_MONTH})(?:\s+|[-‐‑/])(?P<d1>{_EN_DAYS})"
+    rf"(?![.·][0-9]|(?:,|\s*[{_DASH}]\s*)(?!{_YEAR})[0-9]|\s*%|[-‐‑](?!{_EN_MONTH})[^\W\d_]|[{SPACES}][0-9]{{3}}(?![0-9]))"
+    rf"(?:(?:\s*,\s*|\s+)(?P<y1>{_YEAR}))?"
+    rf"|{_NOT_IN_NUMBER}(?P<d2>{_EN_DAYS})(?:\s+(?:of\s+)?|[-‐‑/])(?P<m2>{_EN_MONTH})"
+    rf"(?:(?:\s*,\s*|\s+|[-‐‑/])(?P<y2>{_YEAR}))?){_STOP}")
+# Dates in digits, in an abstract or a summary: one separator throughout and a year of four digits, so a ratio
+# ("1/3") and a dose list ("5/10/20 mg") stay numbers.
+_YMD = rf"(?P<y3>(?:19|20)[0-9]{{2}})(?P<s3>[./{_DASH}])(?P<b3>{_MONTH})(?P=s3)(?P<c3>3[01]|[12][0-9]|0?[1-9])"
+_DMY = rf"(?P<b4>[0-3]?[0-9])(?P<s4>[./{_DASH}])(?P<c4>[0-3]?[0-9])(?P=s4)(?P<y4>{_YEAR})"
+DIGIT_DATE = re.compile(rf"{_NOT_IN_NUMBER}(?:{_YMD}|{_DMY})(?![0-9]){_STOP}")
+# A comma joins two days only with a space after it: "2,8 de dezembro" is a decimal.
+SUMMARY_DATE = re.compile(
+    rf"{_NOT_IN_NUMBER}(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+(?:o\s+)?(?:dia\s+)?){_DAY}){{0,9}})"
+    rf"(?:\s+(?:de\s+)?|[-‐‑/])(?P<m>{_MONTH_NAME})\.?(?:(?:\s+(?:de\s+)?|[-‐‑/])(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
+# A day and month alone, two digits each so that "1/3" stays a ratio. Read only against a date the source has in digits.
+SHORT_DATE = re.compile(r"(?<![0-9])(?<![0-9][./,·])([0-3][0-9])/([01][0-9])(?![0-9/]|[.,·][0-9])")
+# A number from 21 to 99 in words where an article opens a sentence with it ("RESULTS: Ninety-four patients"), the only
+# form a run has shown (PDL-259). What follows must be a word that cannot make it another number: not "Ninety-four
+# thousand", "point five", "and a half", "½", "hundredths", "Twenty-five to thirty thousand" or "Twenty-one
+# December". "Twenty four-month-old infants" (20 of them) has no first hyphen.
+_UNITS = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
+_TENS = {w: 10 * i for i, w in enumerate("Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(), 2)}
+_NUMBER_WORD = "|".join((*_UNITS, *(t.lower() for t in _TENS), "zero|ten|eleven|twelve|[a-z]+teen",
+                         "(?:dozen|hundred|thousand|million|billion|trillion|lakh|crore)s?"))
+_PART_WORD = (r"hal(?:f|ves)|quarters?|thirds?|[a-z]*(?:first|second|fourth|fifth|sixth|seventh|eighth|ninth|tenth"
+              r"|eleventh|twelfth|teenth|tieth|hundredth|thousandth|millionth)s?")
+WORD_NUMBER = re.compile(rf"(?:\A|\n|[.:!?]\s+)({'|'.join(_TENS)})[-‐‑]({'|'.join(_UNITS)})(?=\s+[^\W\d_])"
+                         rf"(?!\s+(?:(?i:and|or|to|through|until|point|times|[kx]|{_NUMBER_WORD}|{_PART_WORD})\b|(?:of\s+)?{_EN_MONTH}))")
 SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 RAW_HTML = re.compile(r"<[A-Za-z/!?]")
 # Cyrillic letters look like Latin ones (а, е, о, м) and could hide a unit from the dose screen.
@@ -202,11 +251,79 @@ def range_end_years(source: str, max_year: int) -> set[str]:
     return out
 
 
+def word_numbers(source: str) -> set[str]:
+    """The figure of each number the source opens a sentence with in words: "Ninety-four patients" gives "94"."""
+    return {str(_TENS[ten] + _UNITS[unit]) for ten, unit in WORD_NUMBER.findall(normalized(source))}
+
+
+Day = tuple[int, int, str | None]  # day, month, and the year when the date has one
+
+
+def _days(days: str, month: str, year: str | None) -> set[Day]:
+    return {(int(d), _MONTHS3[month[:3].lower()], year) for d in re.findall("[0-9]+", days)}
+
+
+def _digit_days(m: re.Match[str], day_first: bool = False) -> set[Day]:
+    """The day a date in digits names. "12/07/2021" may be either order in an abstract; a summary is `day_first`."""
+    if m["y3"]:
+        return {(int(m["c3"]), int(m["b3"]), m["y3"])}
+    pairs = [(int(m["b4"]), int(m["c4"]))] + ([] if day_first else [(int(m["c4"]), int(m["b4"]))])
+    return {(d, mo, m["y4"]) for d, mo in pairs if 1 <= d <= 31 and 1 <= mo <= 12}
+
+
+def split_dates(source: str) -> tuple[str, set[Day]]:
+    """An article's source with each date reduced to its year, and the days those dates name."""
+    days: set[Day] = set()
+
+    def words(m: re.Match[str]) -> str:
+        days.update(_days(m["d1"] or m["d2"], m["m1"] or m["m2"], year := m["y1"] or m["y2"]))
+        return f" | {year or ''} | "  # the bars keep the year apart from the numbers around it
+
+    def digits(m: re.Match[str]) -> str:
+        found = _digit_days(m)
+        days.update(found)
+        return f" | {m['y3'] or m['y4']} | " if found else m[0]
+
+    return ARTICLE_DATE.sub(words, DIGIT_DATE.sub(digits, normalized(source))), days
+
+
+def without_source_dates(text: str, source: str, years: bool = True) -> str:
+    """The text with each day that is a date of the source taken out. A day that is not in the source, or is there
+    with another year, stays; so does the year, to be checked as a number. With `years`
+    off, the year of a date `without_dates` knows is free: it goes too, and the day matches in any year."""
+    days = split_dates(source)[1]
+
+    def known(day: Day) -> bool:
+        return any(day[:2] == d[:2] and (not years or None in (day[2], d[2]) or day[2] == d[2]) for d in days)
+
+    def year(m: re.Match[str], y: str | None) -> str:
+        return y or "" if years or not DATE.search(m[0]) else ""
+
+    def words(m: re.Match[str]) -> str:
+        found = [day for d in re.findall("[0-9]+", m["d"]) for day in _days(d, m["m"], m["y"])]
+        left = [str(d[0]) for d in found if not known(d)]
+        if len(left) == len(found):
+            return m[0]
+        # `without_dates` reads the last day of a list as the date, so only an unknown last day keeps its month.
+        tail = m[0][m.end("d") - m.start():] if not years and not known(found[-1]) else ""
+        return f" | {' | '.join(left)}{tail} | {year(m, m['y'])} | "
+
+    def digits(m: re.Match[str]) -> str:
+        found = _digit_days(m, day_first=True)
+        return f" | {year(m, m['y3'] or m['y4'])} | " if found and all(map(known, found)) else m[0]
+
+    in_digits = {d[:2] for m in DIGIT_DATE.finditer(normalized(source)) for d in _digit_days(m)}
+    text = SHORT_DATE.sub(lambda m: " | " if (int(m[1]), int(m[2])) in in_digits else m[0],
+                          DIGIT_DATE.sub(digits, normalized(text)))
+    return SUMMARY_DATE.sub(words, text)
+
+
 def ungrounded(text: str, source: str, max_year: int) -> int:
-    """How many numbers of the text share no reading with a number of the source, counting the end
-    year of a shortened year range of the source as one of its numbers."""
-    known = set().union(*numbers(source), range_end_years(source, max_year)) if source else set()
-    return sum(1 for r in numbers(text) if not r & known)
+    """How many numbers of the text share no reading with a number of the source. Its numbers include the end
+    year of a shortened year range and a number in words that opens a sentence; the day and month of its dates
+    ground only the same date."""
+    known = set().union(*numbers(split_dates(source)[0]), range_end_years(source, max_year), word_numbers(source))
+    return sum(1 for r in numbers(without_source_dates(text, source)) if not r & known)
 
 
 def without_dates(text: str, max_year: int) -> str:
@@ -348,7 +465,7 @@ class Gate:
         stops the edition (no item to drop); a number must be a date or appear in `sources`, the
         placed articles' abstracts and titles (None skips the number check: CI offline)."""
         texts = [(f, str(fields[f])) for f in EDITION_TEXT]
-        joined = " ".join(sources or [])
+        joined = "\n".join(sources or [])
         for f, text in texts:
             if RAW_HTML.search(text):
                 return f"raw HTML in {f}"
@@ -358,7 +475,9 @@ class Gate:
                 return why
             if self.has_dose(text):
                 return f"dose in {f}"
-            if sources is not None and (n := ungrounded(without_dates(text, self.max_year), joined, self.max_year)):
+            # Any date is free here; the source's own go first, so that "8 a 12 de dezembro" leaves no 8 behind.
+            if sources is not None and (n := ungrounded(
+                    without_dates(without_source_dates(text, joined, years=False), self.max_year), joined, self.max_year)):
                 return f"{n} number(s) in {f} neither a date nor in a placed article"
         return None
 
@@ -390,4 +509,5 @@ def results_by_url(found: Iterable[Mapping[str, object]]) -> dict[str, dict[str,
 
 
 def article_source(candidate: Mapping[str, str]) -> str:
-    return f"{candidate['title']} {candidate['abstract']}"
+    """The text an article is checked against. The line break marks the abstract's first word as an opening one."""
+    return f"{candidate['title']}\n{candidate['abstract']}"

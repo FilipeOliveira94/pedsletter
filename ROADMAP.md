@@ -59,6 +59,7 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-236](https://github.com/FilipeOliveira94/pedsletter/issues/236) | Tier 2 title: the document's year dropped when the search title lacks it | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-241](https://github.com/FilipeOliveira94/pedsletter/issues/241) | One monthly review instead of checks after each run | publishing | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-252](https://github.com/FilipeOliveira94/pedsletter/issues/252) | Search call stops below the minimum of 3 searches | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-259](https://github.com/FilipeOliveira94/pedsletter/issues/259) | Number check: read a number the abstract writes in words | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Md/- | Planned |
 
 ## Later
 
@@ -72,7 +73,6 @@ Unscheduled work, no milestone, by type.
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-198](https://github.com/FilipeOliveira94/pedsletter/issues/198) | Schema check: accept a listed value in other capitals | gate | fix | - | Hi/- | Sm/- | Planned |
 | [PDL-237](https://github.com/FilipeOliveira94/pedsletter/issues/237) | Search popup test fails now and then in CI | site | fix | - | Lo/- | Sm/- | Planned |
-| [PDL-259](https://github.com/FilipeOliveira94/pedsletter/issues/259) | Number check: read a number the abstract writes in words | gate | fix | - | Hi/- | Sm/- | Planned |
 | [PDL-261](https://github.com/FilipeOliveira94/pedsletter/issues/261) | Comment check: read feminine hundreds before a unit as a dose | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features

@@ -88,6 +88,42 @@ BEFORE_DECIMAL = ("", "P ", "P = ", "P=", "P<", "P < ", "P>", "P≤", "P≥", "P
                   "≦", "≧", "⩽", "⩾", "≲", "≃", "∼")
 BEFORE_FULL_STOP = ("ended", "(RSV)", "[1]", "12%", '"x"', "..", "v", "version 2.0", "10.1001/jama", "https://a.org/c")
 
+# PDL-259: the article dropped in all four write calls that ranked it (10.1590/1984-0462/2026/44/2025373): its title,
+# the RESULTS of its abstract with the figures before them, and what the model wrote.
+ASTHMA_TITLE = "Risk of non-adherence to asthma treatment in children and adolescents."
+ASTHMA_ABSTRACT = ("METHODS: This was a cross-sectional, observational study of asthmatic children (ages 6 to 11) and adolescents "
+                   "(ages 12 to 17). RESULTS: Ninety-four patients participated (median age 12 years), 44% were female, and "
+                   "40.5% were in GINA Steps 4-5. The most commonly reported concerns were prescriptions for multiple "
+                   "medications (90%), worries about using too many medicines (83%), and concerns about side effects (79%).")
+ASTHMA_RESULT = ("Participaram 94 pacientes (mediana de 12 anos), 44% do sexo feminino e 40,5% nos passos 4-5 da GINA. As "
+                 "preocupações mais relatadas foram a prescrição de vários medicamentos (90%), o receio de usar remédios "
+                 "demais (83%) e os efeitos colaterais (79%).")
+# What an article can open a sentence with that is not that number, and every figure it could be misread as.
+NOT_A_WORD_NUMBER = (
+    ("One of them left. No one returned.", "1"), ("Seven children", "7"), ("Fourteen records", "14"),
+    ("Forty adolescents", "40"), ("Twenty-first place", "21 20 1"), ("Twenty-fourth week", "24 20 4"),
+    ("One-third of them", "1 3"), ("Ninety-four hundredths of it", "94"), ("Twenty-one twenty-fifths of it", "21 25"),
+    ("Ninety-four and a half years", "94"), ("Ninety-four point five percent", "94 5"),
+    ("One hundred and ninety-four patients", "94 100 194"), ("One hundred ninety-four patients", "94 194"),
+    ("Ninety-four hundred patients", "94 9400"), ("Ninety-four thousand patients", "94 94000"),
+    ("Ninety-four  Million patients", "94"), ("Twenty-five lakh children", "25"), ("Twenty-five dozen eggs", "25"),
+    ("Twenty-five to thirty thousand people", "25 30"), ("Twenty-five or thirty thousand people", "25"),
+    ("Twenty-five through thirty thousand people", "25"),
+    ("Ninety-four ½ years", "94"), ("Ninety-four 000 people", "94"), ("Twenty-five k euros", "25"),
+    ("Twenty-five times ten", "25"),
+    ("Nineteen ninety-four was warm", "94 1994"), ("Twenty twenty-six was warm", "26 20 2026"),
+    ("Twenty four-month-old infants", "24 20 4"), ("Twenty-four-month-old infants", "24"),
+    ("Ninety four patients", "94 90 4"), ("Ninety\u2013four patients", "94 90 4"), ("Ninetyfour patients", "94"),
+    ("There were ninety-four patients", "94"), ("There were Ninety-four patients", "94"), ("Ninety-Four Patients", "94"),
+    ("Ninety-four, 50 of whom left", "94"), ("Twenty-one December 2026", "21"), ("Twenty-one of Dec. 2026", "21"))
+# The ways a source writes a date, with the day and month a summary may not use as numbers.
+SOURCE_DATES = (
+    ("2026-11-30", "30 11"), ("30/11/2026", "30 11"), ("2026/11/30", "30 11"), ("11/30/2026", "30 11"),
+    ("2026.11.30", "30 11"), ("30.11.2026", "30 11"), ("November 30, 2026", "30"), ("November 30 2026", "30"),
+    ("Nov 30, 2026", "30"), ("Nov. 30th, 2026", "30"), ("30 November 2026", "30"), ("30th of November, 2026", "30"),
+    ("30-Nov-2026", "30"), ("2026-Nov-30", "30"), ("30/Nov/2026", "30"), ("November 28 to 30, 2026", "28 30"), ("28-30 November 2026", "28 30"), ("November 28 and 30, 2026", "28 30"),
+    ("March 3-November 30, 2026", "3 30"), ("1/2/2026-11/30/2026", "1 2 30 11"), ("2026-01-02/2026-11-30", "1 2 30 11"))
+
 
 def gate(rules: ac.Rules | None = None) -> gt.Gate:
     return gt.Gate.load(MAX_YEAR, rules=rules, environ=tg.NAMES_ENV)
@@ -279,6 +315,111 @@ class NumbersTest(unittest.TestCase):
         self.assertIn('"0.75 to 0.97" is "0,75 a 0,97"', prompt)
         self.assertEqual(ungrounded("0,75 a 0,97", "0.75 to 0.97"), 0)
         self.assertEqual(ungrounded("0,75 a 1,97", "0.75 to 0.97"), 1)  # the bound mistyped in the first round
+
+    def test_a_number_in_words_that_opens_a_sentence(self):
+        source = f"{ASTHMA_TITLE}\n{ASTHMA_ABSTRACT}"
+        self.assertEqual(ungrounded(ASTHMA_RESULT, source), 0)
+        for wrong in ("49", "904", "95", "4,4", "9,4", "0,94", "94.000", "194", "1994"):
+            with self.subTest(wrong=wrong):
+                self.assertEqual(ungrounded(f"{wrong} pacientes", source), 1)
+        for tens, ten in gt._TENS.items():
+            for unit, n in gt._UNITS.items():
+                self.assertEqual(gt.word_numbers(f"{tens}-{unit} patients"), {str(ten + n)})
+        for before in ("", "RESULTS: ", "It ended. ", "Why? ", "A title\n"):
+            for hyphen in "-\u2010\u2011":
+                with self.subTest(before=before, hyphen=hyphen):
+                    self.assertEqual(gt.word_numbers(f"{before}Ninety{hyphen}four patients"), {"94"})
+        self.assertEqual(gt.word_numbers("Thirty-nine percent of them. Twenty-four months later"), {"39", "24"})
+
+    def test_other_words_ground_no_number(self):
+        for source, figures in NOT_A_WORD_NUMBER:
+            for figure in figures.split():
+                with self.subTest(source=source, figure=figure):
+                    self.assertGreater(ungrounded(f"{figure} casos", f"RESULTS: {source}".replace(" 50 ", " some ")), 0)
+        for date in ("2026-11-30", "30/11/2026", "2026/11/30"):
+            self.assertEqual(gt.word_numbers(f"{date}. {date} patients"), set())
+            self.assertEqual(ungrounded(date, "Ninety-four patients. Twenty-six left."), 3)
+
+    def test_the_article_source_marks_where_the_abstract_opens(self):
+        rec = {"title": "Asthma in children", "abstract": "Ninety-four patients took part."}
+        self.assertEqual(ungrounded("94 pacientes", gt.article_source(rec)), 0)
+        self.assertEqual(ungrounded("94 pacientes", gt.article_source(rec).replace("\n", " ")), 1)
+
+    def test_a_date_in_an_article_grounds_only_itself(self):
+        for date, numbers in SOURCE_DATES:
+            source = f"Enrolled until {date}, in Ontario"
+            with self.subTest(date=date):
+                for n in numbers.split():
+                    self.assertEqual(ungrounded(f"{n} casos", source), 1, n)
+                self.assertEqual(ungrounded("Em 2026", source), 0)
+                for same in ("30 de novembro de 2026", "30 de novembro", "30/11/2026", "2026-11-30"):
+                    self.assertEqual(ungrounded(f"Até {same}.", source), 0, same)
+                self.assertEqual(ungrounded("29 de novembro de 2026", source), 1)
+                self.assertEqual(ungrounded("30 de outubro de 2026", source), 1)
+                self.assertGreater(ungrounded("30 de novembro de 2025", source), 0)
+                self.assertGreater(ungrounded("30/10/2026", source), 0)
+
+    def test_a_date_in_a_summary_is_read_day_by_day(self):
+        source = "Between December 8, 2020, and July 30, 2023. Analyzed from April 15 to 27, 2026."
+        self.assertEqual(ungrounded("De 8 de dezembro de 2020 a 30 de julho de 2023", source), 0)
+        self.assertEqual(ungrounded("De 15 a 27 de abril de 2026", source), 0)
+        self.assertEqual(ungrounded("Do dia 15 ao dia 27 de abril de 2026, e em 8 de dez. de 2020", source), 0)
+        self.assertEqual(ungrounded("De 16 a 27 de abril de 2026", source), 1)
+        self.assertEqual(ungrounded("8 de dezembro de 2023", source), 1)  # the year of the other date
+        self.assertEqual(ungrounded("1º de julho", "July 1, 2022"), 0)
+        for same in ("30/11", "30 nov 2026", "30 de nov. de 2026", "30/nov/2026", "30 novembro 2026"):
+            self.assertEqual(ungrounded(f"Até {same}, ao todo", "Until 2026-11-30"), 0, same)
+        self.assertEqual(ungrounded("Até 29/11, ao todo", "Until 2026-11-30"), 2)
+        self.assertEqual(ungrounded("1/3 dos casos", "Until 2026-03-01"), 2)  # a ratio
+        self.assertEqual(ungrounded("30/11", "Until November 30, 2026"), 2)  # as before: the source has no 11
+        self.assertEqual(ungrounded("12/07/2021", "7 December 2021"), 2)  # a summary writes the day first
+        self.assertEqual(ungrounded("caiu 2,8 de dezembro a março", "Died: 2. December 8, 2020"), 1)  # a decimal
+
+    def test_a_count_after_a_month_is_never_cut_into_a_day(self):
+        """"In May 1,200 children" is not May 1 and 200 children."""
+        for source, whole, parts in (("In May 1,200 children", "1.200", "200 1"), ("In May 10,000 births", "10.000", "0 10"),
+                                     ("As of March 12,500 cases", "12.500", "500 12"), ("By May 1,045,200 births", "1.045.200", "45 200"),
+                                     ("In May 10 000 births", "10.000", "0 10"), ("In May 1.200 births", "1.200", "200"),
+                                     ("In May 3 1200.5 mg", "1200,5", "5 1200"), ("In March 10-15% had it", "10% a 15", "1"),
+                                     ("In June 12 and 15% had it", "12% e 15", "2"), ("In June 1, 200 children", "200", "1"),
+                                     ("In April 24\u201336-month-old children", "24 a 36", "4"), ("In May 8, 2,020 births", "2.020", "20 8")):
+            with self.subTest(source=source):
+                self.assertEqual(ungrounded(f"{whole} casos", source), 0)
+                for part in parts.split():
+                    self.assertEqual(ungrounded(f"{part} casos", source), 1, part)
+
+    def test_the_digits_of_a_name_are_never_a_day(self):
+        source = "SARS-CoV-2, COVID-19, IL-6 and H1N1, enrolled until December 8, 2020. Of 120 children"
+        for name in ("SARS-CoV-2", "COVID-19", "IL-6", "H1N1", "Ômega-3", "Δ-9", "β2"):
+            for join in (" até ", " a ", " e ", ", ", "; ", " - "):
+                text = f"Casos de {name}{join}8 de dezembro de 2020"
+                with self.subTest(text=text):
+                    n = ungrounded(name, source)  # "Δ-9" is not a name for NUMBER either
+                    self.assertEqual(ungrounded(text, source), n)
+                    if not n:
+                        self.assertIsNone(gate().edition_reason({"titulo": "Edição", "resumo": text}, [source]))
+
+    def test_a_date_in_the_edition_fields_stays_free(self):
+        """Also a list of days of which a placed article has only one; a count is still checked."""
+        source = ["Enrolled until December 8, 2020. Of 120 children"]
+        for text, ok in (("Semana de 8 a 12 de dezembro", True), ("8 e 9 de dezembro de 2026", True), ("7 e 8 de dezembro", False),
+                         ("8 de dezembro de 2026", True), ("Foram 8 casos", False), ("12 casos em 8 de dezembro", False),
+                         # A count joined to a date of the source never takes its month.
+                         ("Surto deixa 30 e 8 de dezembro é o prazo", False), ("Foram 12, 8 de dezembro", False),
+                         ("Dos graves, 15; 8 de dezembro", False), ("Total de 31 - 8 de dezembro", False),
+                         ("De 8, 30 a 12 de dezembro", False), ("8 e 12 dezembro", False), ("8 dez 2020", True), ("8 dez 2026", False)):
+            with self.subTest(text=text):
+                self.assertEqual(gate().edition_reason({"titulo": "Edição", "resumo": text}, source) is None, ok)
+
+    def test_numbers_beside_a_month_still_ground(self):
+        for source, text in (("On April 14, 30 children were seen", "30"), ("In May 10 000 births", "10.000"),
+                             ("In May 12% had it", "12%"), ("In May 8-year-old children", "8"), ("In May 8.5 kg", "8,5"),
+                             ("Enrolled until September. 12 patients left", "12"),
+                             ("doses of 5/10/20 mg", "5, 10 e 20 mg"), ("a ratio of 1/3", "1/3"), ("you may 8 times", "8"),
+                             ("until December 8, 2020.15 patients left", "15"), ("December 8, 2020. Of 8 infants", "8"),
+                             ("13/13/2020", "13"), ("COVID-19 March 2020, 3 of 5", "3 de 5")):
+            with self.subTest(source=source):
+                self.assertEqual(ungrounded(f"{text} casos", source), 0)
 
     def test_tier2_keeps_dates_only(self):
         for text in ("Publicado em 2026-11-27.", "Em 27/11/2026.", "Desde 1º de março de 2026.",
@@ -544,6 +685,38 @@ class RunGateTest(tg.RunCase):
         code, _, summary = self.run_items(self.base() + [ok], resumo="Coorte de crianças nascidas entre 2000 e 2031.")
         self.assertEqual(code, generate.EXIT_NO_EDITION)
         self.assertIn("1 number(s) in resumo neither a date nor in a placed article", summary)
+
+    def asthma(self) -> dict:
+        self.cands[0]["title"], self.cands[0]["abstract"] = ASTHMA_TITLE, ASTHMA_ABSTRACT
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+        return tg.item("artigo", 1, tituloOriginal=ASTHMA_TITLE, resultado=ASTHMA_RESULT)
+
+    def test_a_number_the_abstract_writes_in_words(self):
+        item = self.asthma()
+        code, log, _ = self.run_items(self.base() + [item], resumo="Asma em 94 pacientes.")
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", log[3])
+        self.assertIn("placed", log[3])
+        self.assert_blocked(item | {"resultado": ASTHMA_RESULT.replace("94", "49")},
+                            "content: 1 number(s) in resultado not in the abstract")
+
+    def test_a_date_in_the_abstract_grounds_no_other_number(self):
+        self.cands[0]["abstract"] = "From December 8 to 30, 2020, 120 children were seen."
+        self.cfile.write_text(json.dumps({"today": TODAY.isoformat(), "candidates": self.cands}))
+        ok = tg.item("artigo", 1, resultado="De 8 a 30 de dezembro de 2020, 120 crianças.")
+        code, log, _ = self.run_items(self.base() + [ok], resumo="Crianças vistas de 8 a 30 de dezembro de 2020.")
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", log[3])
+        code, _, _ = self.run_items(self.base() + [ok], resumo="De 8 a 30 de dezembro. Edição de 8 de dezembro de 2026.")
+        self.assertEqual(code, 0)  # any date is free in the edition's own fields
+        self.assert_blocked(ok | {"resultado": "Foram 30 casos em 120 crianças."},
+                            "content: 1 number(s) in resultado not in the abstract")
+        code, _, summary = self.run_items(self.base() + [ok], resumo="Foram 30 casos.")
+        self.assertEqual(code, generate.EXIT_NO_EDITION)
+        self.assertIn("1 number(s) in resumo neither a date nor in a placed article", summary)
+
+    def test_a_tier2_title_reads_no_number_in_words(self):
+        self.assertEqual(gt.title_ungrounded("94 casos", ["Ninety-four patients took part"], MAX_YEAR), 1)
 
     def test_tier2_number_other_than_a_date(self):
         self.assert_blocked(tg.item("alerta", 5, resultado="Foram 12 casos em 2026-11-20."),
@@ -993,6 +1166,20 @@ class CheckContentTest(unittest.TestCase):
         code, err = self.run_check("--online", "2026-11-30-resumo.md", links=FakeCILinks(self.records))
         self.assertEqual(code, 1)
         self.assertIn("artigos[0]: content: 1 number(s) in oQueFoiFeito not in the abstract", err)
+
+    def test_number_in_words_and_date_in_the_refetched_abstract(self):
+        """The PR reads the abstract as the job does (PDL-259), an abstract that opens with the number included."""
+        rec = self.records["40000001"]
+        online = ("--online", "2026-11-30-resumo.md")
+        for title, abstract in ((ASTHMA_TITLE, ASTHMA_ABSTRACT), ("Asthma", ASTHMA_ABSTRACT.partition("RESULTS: ")[2])):
+            rec |= {"title": title, "abstract": f"{abstract} Seen until December 8, 2020."}
+            for text, code in ((ASTHMA_RESULT, 0), (ASTHMA_RESULT.replace("94", "49"), 1),
+                               (f"{ASTHMA_RESULT} Até 8 de dezembro de 2020.", 0), (f"{ASTHMA_RESULT} Houve 8 casos.", 1)):
+                with self.subTest(title=title, text=text[-30:], code=code):
+                    self.write(self.items(resultado=text))
+                    got, err = self.run_check(*online, links=FakeCILinks(self.records))
+                    self.assertEqual(got, code, err)
+                    self.assertEqual("artigos[0]: content: 1 number(s) in resultado not in the abstract" in err, bool(code))
 
     def test_pubmed_url_resolves_its_pmid_directly(self):
         items = self.items()
