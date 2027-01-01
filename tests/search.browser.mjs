@@ -292,14 +292,19 @@ describe("search popup", () => {
     assert.equal(await box(page).isVisible(), false);
     await icon(page).click();
     await field(page).fill("texto");
+    await found(page);
+    // The popup is as tall as its results, so the faded page is only sure to show beside it (PDL-237).
+    const beside = [5, 400];
+    assert.ok(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).matches("dialog.busca"), beside), "the point is on the faded page");
     const at = await field(page).boundingBox();
     await page.mouse.move(at.x + 5, at.y + 10);
     await page.mouse.down();
-    await page.mouse.move(at.x + 5, 760);
+    await page.mouse.move(...beside);
     await page.mouse.up();
     assert.equal(await box(page).isVisible(), true);
-    await page.mouse.click(200, 760);
-    assert.equal(await box(page).isVisible(), false);
+    await page.mouse.click(...beside);
+    await box(page).waitFor({ state: "hidden", timeout: 5000 });
+    assert.equal(page.url(), `${origin}/`, "the tap closed the popup and followed no link");
     await context.close();
   });
 
