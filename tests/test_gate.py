@@ -388,6 +388,17 @@ class NumbersTest(unittest.TestCase):
                 for part in parts.split():
                     self.assertEqual(ungrounded(f"{part} casos", source), 1, part)
 
+    def test_the_digits_of_a_name_are_never_a_day(self):
+        source = "SARS-CoV-2, COVID-19, IL-6 and H1N1, enrolled until December 8, 2020. Of 120 children"
+        for name in ("SARS-CoV-2", "COVID-19", "IL-6", "H1N1", "Ômega-3", "Δ-9", "β2"):
+            for join in (" até ", " a ", " e ", ", ", "; ", " - "):
+                text = f"Casos de {name}{join}8 de dezembro de 2020"
+                with self.subTest(text=text):
+                    n = ungrounded(name, source)  # "Δ-9" is not a name for NUMBER either
+                    self.assertEqual(ungrounded(text, source), n)
+                    if not n:
+                        self.assertIsNone(gate().edition_reason({"titulo": "Edição", "resumo": text}, [source]))
+
     def test_a_date_in_the_edition_fields_stays_free(self):
         """Also a list of days of which a placed article has only one; a count is still checked."""
         source = ["Enrolled until December 8, 2020. Of 120 children"]

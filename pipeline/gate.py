@@ -135,7 +135,8 @@ _EN_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])(?:st|nd|rd|th)?(?![^\W_])"
 # Atomic: when the last number is not a day ("In March 10-15% had it"), the first is not one either.
 _EN_DAYS = rf"(?>{_EN_DAY}(?:\s*(?:[{_DASH}]|and|to|through|until)\s*{_EN_DAY}){{0,9}})"
 _YEAR = r"(?:19|20)[0-9]{2}(?![0-9])"
-_NOT_IN_NUMBER = r"(?<![^\W_])(?<![0-9][.,·])(?<![A-Z][-‐‑])"
+# Not inside a number, nor the digits of a name (H1N1, COVID-19), as in NUMBER.
+_NOT_IN_NUMBER = r"(?<![^\W_])(?<![0-9][.,·])(?<!(?-i:[A-ZÀ-ÖØ-Þ])[-‐‑])"
 ARTICLE_DATE = re.compile(
     # December 8, 2020; April 15 to 27; March 3-June 30; 08-Dec-2020. Not "May 1,200", "May 10 000", "May 8.5",
     # "May 12%" or "May 8-year-olds".
@@ -148,10 +149,10 @@ ARTICLE_DATE = re.compile(
 # ("1/3") and a dose list ("5/10/20 mg") stay numbers.
 _YMD = rf"(?P<y3>(?:19|20)[0-9]{{2}})(?P<s3>[./{_DASH}])(?P<b3>{_MONTH})(?P=s3)(?P<c3>3[01]|[12][0-9]|0?[1-9])"
 _DMY = rf"(?P<b4>[0-3]?[0-9])(?P<s4>[./{_DASH}])(?P<c4>[0-3]?[0-9])(?P=s4)(?P<y4>{_YEAR})"
-DIGIT_DATE = re.compile(rf"(?<![0-9])(?<![0-9][.,·])(?:{_YMD}|{_DMY})(?![0-9]){_STOP}")
+DIGIT_DATE = re.compile(rf"{_NOT_IN_NUMBER}(?:{_YMD}|{_DMY})(?![0-9]){_STOP}")
 # A comma joins two days only with a space after it: "2,8 de dezembro" is a decimal.
 SUMMARY_DATE = re.compile(
-    rf"(?<![0-9])(?<![0-9][.,·])(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+(?:o\s+)?(?:dia\s+)?){_DAY}){{0,9}})"
+    rf"{_NOT_IN_NUMBER}(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+(?:o\s+)?(?:dia\s+)?){_DAY}){{0,9}})"
     rf"(?:\s+(?:de\s+)?|[-‐‑/])(?P<m>{_MONTH_NAME})\.?(?:(?:\s+(?:de\s+)?|[-‐‑/])(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
 # A day and month alone, two digits each so that "1/3" stays a ratio. Read only against a date the source has in digits.
 SHORT_DATE = re.compile(r"(?<![0-9])(?<![0-9][./,·])([0-3][0-9])/([01][0-9])(?![0-9/]|[.,·][0-9])")
