@@ -128,31 +128,35 @@ RANGE_FIRST_YEAR = 1900
 # A month is capitalized ("may 8" is a verb), and a comma never joins two days: "On April 14, 30 children" has 30.
 _MONTHS3 = {m: i % 12 + 1 for i, m in enumerate(
     "jan feb mar apr may jun jul aug sep oct nov dec jan fev mar abr mai jun jul ago set out nov dez".split())}
-_EN_MONTH = (r"(?:January|February|March|April|May|June|July|August|September|October|November|December"
-             r"|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)(?![^\W\d_])\.?")
+# Only a short month has a full stop: "until September. 12 patients left" has 12.
+_EN_MONTH = (r"(?:(?:January|February|March|April|May|June|July|August|September|October|November|December)(?![^\W\d_])"
+             r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)(?![^\W\d_])\.?)")
 _EN_DAY = r"(?:3[01]|[12][0-9]|0?[1-9])(?:st|nd|rd|th)?(?![^\W_])"
-_EN_DAYS = rf"{_EN_DAY}(?:\s*(?:[{_DASH}]|and|to|through|until)\s*{_EN_DAY}){{0,9}}"
-_YEAR = r"[12][0-9]{3}(?![0-9])"
+# Atomic: when the last number is not a day ("In March 10-15% had it"), the first is not one either.
+_EN_DAYS = rf"(?>{_EN_DAY}(?:\s*(?:[{_DASH}]|and|to|through|until)\s*{_EN_DAY}){{0,9}})"
+_YEAR = r"(?:19|20)[0-9]{2}(?![0-9])"
 _NOT_IN_NUMBER = r"(?<![^\W_])(?<![0-9][.,·])(?<![A-Z][-‐‑])"
 ARTICLE_DATE = re.compile(
-    # December 8, 2020; April 15 to 27; March 3-June 30; 08-Dec-2020. Not "May 10 000", "May 8.5", "May 12%" or "May 8-year-olds".
+    # December 8, 2020; April 15 to 27; March 3-June 30; 08-Dec-2020. Not "May 1,200", "May 10 000", "May 8.5",
+    # "May 12%" or "May 8-year-olds".
     rf"(?:\b(?P<m1>{_EN_MONTH})(?:\s+|[-‐‑/])(?P<d1>{_EN_DAYS})"
-    rf"(?![.·][0-9]|\s*%|[-‐‑](?!{_EN_MONTH})[^\W\d_]|[{SPACES}][0-9]{{3}}(?![0-9]))"
+    rf"(?![.·][0-9]|(?:,|\s*[{_DASH}]\s*)(?!{_YEAR})[0-9]|\s*%|[-‐‑](?!{_EN_MONTH})[^\W\d_]|[{SPACES}][0-9]{{3}}(?![0-9]))"
     rf"(?:(?:\s*,\s*|\s+)(?P<y1>{_YEAR}))?"
     rf"|{_NOT_IN_NUMBER}(?P<d2>{_EN_DAYS})(?:\s+(?:of\s+)?|[-‐‑/])(?P<m2>{_EN_MONTH})"
     rf"(?:(?:\s*,\s*|\s+|[-‐‑/])(?P<y2>{_YEAR}))?){_STOP}")
 # Dates in digits, in an abstract or a summary: one separator throughout and a year of four digits, so a ratio
 # ("1/3") and a dose list ("5/10/20 mg") stay numbers.
-_YMD = rf"(?P<y3>[12][0-9]{{3}})(?P<s3>[./{_DASH}])(?P<b3>{_MONTH})(?P=s3)(?P<c3>3[01]|[12][0-9]|0?[1-9])"
-_DMY = rf"(?P<b4>[0-3]?[0-9])(?P<s4>[./{_DASH}])(?P<c4>[0-3]?[0-9])(?P=s4)(?P<y4>[12][0-9]{{3}})"
+_YMD = rf"(?P<y3>(?:19|20)[0-9]{{2}})(?P<s3>[./{_DASH}])(?P<b3>{_MONTH})(?P=s3)(?P<c3>3[01]|[12][0-9]|0?[1-9])"
+_DMY = rf"(?P<b4>[0-3]?[0-9])(?P<s4>[./{_DASH}])(?P<c4>[0-3]?[0-9])(?P=s4)(?P<y4>{_YEAR})"
 DIGIT_DATE = re.compile(rf"(?<![0-9])(?<![0-9][.,·])(?:{_YMD}|{_DMY})(?![0-9]){_STOP}")
 # A comma joins two days only with a space after it: "2,8 de dezembro" is a decimal.
 SUMMARY_DATE = re.compile(
-    rf"(?<![0-9])(?<![0-9][.,·])(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+){_DAY}){{0,9}})"
-    rf"\s+de\s+(?P<m>{MONTHS})(?![^\W_])(?:\s+de\s+(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
+    rf"(?<![0-9])(?<![0-9][.,·])(?P<d>{_DAY}(?:(?:\s*[&/{_DASH}]\s*|\s*[,;]\s+|\s+(?:e|ou|a|à|ao|até)\s+(?:o\s+)?(?:dia\s+)?){_DAY}){{0,9}})"
+    rf"\s+de\s+(?P<m>{_MONTH_NAME})\.?(?:\s+de\s+(?P<y>{_YEAR}))?{_STOP}", re.IGNORECASE)
 # A number from 21 to 99 in words where an article opens a sentence with it ("RESULTS: Ninety-four patients"), the only
 # form a run has shown (PDL-259). What follows must be a word that cannot make it another number: not "Ninety-four
-# thousand", "point five", "and a half", "½", "hundredths", "Twenty-five to thirty thousand" or "Twenty-one December". "Twenty four-month-old infants" (20 of them) has no first hyphen.
+# thousand", "point five", "and a half", "½", "hundredths", "Twenty-five to thirty thousand" or "Twenty-one
+# December". "Twenty four-month-old infants" (20 of them) has no first hyphen.
 _UNITS = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
 _TENS = {w: 10 * i for i, w in enumerate("Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(), 2)}
 _NUMBER_WORD = "|".join((*_UNITS, *(t.lower() for t in _TENS), "zero|ten|eleven|twelve|[a-z]+teen",
@@ -160,7 +164,7 @@ _NUMBER_WORD = "|".join((*_UNITS, *(t.lower() for t in _TENS), "zero|ten|eleven|
 _PART_WORD = (r"hal(?:f|ves)|quarters?|thirds?|[a-z]*(?:first|second|fourth|fifth|sixth|seventh|eighth|ninth|tenth"
               r"|eleventh|twelfth|teenth|tieth|hundredth|thousandth|millionth)s?")
 WORD_NUMBER = re.compile(rf"(?:\A|\n|[.:!?]\s+)({'|'.join(_TENS)})[-‐‑]({'|'.join(_UNITS)})(?=\s+[^\W\d_])"
-                         rf"(?!\s+(?:(?i:and|or|to|point|times|[kx]|{_NUMBER_WORD}|{_PART_WORD})\b|(?:of\s+)?{_EN_MONTH}))")
+                         rf"(?!\s+(?:(?i:and|or|to|through|until|point|times|[kx]|{_NUMBER_WORD}|{_PART_WORD})\b|(?:of\s+)?{_EN_MONTH}))")
 SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 RAW_HTML = re.compile(r"<[A-Za-z/!?]")
 # Cyrillic letters look like Latin ones (а, е, о, м) and could hide a unit from the dose screen.

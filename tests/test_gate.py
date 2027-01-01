@@ -108,6 +108,7 @@ NOT_A_WORD_NUMBER = (
     ("Ninety-four hundred patients", "94 9400"), ("Ninety-four thousand patients", "94 94000"),
     ("Ninety-four  Million patients", "94"), ("Twenty-five lakh children", "25"), ("Twenty-five dozen eggs", "25"),
     ("Twenty-five to thirty thousand people", "25 30"), ("Twenty-five or thirty thousand people", "25"),
+    ("Twenty-five through thirty thousand people", "25"),
     ("Ninety-four ½ years", "94"), ("Ninety-four 000 people", "94"), ("Twenty-five k euros", "25"),
     ("Twenty-five times ten", "25"),
     ("Nineteen ninety-four was warm", "94 1994"), ("Twenty twenty-six was warm", "26 20 2026"),
@@ -362,15 +363,30 @@ class NumbersTest(unittest.TestCase):
         source = "Between December 8, 2020, and July 30, 2023. Analyzed from April 15 to 27, 2026."
         self.assertEqual(ungrounded("De 8 de dezembro de 2020 a 30 de julho de 2023", source), 0)
         self.assertEqual(ungrounded("De 15 a 27 de abril de 2026", source), 0)
+        self.assertEqual(ungrounded("Do dia 15 ao dia 27 de abril de 2026, e em 8 de dez. de 2020", source), 0)
         self.assertEqual(ungrounded("De 16 a 27 de abril de 2026", source), 1)
         self.assertEqual(ungrounded("8 de dezembro de 2023", source), 1)  # the year of the other date
         self.assertEqual(ungrounded("1º de julho", "July 1, 2022"), 0)
         self.assertEqual(ungrounded("12/07/2021", "7 December 2021"), 2)  # a summary writes the day first
         self.assertEqual(ungrounded("caiu 2,8 de dezembro a março", "Died: 2. December 8, 2020"), 1)  # a decimal
 
+    def test_a_count_after_a_month_is_never_cut_into_a_day(self):
+        """"In May 1,200 children" is not May 1 and 200 children."""
+        for source, whole, parts in (("In May 1,200 children", "1.200", "200 1"), ("In May 10,000 births", "10.000", "0 10"),
+                                     ("As of March 12,500 cases", "12.500", "500 12"), ("By May 1,045,200 births", "1.045.200", "45 200"),
+                                     ("In May 10 000 births", "10.000", "0 10"), ("In May 1.200 births", "1.200", "200"),
+                                     ("In May 3 1200.5 mg", "1200,5", "5 1200"), ("In March 10-15% had it", "10% a 15", "1"),
+                                     ("In June 12 and 15% had it", "12% e 15", "2"), ("In June 1, 200 children", "200", "1"),
+                                     ("In April 24\u201336-month-old children", "24 a 36", "4"), ("In May 8, 2,020 births", "2.020", "20 8")):
+            with self.subTest(source=source):
+                self.assertEqual(ungrounded(f"{whole} casos", source), 0)
+                for part in parts.split():
+                    self.assertEqual(ungrounded(f"{part} casos", source), 1, part)
+
     def test_numbers_beside_a_month_still_ground(self):
         for source, text in (("On April 14, 30 children were seen", "30"), ("In May 10 000 births", "10.000"),
                              ("In May 12% had it", "12%"), ("In May 8-year-old children", "8"), ("In May 8.5 kg", "8,5"),
+                             ("Enrolled until September. 12 patients left", "12"),
                              ("doses of 5/10/20 mg", "5, 10 e 20 mg"), ("a ratio of 1/3", "1/3"), ("you may 8 times", "8"),
                              ("until December 8, 2020.15 patients left", "15"), ("December 8, 2020. Of 8 infants", "8"),
                              ("13/13/2020", "13"), ("COVID-19 March 2020, 3 of 5", "3 de 5")):
