@@ -7,8 +7,9 @@ plus free public lookups, can show:
 - offline, every edition in `src/content/posts/` that is not withdrawn: each body
   section maps to one frontmatter item by its `Fonte: <url>` line, and each item
   and the edition title and summary pass the raw HTML, dose and tier 2
-  number checks (a number in a tier 2 `titulo` is only named in a note: the
-  source title it must come from is not in the PR);
+  number checks (a number in a tier 2 `titulo` is only named in a note, unless it
+  is the year the item's address ends in: the source title any other must come
+  from is not in the PR);
 - offline too, every reader comment, in withdrawn editions as well, since their
   files are public (PDL-160): its shape (`validate_posts.comment_errors`) and
   what it may not hold (`pipeline/comments.py`);
@@ -17,7 +18,8 @@ plus free public lookups, can show:
   article's numbers against its abstract fetched again from PubMed (the PMID of
   a PubMed URL, or `esearch <doi>[doi]` for a doi.org URL).
 
-Not repeated here: grounding, and a tier 2 `titulo`'s numbers (PDL-153), against the run's candidates and search results,
+Not repeated here: grounding, and a tier 2 `titulo`'s numbers (PDL-153, except the year its address ends in,
+PDL-236), against the run's candidates and search results,
 which are not in the PR; the job is the only place it runs. The names check runs
 in the `authorship` job (F1-06) over the whole repository and the built site.
 
@@ -189,7 +191,7 @@ def check_edition(name: str, text: str, links: lk.Links | None) -> tuple[list[st
                 continue
         if why := gate.content_reason(it, source, None):
             findings.append(f"{name}: artigos[{i}]: content: {why}")
-        elif it["categoria"] != "artigo" and gt.non_date_numbers(it["titulo"], gate.max_year):
+        elif it["categoria"] != "artigo" and gt.title_ungrounded(it["titulo"], (), gate.max_year, it["url"]):
             notes.append(f"{name}: artigos[{i}]: number in a tier 2 titulo, checked only by the generation job")
     if why := gate.edition_reason(fm, sources):
         findings.append(f"{name}: edition fields: {why}")
