@@ -3,9 +3,11 @@ import Base from "../layouts/Base.astro";
 
 // Builds dist/404.html. Without it, Cloudflare Pages answers an unknown path,
 // such as a deleted edition, with the home page and status 200 (F2-07).
+// No search popup: under /calculadoras/ this page gets the calculators' policy,
+// which lets the popup fetch nothing, so the icon links to /busca/ (PDL-229).
 ---
 
-<Base title="Página não encontrada">
+<Base title="Página não encontrada" buscaPopup={false}>
   <h1>Página não encontrada</h1>
   <p>Esta página não existe ou foi removida.</p>
   <p><a href="/">Voltar para as edições</a></p>

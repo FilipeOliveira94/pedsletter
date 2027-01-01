@@ -1,4 +1,4 @@
-// The search popup (PDL-93), on every page but the calculators' (Busca.astro).
+// The search popup (PDL-93), on every page but the calculators' and the 404 (Busca.astro).
 // The header icon is a link to /busca/; this script opens the popup instead.
 // The index is fetched once, on the first search, and searched here: what is
 // typed goes into no request, address or storage. Edition text only ever

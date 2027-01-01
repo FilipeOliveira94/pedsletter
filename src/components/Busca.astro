@@ -2,7 +2,8 @@
 // Search (PDL-93), in the header: a magnifier that opens a popup with one field
 // over the faded page (Filipe, 2026-12-26). The icon is a link to /busca/, so
 // it works without JavaScript, and on a calculator page, whose policy allows no
-// connection to fetch the index (`popup` false: no popup and no script there).
+// connection to fetch the index (`popup` false: no popup and no script there,
+// nor on the 404 page, PDL-229).
 // src/lib/busca-caixa.ts runs the popup. The field has no name and sits in no
 // form, so Enter sends nothing. It must not set autocomplete="off": the browser
 // would no longer refill it when the reader comes back from a result.
