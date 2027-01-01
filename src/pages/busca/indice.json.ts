@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection, render } from "astro:content";
-import { DOSE, doseAviso } from "../../config/site";
+import { assuntos, DOSE, doseAviso } from "../../config/site";
 import { montarIndice } from "../../lib/busca";
 import { lerItensCorpo } from "../../lib/categorias";
 
@@ -16,7 +16,7 @@ export const GET: APIRoute = async () => {
       return { id: e.id, ...e.data, itens: lerItensCorpo(itensCorpo), textos: textosBusca as Record<string, string> };
     }),
   );
-  return new Response(JSON.stringify(montarIndice(edicoes, { dose: DOSE, doseAviso })), {
+  return new Response(JSON.stringify(montarIndice(edicoes, { dose: DOSE, doseAviso, assuntos })), {
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
 };

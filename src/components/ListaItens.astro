@@ -1,0 +1,32 @@
+---
+// Items from several editions (PDL-92, PDL-181): badge, item title, then the
+// edition's date and title. Category and subject pages.
+import type { CollectionEntry } from "astro:content";
+import type { ItemLista } from "../lib/categorias";
+import { formatarData } from "../lib/format";
+import Categoria from "./Categoria.astro";
+import ComDoses from "./ComDoses.astro";
+
+interface Props {
+  itens: ItemLista<CollectionEntry<"posts">>[];
+}
+
+const { itens } = Astro.props;
+---
+
+<ul class="itens-categoria">
+  {
+    itens.map((i) => (
+      <li>
+        <Categoria categoria={i.categoria} />
+        <h2>
+          <a href={i.href}><ComDoses texto={i.titulo} /></a>
+        </h2>
+        <p class="meta">
+          {formatarData(i.edicao.data.data)}
+          <a href={`/edicoes/${i.edicao.id}/`}><ComDoses texto={i.edicao.data.titulo} /></a>
+        </p>
+      </li>
+    ))
+  }
+</ul>

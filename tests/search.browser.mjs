@@ -378,7 +378,9 @@ describe("search popup", () => {
     assert.equal(await page.locator("noscript p").isVisible(), true);
     assert.equal(await page.locator("input").isVisible(), false);
     assert.equal(await page.getByRole("button").count(), 0);
-    await page.getByRole("navigation", { name: "Filtrar por categoria" }).getByRole("link", { name: /diretriz/ }).click();
+    const filtro = page.getByRole("navigation", { name: "Filtrar" });
+    assert.ok(await filtro.getByRole("link", { name: /^Infectologia/ }).isVisible()); // PDL-181
+    await filtro.getByRole("link", { name: /diretriz/ }).click();
     await page.waitForURL(`${origin}/categorias/diretriz/`);
     await context.close();
   });

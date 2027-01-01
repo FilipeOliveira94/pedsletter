@@ -670,7 +670,7 @@ main > ul {
   margin-bottom: 0.5rem;
 }
 /* The item's subjects (PDL-180), after the badge on its line and wrapping under
-   it. Plain text, not pills: the site's pills are links. */
+   it. Underlined links to their pages (PDL-181). */
 .assuntos {
   display: inline;
   margin: 0 0 0 0.6rem;
@@ -692,6 +692,15 @@ main > ul {
 }
 .assuntos li + li::before {
   content: " · ";
+}
+.assuntos a {
+  padding: 0.25rem 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.assuntos a:hover {
+  color: var(--texto);
 }
 .item h2 {
   margin: 0;
@@ -1053,7 +1062,7 @@ a.fontes-titulo {
 .edicoes-topo .filtro {
   margin: 0;
 }
-.edicoes-topo summary {
+.filtro summary {
   width: fit-content;
   min-height: 44px;
   padding: 0.6rem 0;
@@ -1063,12 +1072,41 @@ a.fontes-titulo {
   line-height: 1.5;
   cursor: pointer;
 }
-.edicoes-topo summary:hover,
-.edicoes-topo [open] summary {
+.filtro summary:hover,
+.filtro [open] summary {
   color: var(--texto);
 }
-.edicoes-topo ul {
+.edicoes-topo ul,
+.filtro details ul {
   padding: 0.25rem 0 0.5rem;
+}
+/* The names of the two groups, where subjects are offered too (PDL-181). */
+.filtro-grupo {
+  margin: 0.75rem 0 0.35rem;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+/* Subjects have no colour or glyph of their own: a thin outline. */
+.filtro-assuntos {
+  --c: var(--texto);
+  --t: transparent;
+}
+.filtro .filtro-assuntos a {
+  padding: 0 0.95rem;
+  font-weight: 400;
+}
+.filtro .filtro-assuntos a:not([aria-current]) {
+  border-color: var(--linha);
+}
+.filtro .filtro-assuntos a[aria-current] {
+  font-weight: 600;
+}
+.filtro-assuntos a:not([aria-current]) span {
+  color: var(--suave);
+}
+.filtro-assuntos span {
+  font-size: 0.875rem;
 }
 /* Side by side only where both fit, also with a larger browser font. */
 @media (min-width: 20rem) {

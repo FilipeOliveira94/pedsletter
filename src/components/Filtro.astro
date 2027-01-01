@@ -1,0 +1,63 @@
+---
+// Filter by category (PDL-92) and subject (PDL-181): plain links to their
+// pages, for those that have an item in a published edition. No script.
+import { getCollection } from "astro:content";
+import { assuntos as lista } from "../config/site";
+import { contagemAssuntos, enderecoAssunto } from "../lib/assuntos";
+import { CATEGORIAS, contagem, type Categoria } from "../lib/categorias";
+
+interface Props {
+  // The category or subject of the page the filter is on.
+  atual?: Categoria;
+  assuntoAtual?: string | undefined;
+  // Offers the subjects beside the categories.
+  assuntos?: boolean;
+  // Closed until the reader opens it: on the home the editions come first.
+  recolhido?: boolean;
+}
+
+const { atual, assuntoAtual, assuntos = false, recolhido = false } = Astro.props;
+const publicadas = await getCollection("posts", ({ data }) => data.status === "publicado");
+const artigos = publicadas.flatMap((e) => e.data.artigos);
+const linhas = contagem(artigos);
+const porAssunto = assuntos ? contagemAssuntos(artigos, lista) : [];
+const titulo = assuntos ? "Filtrar" : "Filtrar por categoria";
+const Caixa = recolhido ? "details" : "div";
+---
+
+{
+  linhas.length > 0 && (
+    <nav class="filtro" aria-label={titulo}>
+      <Caixa>
+        {recolhido ? <summary>{titulo}</summary> : <h2 class="secao-titulo">{titulo}</h2>}
+        {assuntos && <p class="filtro-grupo">Categoria</p>}
+        <ul>
+          {linhas.map((l) => (
+            <li class={`cat-${l.categoria}`}>
+              <a href={`/categorias/${l.categoria}/`} aria-current={l.categoria === atual ? "page" : undefined}>
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d={CATEGORIAS[l.categoria].glifo} />
+                </svg>
+                {l.rotulo}
+              </a>
+            </li>
+          ))}
+        </ul>
+        {porAssunto.length > 0 && (
+          <>
+            <p class="filtro-grupo">Assunto</p>
+            <ul class="filtro-assuntos">
+              {porAssunto.map((a) => (
+                <li>
+                  <a href={enderecoAssunto(a.id)} aria-current={a.id === assuntoAtual ? "page" : undefined}>
+                    {a.nome} <span>{a.n}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Caixa>
+    </nav>
+  )
+}
