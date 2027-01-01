@@ -95,6 +95,10 @@ artigos:
     comentarios:               # optional, by hand: reader comments Filipe approved (PDL-160)
       - texto: "..."           # plain text, one paragraph
         uf: SP                 # only when the reader gave a state
+pergunta:                      # optional: the discussion question (PDL-165)
+  texto: "Como ...?"
+  url: "https://doi.org/..."   # the item it is about, one of artigos
+  comentarios: []              # optional, by hand: approved answers, shaped as an item's (leave out when empty)
 ---
 
 ## Título original do artigo
@@ -108,6 +112,8 @@ artigos:
 An item's `assuntos` (PDL-180) come from the fixed list in `src/config/posts.json`, which the write prompt, the output schema, the script, `validate_posts.py` and the site all read. An edition has no subjects of its own; a leftover edition-level `tags` is ignored.
 
 An article's `brasil` (PDL-154) is `true` or absent. The collector counts, in memory, how many of a candidate's authors have an affiliation in Brazil and keeps only whether they are the majority (`autoresBrasil`); the model says whether the study was done in Brazil; the script keeps that answer only when the authors or the abstract support it. The edition page shows it beside the badge, and no other page or feed does.
+
+The edition's `pergunta` (PDL-165) is one AI-written question for readers to discuss. The model writes one per ranked item, and the script publishes the one of the best-ranked published item whose question passes `pipeline/question.py`, so it is never about an item that was left out. The edition page shows it after the items (`src/components/Pergunta.astro`) with a link to the feedback form. It is not in the Markdown body, the feed, the search index or the link preview.
 
 It is not MDX because a stray `<` or `{` in AI-generated text breaks the build. The build shows raw HTML in a body as text, and `make fixture-check` proves it on the fixture editions in `tests/fixtures/posts/` (F1-04).
 
@@ -127,6 +133,7 @@ The generation job checks each item before any push (F2-13: `pipeline/gate.py` a
 | Grounding | A journal article names a collected candidate; a tier 2 URL equals a search result of the same run. The model copies the source title into `tituloOriginal` (never published), which must match the candidate's or the search result's title, ignoring case, accents and punctuation; the write call gets the search results' URLs and titles for that. Every number in a tier 1 item's text appears in its abstract or title, read with comma, dot, space and middle dot as separators; tier 2 items carry no numbers except dates and, in `titulo`, the numbers of the source's own title, where a date gives only its year (PDL-153), and the year that ends its address as `atualizacao-<year>` (PDL-236). Digits glued to a letter (COVID-19, H5N1) are names, not numbers. A shortened year range in the source ("2000-21", "2000–21", "2000/21") also gives its end year when the first year is from 1900 to the run's year and the end year is later; a date such as 2001-11-30 is not a range | F2-13, F2-18, PDL-153, PDL-236 |
 | Dose | A dose screen on every field; a dose with no attribution phrase from `src/config/content-gate.json` in the same sentence drops the item, and any dose drops a tier 2 item; a dose in the edition title or summary means no edition. The site marks each dose in a body and in an RSS summary with "confira no artigo" at build time. Both use the pattern list in `src/config/dose-patterns.json` | F2-13, F1-04 |
 | Reader comments | Optional, on an item, in the frontmatter (PDL-160). `validate_posts.py` checks the shape: `texto` and `uf` only, one paragraph, one of the 27 states, and no key that looks like a misspelled `comentarios`. `pipeline/comments.py` checks the text, in withdrawn editions too: no dose, no sensitive number (a date with its day, a contact, a document or record number, one patient's age), no link, no term of `authorship.json`, no word that looks like a name. Its lists are in `src/config/comments.json`. The pre-commit hook runs it on the staged edition, before the text is public, and the `content` job runs it again. `src/markdown/reader-comments.ts` shows a comment as text only | PDL-160 |
+| Discussion question | In the job, a question that breaks a rule is passed over for the next item's and noted in the run report by rank and reason; with none left the edition publishes without one. `pipeline/question.py` takes one sentence with a listed opener, up to 200 characters, and no number in digits or words, no dose or dose word, no advice word, no link, no markup and no name. Its lists are in `src/config/question.json`. On the PR, `validate_posts.py` checks the shape and that `url` is one of `artigos`, and the `content` job runs the same text check and the reader-comment check on the answers | PDL-165 |
 | Raw HTML | A `<` that could open a tag, comment or declaration in any field drops the item (the site shows raw HTML as text anyway, F1-04) | F2-13 |
 
 ### Auto-merge
