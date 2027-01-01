@@ -1,6 +1,6 @@
 # Operations guide
 
-How to run, pause, correct and withdraw editions, roll back the site, triage a run and revoke the keys (F2-07). Every step here is one the repository owner does; agents never merge, deploy or change secrets.
+How to run, pause, correct and withdraw editions, roll back the site, do the monthly review and revoke the keys (F2-07). Every step here is one the repository owner does; agents never merge, deploy or change secrets.
 
 Commands run from a clone of the repository with `gh` logged in. The workflow file is `.github/workflows/generate.yml` ("Generate edition"); the site is the Cloudflare Pages project `pedsletter` (`docs/accounts.md`).
 
@@ -177,7 +177,7 @@ For an edition that should go out without the App PR, such as one the publish jo
 1. Download the run folder: `gh run download <run id> -n generation-run -D /tmp/generation-run`. It keeps 7 days.
 2. Check that `run/metrics.json` has `"edition_accepted": true`, and take the edition file from `run/` (named `YYYY-MM-DD-resumo.md`).
 3. Copy it unchanged to `src/content/posts/` on a new branch, push and open a PR. The required checks (`build`, `docs-lint`, `authorship`, `content`) run as on an App PR; the App path check does not apply to an owner's PR.
-4. Merge once the checks pass. Never hand-edit the file to make a check pass: a failing check is a block, to triage (below).
+4. Merge once the checks pass. Never hand-edit the file to make a check pass: a failing check is a block. If the check is wrong, open an issue for it.
 
 ## Withdraw an edition
 
@@ -382,10 +382,6 @@ The money and review questions only measure interest: the answers are anonymous,
 >
 > Mais detalhes: https://pedsletter.com.br/privacidade/
 
-## Spot check after publication
-
-Skim each new edition within 24 to 48 hours of its publication: the titles, any number or dose, and that each source link opens the right article. Withdraw or correct as above. This is an operational habit, not a review: the site claims none, and the AI notice stays as it is.
-
 ## Correct an edition
 
 For a small error (a typo, a wrong source name, a broken sentence):
@@ -412,21 +408,34 @@ Cloudflare dashboard → Workers & Pages → `pedsletter` → Deployments. On th
 
 The next merge to `main` deploys again and replaces the rollback. So pause the schedule and stop open App PRs first, and make the fix the next merge. If a merge must not deploy yet, turn off Settings → Build → Branch control → "Enable automatic production branch deployments" until it is ready.
 
-## Triage after each run
+## Monthly review
 
-After every run, open its job summary (or the PR text) and judge each dropped item, whatever check dropped it (numbers, titles, links, doses, names, edition fields):
+Once, at the end of each month, in one sitting (PDL-241). It replaces the check of each edition and of each dropped item, so nothing needs a look after a run unless GitHub e-mails that it failed ("Schedule" above says what to do then). Drops are counted, not judged one by one.
 
-- **Correct block:** the check did its job (the number is not in the abstract, the dose has no attribution, the link is dead). Nothing to change.
-- **Wrong block:** the item was fine and the check dropped it. Open a roadmap issue for the check, with a fixture taken from that run's folder (`gh run download <run id> -n generation-run`; `run/selection.json` has each ranked item and the reason it was dropped). Do it within 7 days, before the artifact expires.
+Set the month first, then run each command:
 
-A run that produced no edition is triaged the same way, from its summary's warnings.
+```sh
+M=2026-12
+# 1. Failed runs, then the editions published
+gh run list --workflow generate.yml --created "$M-01..$M-31" --status failure --limit 100
+gh pr list --author app/pedsletter-bot --state merged --search "created:$M-01..$M-31" --limit 100 --json title --jq '.[].title'
+# 2. Dropped items by reason, from the edition PRs' text
+gh pr list --author app/pedsletter-bot --state all --search "created:$M-01..$M-31" --limit 100 --json body --jq '[.[].body | split("\n")[] | select(test("^\\| [0-9]+ \\| ")) | split(" | ")[3] | rtrimstr(" |")] | group_by(.) | sort_by(-length)[] | "\(length)  \(.[0])"'
+```
 
-A run that drops an item or the edition also opens one GitHub issue labeled `gate-drop` (F2-19, `pipeline/drop_report.py`): the run date and link, whether the edition was written, and per drop the rank, category, URL, check and reason. Triage from that issue: close it when every block is correct; on a wrong block, link the new roadmap issue from it (Filipe's decision of 2026-11-29). List the open ones with `gh issue list --repo FilipeOliveira94/pedsletter --label gate-drop`.
+| Look at | Where | Open an issue when |
+| --- | --- | --- |
+| Failed runs and missed dates | Command 1. Open each failed run (`gh run view <run id> --web`): its summary says why, and its drops count in the next row, because it has no PR | More than 2 scheduled dates had no edition, or the same failure came twice |
+| Drops by reason | Command 2, plus the failed runs' drops | One reason appears 5 times or more. December 2026 had 20 drops in 13 editions, no reason more than 3 times |
+| Withdrawals and corrections | <https://pedsletter.com.br/correcoes/> | The same kind of error came twice |
+| Cost | Claude Console, the month's total | The total nears the US$30 limit (ADR-004) |
+| One edition | The latest one, each item against its source: titles, numbers, doses, and that each link opens the right page | Never for the edition itself: on an error, follow "Takedown" from step 1, within 24 hours |
 
-- A run with no drops opens no issue; its `report` job shows as skipped.
-- A stop that is not a gate drop (the per-run cap, an API error, an internal error, a write call cut short) opens no issue; triage it from the run summary as before.
-- A manual rerun on the same day that drops again, or a re-run of the `report` job, opens a second issue; close the extra one.
-- A red `report` job is the drop report, not the edition: the edition PR comes from the `publish` job. Its summary says why: the names check found a name in the issue text (nothing was sent; triage from the run summary), the App lacks the Issues permission (`docs/accounts.md`), or GitHub answered an error. A warning that the issue has no `gate-drop` label means the label is missing.
+An issue about drops names the reason and links the PRs. A run's files last 7 days, so only a recent drop still has its folder for a fixture (`gh run download <run id> -n generation-run`; `run/selection.json` has each ranked item and its reason).
+
+Two things do not wait for the month's end: a reader's report ("Reader feedback" above, 24 hours), and a withdrawal for a clinical error, which reopens [ADR-0007](decisions/0007-indexing-without-review.md) when it happens.
+
+The reading of one edition is not a review: the site claims none, and the AI notice stays as it is.
 
 ## Revoke and replace a key
 

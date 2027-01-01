@@ -28,9 +28,8 @@ costs, never model text. The run folder keeps the inputs (candidates, search
 result URLs and titles), the selection log and the validated edition. Call A's
 notes are kept only with `--keep-notes` (local recorded windows, never in CI).
 
-The run opens no PR and pushes nothing (F2-05 does that). In Actions it writes
-`drops=true|false` to `GITHUB_OUTPUT`: true when it dropped an item or the edition
-(`metrics.json` `dropped`, `edition_dropped`), for the `report` job (F2-19).
+The run opens no PR and pushes nothing (F2-05 does that). A dropped item or edition
+is named with its reason in the summary (`metrics.json` `dropped`, `edition_dropped`).
 
 Usage (from the repository root, after make install):
   .venv/bin/python pipeline/generate.py [--candidates FILE | --collect] [--today YYYY-MM-DD]
@@ -464,9 +463,6 @@ def run(args, client=None, links=None) -> int:
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(text)
-    if os.environ.get("GITHUB_OUTPUT"):  # F2-19: the workflow's `report` job runs only on drops
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write(f"drops={'true' if metrics['dropped'] or metrics['edition_dropped'] else 'false'}\n")
     for w_ in warnings:
         print(f"::warning::{w_}")
     print(f"generate: {metrics['outcome']}; run cost {_money(budget.spent)}; {wall}s; out: {out}")
