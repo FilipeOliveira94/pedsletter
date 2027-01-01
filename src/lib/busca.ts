@@ -129,16 +129,14 @@ function inicios(p: string): string[] {
     // "infecção" also finds "infeccioso"; a short stem ("vis-ão") would find "visita".
     return /[cs]$/.test(m[1]) && m[1].length >= 5 ? [m[1]] : [`${m[1]}ao`, `${m[1]}oes`];
   }
-  // An unstressed -il is -eis in the plural ("difícil", "difíceis"), on top of the rules below.
-  const atono = (m = /^(.{2,})(?:il|eis)$/.exec(p)) ? [`${m[1]}il`, `${m[1]}eis`] : [];
   if (p.length >= 5) {
-    if ((m = /^(.*[aeou])(?:l|is)$/.exec(p))) return [...atono, `${m[1]}l`, `${m[1]}is`]; // neonatal, neonatais
-    if ((m = /^(.+)i(?:l|s)$/.exec(p))) return [...atono, `${m[1]}il`, `${m[1]}is`]; // febril, febris
+    if ((m = /^(.*[aeou])(?:l|is)$/.exec(p))) return [`${m[1]}l`, `${m[1]}is`]; // neonatal, neonatais
+    if ((m = /^(.+)i(?:l|s)$/.exec(p))) return [`${m[1]}il`, `${m[1]}is`]; // febril, febris
   }
   if ((m = /^(.+)(?:m|ns)$/.exec(p))) return [`${m[1]}m`, `${m[1]}ns`]; // imagem, imagens
   if (/(?:[rz]|es)es$/.test(p)) return [p.slice(0, -2)]; // tumores, vezes, meses
   const singular = p.replace(/s$/, "");
-  return [...atono, singular.length >= 7 ? singular.replace(/[aeo]$/, "") : singular]; // respiratória, asmáticas
+  return [singular.length >= 7 ? singular.replace(/[aeo]$/, "") : singular]; // respiratória, asmáticas
 }
 
 // Short words that match across gender, as whole words. A listed stem only: a
@@ -154,6 +152,10 @@ function teste(p: string): (w: string) => boolean {
   if (p === "pais" || p === "paises") return (w) => w === "pais" || w === "paises";
   const genero = GENERO.exec(p)?.[1];
   const inteiras = genero ? ["o", "a", "os", "as"].map((fim) => genero + fim) : [];
+  // An unstressed -il is -eis in the plural ("difícil", "difíceis"). Whole words
+  // only: as a beginning, "papéis" would find "papilomavírus".
+  const atono = /^(.{2,})(?:il|eis)$/.exec(p)?.[1];
+  if (atono) inteiras.push(`${atono}il`, `${atono}eis`);
   const formas = genero ? [] : inicios(p);
   // A form cut below 4 letters ("dias" to "dia") must be the whole word, or it would find "diagnóstico".
   return (w) => w.startsWith(p) || inteiras.includes(w) || formas.some((f) => (f.length < 4 ? w === f : w.startsWith(f)));
@@ -172,7 +174,7 @@ function procurar(indice: readonly ItemBusca[], consulta: string, comeco: boolea
   const lidas = palavrasConsulta(indice, consulta);
   const ultima = lidas.at(-1);
   // "2," is a decimal half typed: it may still become "2,5".
-  const decimal = /\d[.,]$/.test(consulta);
+  const decimal = /\d[.,]$/.test(consulta) && /^\d+(\.\d+)*$/.test(ultima ?? "");
   const testes = [...new Set(lidas)].map((p) => {
     if (p === ultima && comeco) return (w: string) => w.startsWith(p);
     if (p === ultima && decimal) return (w: string) => w === p || w.startsWith(`${p}.`);

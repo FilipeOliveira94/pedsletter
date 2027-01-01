@@ -73,6 +73,18 @@ describe("search popup", () => {
     }
   });
 
+  test("a lone last letter that matches nothing lists the words it starts, and says so", async () => {
+    const { context, page, errors } = await open("/", {}, answer(fake([[1, "artigo", "Fonte", "Choque séptico", "coorte"]])));
+    await icon(page).click();
+    await field(page).pressSequentially("choque s");
+    await saw(page, "Mostrando 1 item com palavras que começam com “s”.");
+    assert.equal(await results(page).count(), 1);
+    await field(page).pressSequentially(" ");
+    await saw(page, NOTHING);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
   test("nothing typed leaves the browser: one fixed request, no address, no storage", async () => {
     const { context, page, errors, requests, fetched } = await open("/");
     await icon(page).click();

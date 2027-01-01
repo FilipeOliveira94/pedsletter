@@ -197,6 +197,7 @@ test("a decimal finds only items that hold that number, typed with a comma or a 
   // A decimal half typed may still become one.
   assert.deepEqual(achados("2,"), [3, 4, 5]);
   assert.deepEqual(achados("0."), [1, 2, 3, 6]);
+  assert.ok(acha("Vírus H1N1pdm.", "h1n1,"), "a comma after a name does not end it");
   assert.equal(buscar(indice(edicao("2026-12-01-resumo", [artigo("Escore 3,5 em lactentes")])), "3.5").length, 1);
   assert.deepEqual(palavras("Recém-nascido: 2,5 kg"), ["recem", "nascido", "2.5", "kg"]);
   assert.equal(contarLetras("2,5"), 2);
@@ -221,7 +222,7 @@ test("short words that must not match", () => {
   for (const [um, outro] of [["caso", "casa"], ["modo", "moda"], ["pele", "pelo"], ["mama", "mamo"], ["tipo", "tipa"], ["rim", "rio"]]) {
     assert.ok(!acha(`O ${um} aqui.`, outro) && !acha(`O ${outro} aqui.`, um), `${um} / ${outro}`);
   }
-  for (const [texto, consulta] of [["nove", "novo"], ["novo", "nove"], ["diagnóstico", "dias"], ["dormir", "dores"], ["mesmo", "meses"], ["pai", "pais"], ["altera", "alto"]]) {
+  for (const [texto, consulta] of [["nove", "novo"], ["novo", "nove"], ["diagnóstico", "dias"], ["dormir", "dores"], ["mesmo", "meses"], ["pai", "pais"], ["altera", "alto"], ["papilomavírus", "papéis"]]) {
     assert.ok(!acha(`Texto ${texto}.`, consulta), `${consulta} does not find ${texto}`);
   }
 });
