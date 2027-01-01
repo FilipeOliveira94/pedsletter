@@ -90,6 +90,7 @@ artigos:
     tipo: "ensaio clínico randomizado"
     categoria: artigo          # artigo | diretriz | alerta | noticia
     acesso: "texto completo"   # or "apenas resumo"
+    brasil: true               # optional, on an artigo only: the study was done in Brazil (PDL-154)
     assuntos: [neonatologia, infectologia]   # optional; 1 to 3 from src/config/posts.json
     comentarios:               # optional, by hand: reader comments Filipe approved (PDL-160)
       - texto: "..."           # plain text, one paragraph
@@ -106,6 +107,8 @@ artigos:
 
 An item's `assuntos` (PDL-180) come from the fixed list in `src/config/posts.json`, which the write prompt, the output schema, the script, `validate_posts.py` and the site all read. An edition has no subjects of its own; a leftover edition-level `tags` is ignored.
 
+An article's `brasil` (PDL-154) is `true` or absent. The collector counts, in memory, how many of a candidate's authors have an affiliation in Brazil and keeps only whether they are the majority (`autoresBrasil`); the model says whether the study was done in Brazil; the script keeps that answer only when the authors or the abstract support it. The edition page shows it beside the badge, and no other page or feed does.
+
 It is not MDX because a stray `<` or `{` in AI-generated text breaks the build. The build shows raw HTML in a body as text, and `make fixture-check` proves it on the fixture editions in `tests/fixtures/posts/` (F1-04).
 
 ### Checks before the push and on the PR
@@ -116,6 +119,7 @@ The generation job checks each item before any push (F2-13: `pipeline/gate.py` a
 | --- | --- | --- |
 | Schema | Required fields; `motivoRetirada` required when `status: retirado`; every `url` is `https://` on an ADR-001 host | F2-01 |
 | Subjects | The job keeps an item's listed subjects, up to three, and records in the run report how many it dropped; the item still publishes. On the PR, `assuntos` with a value outside the list, a repeat, none or more than three fails | PDL-180 |
+| Brasil | In the job, a `brasil` flag on a tier 2 item, or that neither `autoresBrasil` nor the title or abstract supports, or that is not a boolean, is left out and noted in the run report; the item still publishes. A study beyond `maxBrasil` (`src/config/generation.json`) is not placed, unless the edition would have fewer than `minItems`. On the PR, any value but `true`, or the field outside an `artigo`, fails | PDL-154 |
 | Links | The DOI is registered at doi.org's handle API, the PMID resolves through E-utilities, an allow-listed tier 2 page answers 2xx after its redirects; one retry. Each redirect target is checked before it is fetched: a login page (`links.loginSegments`), an address off the source list or not valid, or more than `links.maxRedirects` redirects drops the item (PDL-176). A 401 or 403 from a host on `links.refusesScripts` in `src/config/content-gate.json` (`publications.aap.org`, `cdc.gov`) passes and is named in the run summary; so does a page whose host redirects it to its own block page on `links.refusalPages` (`www.fda.gov`), named as not verified (PDL-219) | F2-13 |
 | List pages | In the job only: a tier 2 item whose address is a source's home page, or ends in a name on `listPages` in `src/config/content-gate.json`, drops. Pages with other addresses depend on the prompts | PDL-220 |
 | Duplicates | An item already used by an earlier published edition raises a warning; one from an earlier withdrawn edition fails validation. Items match by URL, DOI or PMID | F2-11 |

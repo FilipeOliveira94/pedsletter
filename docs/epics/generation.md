@@ -19,6 +19,8 @@ Turns the ADR-001 sources into a candidate edition through the Claude API within
 - 2026-12-23 (PDL-174): the model writes the edition's `titulo` and `resumo` before the checks and the slots run, so they named items that were not published in 8 of the first 10 editions. When a ranked item is dropped or left out by the limits, the script rebuilds both from a short topic (`tema`) the model writes for each item, with no count; an edition that places every ranked item keeps the model's text. Chosen over a second model call (about US$0.02 a run): it adds about 200 output tokens and no request, and it can only name published items. Every one of those 10 runs ranked more items than it placed, so nearly every edition will have the rebuilt text.
 - 2026-12-23 (PDL-180, Filipe approved the list): each item has one to three subjects from 39 in `src/config/posts.json`, and editions no longer have `tags`. Each subject has an address name (`id`), stored in the editions, and a name on screen (`nome`). The name can change; an `id` that an edition uses is never renamed or removed. The script, not the prompt, enforces the list and the limit, because the API refuses `maxItems` and may change the capitals of a listed value. "Brasil" is not a subject: it says where a study comes from, so PDL-154 gives it its own mark, shown first in the same row.
 - 2027-01-01 (PDL-220): a guideline, alert or news item is one document or story on its own page. Both prompts leave out home, topic and list pages, after the run of 2026-12-25 ranked FDA's list of pediatric safety communications as an alert. The script also drops the home pages and the list pages it knows ([gate](gate.md)). Whether the model follows the new text was not measured: no paid run, so the first scheduled editions after the merge show it.
+- 2027-01-01 (PDL-154, Filipe): an article whose study was done in Brazil carries `brasil: true`, shown as "Brasil" between its badge and its subjects, and an edition places up to two (`maxBrasil`), more only to reach the 3-item minimum. The prompt prefers such a study between two about equally worth reading; it never lowers the bar. The model sets the flag and the script keeps it only when most of the authors with an affiliation have one in Brazil (`autoresBrasil`, counted by the collector) or the title or abstract names the country. The author count is needed because 11 of the 21 studies with a Brazilian team among 134 recorded candidates never name Brazil in the abstract; in those 134 a team was at least 80% or at most 20% Brazilian. Affiliations are read in memory for the count, and nothing of them is kept, logged or sent.
+- 2027-01-01 (PDL-154, Filipe): "Brasil" means done in Brazil. A study from a comparable setting (elsewhere in Latin America, or low- and middle-income countries as a group) gets a preference in the prompt after the Brazilian ones, and no mark; a separate mark for it may come later. SBP, Anvisa and Ministério da Saúde items have none either: their source line names them.
 
 ## Generation rules
 
@@ -35,6 +37,7 @@ They are in the versioned prompt (`pipeline/prompts/`).
 
   A category with no item yet takes precedence over a second item of another. The model ranks; the script applies the slots.
 - A general-medicine item only if it affects pediatrics, and the summary says how.
+- Up to two studies done in Brazil per edition when the candidates have some worth reading (PDL-154).
 - Every item with a direct link and, when there is one, a DOI; `categoria` always filled.
 - Summary in our own words, without copying the abstract; state when only the abstract was accessible.
 - An article's result gives the primary outcome first, then the other main findings with their figures. An abstract with no figures, such as a narrative review's, gets its conclusions; figures from an article's full text have no issue yet.
@@ -62,6 +65,7 @@ They are in the versioned prompt (`pipeline/prompts/`).
 - `generate.yml` keeps a run's artifact for 7 days and never the search notes, so a production run cannot be replayed whole.
 - The dose check ends a sentence at a semicolon and after "vs.", so an amount after either needs its own "segundo o artigo" or the item is dropped. The measured results had no such drop, and longer results give more room for one (PDL-155).
 - Nothing checks that a listed subject fits its item. Filipe reads the PDL-180 tagging of the published editions in its PR; on later ones it is the model's choice.
+- The check on `brasil` (PDL-154) is on evidence, not meaning: a wrong flag passes when the team is Brazilian but the data are not, or when the abstract only mentions Brazil. An edition with a third good Brazilian study leaves it out, and its window may close before it comes back.
 
 ## Risks
 

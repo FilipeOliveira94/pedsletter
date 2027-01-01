@@ -272,6 +272,23 @@ class Comentarios(unittest.TestCase):
                 self.assertNotIn("Segredo", problem)
 
 
+class Brazil(unittest.TestCase):
+    """PDL-154: `brasil: true` on an article, or no field."""
+
+    def test_true_on_an_article_passes_and_so_does_no_field(self):
+        self.assertEqual(errors(with_item(0, brasil=True)), [])
+        self.assertEqual(errors(fm()), [])
+
+    def test_any_other_value_fails(self):
+        for value in (False, "sim", "true", 1, None, [], [True], {}):
+            with self.subTest(value=value):
+                self.assertEqual(errors(with_item(0, brasil=value)),
+                                 [f"{NAME}: artigos[0].brasil: must be true; leave the field out otherwise"])
+
+    def test_only_an_article_has_it(self):
+        self.assertEqual(errors(with_item(1, brasil=True)), [f"{NAME}: artigos[1].brasil: only for an item of categoria artigo"])
+
+
 class TopLevel(unittest.TestCase):
     def test_file_name_and_date(self):
         self.assertEqual(errors(fm(), name="2026-12-01.md"), ["2026-12-01.md: file name must be YYYY-MM-DD-resumo.md"])

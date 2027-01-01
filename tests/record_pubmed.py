@@ -2,9 +2,9 @@
 
 Runs the collector against PubMed for the F0-08 run 3 windows (run date
 2026-11-27), once as is and once with its first two candidates used, and saves
-each response under tests/fixtures/pubmed/, keyed by URL in index.json. Each efetch response is trimmed to the elements the parser reads
-(PMID, title, abstract, DOI, Entrez date): no author, affiliation, investigator,
-grant or reference is kept (AGENTS.md §4). Network, free, manual; not part of
+each response under tests/fixtures/pubmed/, keyed by URL in index.json. Each efetch response is trimmed to the PMID, title,
+abstract, DOI and Entrez date: no author, affiliation, investigator, grant or reference is kept (AGENTS.md §4), so every
+recorded candidate has `autoresBrasil` false (PDL-154). Network, free, manual; not part of
 make test. Re-record when collection.json or the journal list changes.
 
 Run: .venv/bin/python tests/record_pubmed.py [--today 2026-11-27]
@@ -38,7 +38,7 @@ KEEP = (
 
 
 def trim(xml: bytes, when: str) -> bytes:
-    """Only the elements parse_pubmed reads, in their original paths."""
+    """Only the elements in KEEP, in their original paths; the affiliations parse_pubmed also reads are left out."""
     root = ET.fromstring(xml)
     out = ET.Element("PubmedArticleSet")
     for art in root.iter("PubmedArticle"):

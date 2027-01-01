@@ -453,6 +453,7 @@ awk '/^- titulo:/ {t=$0} /^  url:/ {u=$2} /^  categoria:/ && !/artigo/ {print FI
 | Issue | Evidence that closes it | Where |
 | --- | --- | --- |
 | PDL-153 | A title has a number that is not a date, part of a name (GLP-1) or the year its address ends in. The gate lets such a number through only when the source's title has it | Command 4 |
+| PDL-154 | An edition has an item with `brasil: true`, its study was done in Brazil, and its page shows "Brasil" beside the badge. In the whole month, no edition has more than 2 unless it has only 3 items, and each "Brasil" note in a PR text is right | `grep -c "^  brasil: true" src/content/posts/$M-*.md`, then the page and the PR |
 | PDL-176 | An item dropped with "link: page redirects to a login page", and its address does open a login page when you are signed out | Command 3 |
 | PDL-219 | An edition has an item on `www.fda.gov`, and its PR has the line "www.fda.gov refused the script (block page, not verified)". Open the page: nothing else checked that it exists | Commands 3 and 4 |
 | PDL-220 | In a whole month from 2027-01-04 on, every address opens one alert, guideline, document or news story, never a home, topic or list page, and no run made more than 8 searches. A drop with the reason "list page" is the check working | Commands 3 and 4 |

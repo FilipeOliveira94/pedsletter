@@ -5,8 +5,10 @@ E-utilities give the newest records of each slot window in
 `src/config/collection.json` (the last 30 days, and 31 to 90 days ago, by Entrez
 date). Each candidate carries `pmid`, `doi` (empty when there is none), `url`
 (doi.org, else the PubMed page; always one that `validate_posts.check_url`
-allows), `title`, `date` (Entrez date), `journal` (the ADR-001 name), `janela`
-and `abstract`, the accessible text. Authors and affiliations are never read.
+allows), `title`, `date` (Entrez date), `journal` (the ADR-001 name), `janela`,
+`abstract`, the accessible text, and `autoresBrasil`, whether most of its authors have
+an affiliation in Brazil (PDL-154). The affiliations are read in memory for that count
+only: no author, institution or address is kept, logged or sent to the model.
 
 Deduplication, before each journal's cap so a dropped record frees its place:
 - a URL, DOI or PMID already seen in this run does not come back;
@@ -54,6 +56,7 @@ PMID = re.compile(r"[1-9]\d{0,9}")  # always used with fullmatch
 # A DOI as PubMed gives it; only one made of the usual characters becomes a doi.org link.
 DOI = re.compile(r"^10\.\d{4,9}/\S+$")
 DOI_IN_URL = re.compile(r"^10\.\d{4,9}/[A-Za-z0-9._;()/:+-]+$")
+IN_BRAZIL = re.compile(r"\bbra[sz]il\b", re.IGNORECASE)  # the country in an affiliation
 
 Fetch = Callable[[str], bytes]
 
@@ -221,6 +224,17 @@ def _doi(art) -> str:
     return ""
 
 
+def _most_authors_in_brazil(art) -> bool:
+    """Whether more than half of the authors with an affiliation have one in Brazil. Only the answer leaves here."""
+    listed = brazil = 0
+    for author in art.findall("MedlineCitation/Article/AuthorList/Author"):
+        places = [_text(a) for a in author.findall("AffiliationInfo/Affiliation")]
+        if any(places):
+            listed += 1
+            brazil += any(IN_BRAZIL.search(p) for p in places)
+    return brazil * 2 > listed
+
+
 def parse_pubmed(xml: bytes, journal: str, sources: dict) -> list[dict]:
     """Records with a PMID, a title, an abstract and an Entrez date.
 
@@ -249,7 +263,8 @@ def parse_pubmed(xml: bytes, journal: str, sources: dict) -> list[dict]:
         if not url or vp.check_url(url, sources) is not None:
             url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
         out.append({"pmid": pmid, "journal": journal, "title": title, "date": date,
-                    "doi": doi, "url": url, "abstract": " ".join(parts)})
+                    "doi": doi, "url": url, "abstract": " ".join(parts),
+                    "autoresBrasil": _most_authors_in_brazil(art)})
     return out
 
 

@@ -6,7 +6,8 @@
 // the header gets that item's category badge (glyph and label) and the
 // section its class. A heading that matches no item, or an item whose
 // `categoria` is not one of the four, gets no badge: the raw value never
-// reaches a class or a label. The item's subjects (PDL-180) come after the badge,
+// reaches a class or a label. "Brasil" comes after the badge of an item whose
+// study was done there (`brasil: true`, PDL-154). The item's subjects (PDL-180) come next,
 // by the name the list gives them, each linking its page (PDL-181); a value
 // outside the list is left out.
 // Inside an item, a paragraph whose every line opens with a bold label (the
@@ -84,6 +85,9 @@ const listaDeAssuntos = (assuntos: readonly Assunto[]): HastNode =>
     assuntos.map((a) => el("li", {}, [el("a", { href: enderecoAssunto(a.id) }, [text(a.nome)])])),
   );
 
+// The mark of a study done in Brazil: text, not a link.
+const origem = (): HastNode => el("span", { className: ["origem"] }, [text("Brasil")]);
+
 interface Fonte {
   nome: string;
   url: string | undefined;
@@ -145,7 +149,7 @@ function linhaDaFonte(node: HastNode, url: string): boolean {
   );
 }
 
-// Frontmatter items as index, normalized title, title, category, subjects and source, ignoring anything malformed.
+// Frontmatter items as index, normalized title, title, category, Brasil mark, subjects and source, ignoring anything malformed.
 function itensDoFrontmatter(frontmatter: Record<string, unknown> | undefined, lista: ReadonlyMap<unknown, string>) {
   const artigos = frontmatter?.["artigos"];
   if (!Array.isArray(artigos)) return [];
@@ -154,8 +158,9 @@ function itensDoFrontmatter(frontmatter: Record<string, unknown> | undefined, li
     if (typeof t !== "string") return [];
     const categoria = categoriaValida((a as { categoria?: unknown }).categoria);
     const assuntos = assuntosDoItem((a as { assuntos?: unknown }).assuntos, lista);
+    const brasil = (a as { brasil?: unknown }).brasil === true;
     const fonte = fonteDoItem(a as Record<string, unknown>);
-    return [{ indice, chave: normalizarTitulo(t), titulo: t, categoria, assuntos, fonte }];
+    return [{ indice, chave: normalizarTitulo(t), titulo: t, categoria, brasil, assuntos, fonte }];
   });
 }
 
@@ -212,6 +217,7 @@ export const categorizeItems = (assuntos: ReadonlyMap<unknown, string> = new Map
         const voltar = el("a", { className: ["voltar-lista"], href: `#${LISTA_ID}` }, [text("Voltar para a lista")]);
         const cabecalho = el("header", { className: ["item-cab"] }, [
           ...(categoria ? [badge(categoria)] : []),
+          ...(achado?.brasil ? [origem()] : []),
           ...(achado?.assuntos.length ? [listaDeAssuntos(achado.assuntos)] : []),
           node,
         ]);

@@ -113,7 +113,7 @@ def write_prompt(gen: dict, posts: dict) -> str:
     subjects = [f"  - {a['id']}: {a['nome']}" + (f" ({a['nota']})" if "nota" in a else "") for a in posts["assuntos"]]
     return _template("write.md").substitute(
         max_ranked_articles=ed["maxRankedArticles"], max_ranked_search=ed["maxRankedSearch"],
-        max_items=ed["maxItems"], slot_rules="\n".join(lines),
+        max_items=ed["maxItems"], max_brazil=ed["maxBrasil"], slot_rules="\n".join(lines),
         max_subjects=posts["maxAssuntos"], subject_list="\n".join(subjects))
 
 
@@ -144,7 +144,8 @@ def build_search_request(gen: dict, sources: dict, today: dt.date) -> dict:
 def build_write_request(gen: dict, posts: dict, candidates: list[dict], notes: str, today: dt.date,
                         found: list[dict]) -> dict:
     c = gen["calls"]["write"]
-    payload = [{k: cand[k] for k in ("pmid", "journal", "title", "date", "url", "abstract")} for cand in candidates]
+    payload = [{k: cand[k] for k in ("pmid", "journal", "title", "date", "url", "abstract")}
+               | {"autoresBrasil": cand.get("autoresBrasil") is True} for cand in candidates]
     results = [{"url": r["url"], "title": r["title"]} for r in found]  # what tier 2 items are grounded on (F2-13)
     user = (f"Today is {today.isoformat()}. Rank the journal candidates (each with its PubMed entry date) "
             "together with the guidelines, alerts and news in the search notes.\n\n"
@@ -274,7 +275,8 @@ def report(metrics: dict) -> str:
               f"| Per-run cap | {_money(metrics['cap_usd'])} |",
               f"| Possibly billed, not recorded (failed requests, up to) | {_money(metrics['unrecorded_up_to_usd'])} |",
               f"| Candidates | {metrics['candidates']} |", f"| Search results | {metrics['search_results']} |",
-              f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |"]
+              f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |",
+              f"| Items tagged Brasil | {metrics['brazil_placed']} |"]
     if metrics["edition_accepted"]:
         lines.append("| Title and summary | "
                      + ("rebuilt by the script from the published items" if metrics["opening_rebuilt"]
@@ -290,6 +292,8 @@ def report(metrics: dict) -> str:
         lines += [f"- rank {n['rank']}: {n['note']}" for n in metrics["topic_notes"]]
     if metrics.get("subject_notes"):
         lines += ["", "Subjects:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["subject_notes"]]
+    if metrics.get("brazil_notes"):
+        lines += ["", "Brasil:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["brazil_notes"]]
     if metrics["warnings"]:
         lines += ["", "Warnings:"] + [f"- {w}" for w in metrics["warnings"]]
     lines += ["", f"Prices checked on {metrics['prices_checked']}; message IDs in `metrics.json`."]
@@ -329,13 +333,18 @@ def load_candidates(args, today: dt.date | None, sources: dict, used: set[str]) 
 
 
 def selection_metrics(log: list[dict]) -> dict:
-    """The dropped items, link, topic and subject notes of the selection log, for the report: rank, category, the
-    URL only when it passed the allow list (as in the log), and the reason; never model text."""
+    """The dropped items, link, topic, subject and Brasil notes of the selection log, for the report: rank, category,
+    the URL only when it passed the allow list (as in the log), and the reason; never model text."""
+    brazil = [(r, r.get("placed", "")) for r in log if "brasil" in r]
     return {"dropped": [{"rank": r["rank"], "categoria": r.get("categoria"), "url": r.get("url"),
                          "reason": r["dropped"]} for r in log if "dropped" in r],
             "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r],
             "topic_notes": [{"rank": r["rank"], "note": r["tema"]} for r in log if "tema" in r],
-            "subject_notes": [{"rank": r["rank"], "note": r["assuntos"]} for r in log if "assuntos" in r]}
+            "subject_notes": [{"rank": r["rank"], "note": r["assuntos"]} for r in log if "assuntos" in r],
+            "brazil_placed": sum(1 for r, placed in brazil
+                                 if r["brasil"] is True and placed and not placed.startswith("not placed")),
+            "brazil_notes": [{"rank": r["rank"], "note": placed if r["brasil"] is True else r["brasil"]}
+                             for r, placed in brazil if r["brasil"] is not True or "over the limit" in placed]}
 
 
 def lower_cap(value: str, config_cap: float) -> float:
@@ -366,7 +375,7 @@ def run(args, client=None, links=None) -> int:
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
                      "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
-                     "topic_notes": [], "subject_notes": [], "opening_rebuilt": False,
+                     "topic_notes": [], "subject_notes": [], "brazil_placed": 0, "brazil_notes": [], "opening_rebuilt": False,
                      "edition_dropped": None}
     code = EXIT_OK
     started = time.monotonic()

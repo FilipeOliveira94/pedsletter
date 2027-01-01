@@ -83,6 +83,22 @@ test("an item shows its subjects beside the badge, by name and in order (PDL-180
   for (const { id, nome } of posts.assuntos) assert.equal(cab([id]), badge + lista(nome));
 });
 
+test("a study done in Brazil shows it between the badge and the subjects (PDL-154)", () => {
+  const cab = (campos) => {
+    const { html } = render("## T\n\nx\n\n## U\n\ny\n", [{ ...art("T", "artigo"), ...campos }, art("U", "artigo")]);
+    assert.ok((html.match(/class="origem"/g) ?? []).length <= 1);
+    return /<header class="item-cab">(.*?)<h2/s.exec(html)[1].replace(/<svg.*?<\/svg>/s, "");
+  };
+  const badge = '<span class="cat cat-artigo"><span class="cat-rotulo">Artigo</span></span>';
+  const origem = '<span class="origem">Brasil</span>';
+  const sono = '<ul class="assuntos" aria-label="Assuntos"><li><a href="/assuntos/sono/">Sono</a></li></ul>';
+  assert.equal(cab({ brasil: true, assuntos: ["sono"] }), badge + origem + sono);
+  assert.equal(cab({ brasil: true }), badge + origem);
+  for (const ruim of [undefined, null, false, "true", "sim", 1, [true], {}, "<b>x</b>"]) {
+    assert.equal(cab({ brasil: ruim, assuntos: ["sono"] }), badge + sono, JSON.stringify(ruim));
+  }
+});
+
 test("a heading that matches no item gets a section but no badge", () => {
   const { html, itens } = render("## Fontes\n\nSeção do corpo.\n", [art("Outro", "artigo")]);
   assert.match(html, /<section class="item" id="Item-1"><a class="voltar-lista" href="#Lista">Voltar para a lista<\/a><header class="item-cab"><h2/);

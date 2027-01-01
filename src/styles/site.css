@@ -680,11 +680,26 @@ main > ul {
   font-size: 0.9375rem;
   line-height: 1.6;
 }
-/* The space goes under the last line of subjects, not under the badge. */
-.item-cab .cat:has(+ .assuntos) {
+/* A study done in Brazil (PDL-154): text like the subjects it comes before, a step heavier. */
+.origem {
+  margin-left: 0.6rem;
+  color: var(--texto);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.origem + .assuntos {
+  margin-left: 0;
+}
+.origem + .assuntos li:first-child::before {
+  content: " · ";
+}
+/* The space goes under the last line of this text, not under the badge. */
+.item-cab .cat:has(+ .assuntos, + .origem) {
   margin-bottom: 0;
 }
-.item .assuntos + h2 {
+.item :is(.assuntos, .origem) + h2 {
   margin-top: 0.5rem;
 }
 .assuntos li {
