@@ -167,7 +167,7 @@ Three quiet glyphs under each item's text and above its source: share, WhatsApp,
 
 Glyph, label and tint pill. Values outside the four categories render nothing.
 
-On the edition page the item's subjects follow the badge on its line (`.assuntos`, PDL-180): muted Public Sans at 0.9375rem, separated by middle dots, wrapping under the badge. They are text, not pills, because pills are links here. An item with none has only the badge.
+On the edition page the item's subjects follow the badge on its line (`.assuntos`, PDL-180): muted Public Sans at 0.9375rem, separated by middle dots, wrapping under the badge. They are underlined links to the subject pages (PDL-181), not pills, so the line stays quiet. An item with none has only the badge.
 
 ### Edition item
 
