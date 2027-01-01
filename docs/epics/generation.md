@@ -19,6 +19,7 @@ Turns the ADR-001 sources into a candidate edition through the Claude API within
 - 2026-12-23 (PDL-174): the model writes the edition's `titulo` and `resumo` before the checks and the slots run, so they named items that were not published in 8 of the first 10 editions. When a ranked item is dropped or left out by the limits, the script rebuilds both from a short topic (`tema`) the model writes for each item, with no count; an edition that places every ranked item keeps the model's text. Chosen over a second model call (about US$0.02 a run): it adds about 200 output tokens and no request, and it can only name published items. Every one of those 10 runs ranked more items than it placed, so nearly every edition will have the rebuilt text.
 - 2026-12-23 (PDL-180, Filipe approved the list): each item has one to three subjects from 39 in `src/config/posts.json`, and editions no longer have `tags`. Each subject has an address name (`id`), stored in the editions, and a name on screen (`nome`). The name can change; an `id` that an edition uses is never renamed or removed. The script, not the prompt, enforces the list and the limit, because the API refuses `maxItems` and may change the capitals of a listed value. "Brasil" is not a subject: it says where a study comes from, so PDL-154 gives it its own mark, shown first in the same row.
 - 2027-01-01 (PDL-220): a guideline, alert or news item is one document or story on its own page. Both prompts leave out home, topic and list pages, after the run of 2026-12-25 ranked FDA's list of pediatric safety communications as an alert. The script also drops the home pages and the list pages it knows ([gate](gate.md)). Whether the model follows the new text was not measured: no paid run, so the first scheduled editions after the merge show it.
+- 2027-01-01: a search call that ends below `minSearches` (3) is followed by a top-up: one fresh search request per category, 2 searches each, so a run still makes at most 8. All three go out because the count does not say which category was skipped. A top-up request is sent only if the write call still fits under the cap after it. A category still without a search is named in the edition's PR and the edition goes out (Filipe's choice). A run with no notes from a billed search still stops (PDL-252). The prompt cannot enforce the minimum: the same request gave 2 to 8 searches over ten runs.
 
 ## Generation rules
 
@@ -56,7 +57,9 @@ They are in the versioned prompt (`pipeline/prompts/`).
 
 ## Limitations
 
-- The per-run cap is US$1.00, against a worst case of US$0.82 for the two calls. Cost varies with the candidate count and the searches; F3-02 (PDL-48) measures two weeks.
+- The per-run cap is US$1.00, against a worst case of US$0.82 for the two calls and about US$0.90 for a run with a search top-up (PDL-252).
+- A run with 3 or more searches is not checked per category, so it can still skip one: the top-up acts on the count alone (accepted by Filipe, PDL-252).
+- Cost varies with the candidate count and the searches; F3-02 (PDL-48) measures two weeks.
 - Tier 2 items carry no figures, apart from the source title's numbers in `titulo`, until F3-07 (PDL-51), which is conditional on G2.
 - From the first prompt or model change after F3-03 (PDL-49), such a change needs the evaluation set (F3-05, PDL-50). PDL-155 came before it and was measured on recorded windows.
 - `generate.yml` keeps a run's artifact for 7 days and never the search notes, so a production run cannot be replayed whole.
