@@ -65,7 +65,7 @@ They are in the versioned prompt (`pipeline/prompts/`).
 - `generate.yml` keeps a run's artifact for 7 days and never the search notes, so a production run cannot be replayed whole.
 - The dose check ends a sentence at a semicolon and after "vs.", so an amount after either needs its own "segundo o artigo" or the item is dropped. The measured results had no such drop, and longer results give more room for one (PDL-155).
 - Nothing checks that a listed subject fits its item. Filipe reads the PDL-180 tagging of the published editions in its PR; on later ones it is the model's choice.
-- The check on `brasil` (PDL-154) is on evidence, not meaning: a wrong flag passes when the team is Brazilian but the data are not, or when the abstract only mentions Brazil. An edition with a third good Brazilian study leaves it out, and its window may close before it comes back.
+- The check on `brasil` (PDL-154) is on evidence, not meaning: a wrong flag passes when the team is Brazilian but the data are not, or when the abstract only mentions Brazil. An affiliation that gives a city or state but not the country does not count, so a study can miss its mark. An edition with a third good Brazilian study leaves it out, and its window may close before it comes back.
 
 ## Risks
 

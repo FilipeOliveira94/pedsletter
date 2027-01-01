@@ -109,7 +109,8 @@ class FlagTest(tg.RunCase):
 
     def test_a_flag_with_no_evidence_is_left_out_and_noted(self):
         for candidate in ({}, {"autoresBrasil": False}, {"autoresBrasil": "true"}, {"autoresBrasil": 1},
-                          {"abstract": "Brazilin, a dye from brazilwood."}):
+                          {"abstract": "Brazilin, a dye from brazilwood."},
+                          {"abstract": "Allergy to Brazil nut, brazil-nuts and Brazil  nuts."}):
             with self.subTest(candidate=candidate):
                 item, metrics, summary = self.publish(candidate, brasil=True)
                 self.assertNotIn("brasil", item)

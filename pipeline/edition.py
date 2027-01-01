@@ -67,7 +67,7 @@ ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", 
 SUBJECTS_FIELD = "assuntos"
 # A study done in Brazil (PDL-154): a boolean, and like the subjects never a reason to drop the item.
 BRAZIL_FIELD = "brasil"
-NAMES_BRAZIL = re.compile(r"\bbra[sz]il(?:ians?|eir[oa]s?)?\b", re.IGNORECASE)
+NAMES_BRAZIL = re.compile(r"\bbra[sz]il(?:ians?|eir[oa]s?)?\b(?![\s-]+nuts?\b)", re.IGNORECASE)  # not the nut
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
 REQUIRED_TEXT = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "acesso",
