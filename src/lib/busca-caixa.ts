@@ -5,7 +5,7 @@
 // becomes text nodes, and an address is built only from a validated edition id
 // and item number (src/lib/busca.ts). The markup and every sentence but the
 // result line are in Busca.astro.
-import { buscar, contarLetras, enderecoItem, lerIndice, type ItemBusca } from "./busca.ts";
+import { buscar, buscarComeco, contarLetras, enderecoItem, lerIndice, type ItemBusca } from "./busca.ts";
 import { CATEGORIAS, type Categoria } from "./categorias.ts";
 import config from "../config/search.json";
 
@@ -39,6 +39,13 @@ function linha(i: ItemBusca): HTMLElement {
 const contagem = (total: number): string => {
   const n = total === 1 ? "1 item encontrado" : `${total} itens encontrados`;
   return total > config.maxResults ? `${n}; aqui estão os ${config.maxResults} primeiros.` : `${n}.`;
+};
+
+// The results for a last letter still being typed (buscarComeco).
+const contagemComeco = (total: number, letra: string): string => {
+  const n = total === 1 ? "1 item" : `${total} itens`;
+  const com = `com palavras que começam com “${letra}”`;
+  return total > config.maxResults ? `Mostrando os ${config.maxResults} primeiros de ${n} ${com}.` : `Mostrando ${n} ${com}.`;
 };
 
 export function montarBusca(): void {
@@ -90,6 +97,8 @@ export function montarBusca(): void {
       // The reader has typed something else, or closed the popup, meanwhile.
       if (minha !== vez) return;
       const achados = buscar(itens, consulta);
+      const comeco = buscarComeco(itens, consulta);
+      if (comeco) return mostrar(contagemComeco(comeco.itens.length, comeco.letra), comeco.itens);
       mostrar(achados.length ? contagem(achados.length) : (estado.dataset["nada"] ?? ""), achados);
     } catch {
       if (minha === vez) mostrar(estado.dataset["erro"] ?? "");
