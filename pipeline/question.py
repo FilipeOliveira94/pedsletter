@@ -40,7 +40,7 @@ CONFIG = Path(__file__).resolve().parent.parent / "src/config/question.json"
 # A sentence that ends before the last character. The period of "E. coli" does not end one.
 ENDS_EARLIER = re.compile(r"(?<!\b[A-Z])[.…](?=\s)|[!?;:]")
 MARKDOWN = re.compile(r"[*_`\[\]{}\\|~#]")
-BETTER = r"melhor\s+\w+[aeiou]r"  # "melhor suspender"
+BETTER = r"melhor\s+(?:nao\s+)?\w+[aeiou]r"  # "melhor suspender", "melhor não usar"
 
 
 def _words(words: list[str]) -> str:

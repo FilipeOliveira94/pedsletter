@@ -6,18 +6,20 @@
   "maxCaracteres": 200,
   "aberturas": ["Como", "Qual", "Quais", "Que", "O que", "Em que", "Quando"],
   "dose": ["dose", "doses", "dosagem", "dosagens", "posologia", "posologias", "kg", "quilo", "quilos", "mg", "mcg", "miligrama", "miligramas", "micrograma", "microgramas", "mililitro", "mililitros"],
-  "numeros": ["zero", "metade", "dobro", "triplo", "terço", "dezena", "dezenas", "dúzia", "dúzias", "centena", "centenas", "milhar", "milhares", "bilhão", "bilhões"],
+  "numeros": ["duzentas", "trezentas", "quatrocentas", "quinhentas", "seiscentas", "setecentas", "oitocentas", "novecentas",
+    "zero", "metade", "dobro", "triplo", "quádruplo", "terço", "um quarto", "um quinto", "um décimo", "dezena", "dezenas", "dúzia", "dúzias", "centena", "centenas", "milhar", "milhares", "bilhão", "bilhões"],
   "numerosLivres": ["um", "uma", "meio"],
   "numerosDoItem": ["tipo 1", "tipo 2"],
   "conselho": [
-    "deve", "devem", "devemos", "devo", "deveria", "deveriam", "deveríamos", "deverá", "deverão",
+    "deve", "devem", "devemos", "devo", "devia", "deviam", "devíamos", "deveria", "deveriam", "deveríamos", "deverá", "deverão",
     "recomenda", "recomendam", "recomendamos", "recomendaria", "recomendar", "recomendado", "recomendada", "recomendados", "recomendadas", "recomendável", "recomendáveis",
     "aconselha", "aconselham", "aconselhado", "aconselhada", "aconselhável", "aconselháveis",
     "indicado", "indicada", "indicados", "indicadas", "contraindicado", "contraindicada", "contraindicados", "contraindicadas",
     "convém", "conviria", "preciso", "precisa", "precisam", "precisamos", "precisaria", "precisariam",
     "necessário", "necessária", "necessários", "necessárias", "obrigatório", "obrigatória", "obrigatórios", "obrigatórias",
+    "essencial", "essenciais", "imprescindível", "imprescindíveis", "fundamental", "fundamentais", "vale a pena",
     "tem que", "têm que", "temos que", "tem de", "têm de", "temos de",
     "que tal", "por que não", "como não", "sugerimos", "sugiro"
   ],
-  "relato": ["um caso", "caso clínico", "paciente seu", "paciente sua", "conte", "relate", "descreva", "compartilhe"]
+  "relato": ["um caso", "caso clínico", "último caso", "paciente seu", "paciente sua", "seu paciente", "sua paciente", "último paciente", "última paciente", "conte", "relate", "descreva", "compartilhe"]
 }

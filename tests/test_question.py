@@ -100,14 +100,18 @@ class BadQuestionTest(unittest.TestCase):
         "a dose": ("Como definir a dose de ataque?", "Como dividir as doses no dia?", "Qual posologia você usa?", "Como calcular por kg?",
                    "Como usar mg por quilo na obesidade?"),
         "advice": ("Quando devemos iniciar corticoide?", "Como melhor suspender o antibiótico?", "Que tal suspender o antibiótico?",
-                   "Como iniciar e por que não esperar?", "O que temos que mudar na triagem?"),
+                   "Como iniciar e por que não esperar?", "O que temos que mudar na triagem?", "Quando o pediatra devia suspender o antibiótico?",
+                   "Quando é essencial suspender o antibiótico?", "Quando vale a pena suspender o antibiótico?",
+                   "Quando é melhor não usar antibiótico?"),
         "link": ("Como usar [isto](https://x.com)?", "Como usar [isto]: https://x.com?", "Como usar www.x.com?", "Como usar exemplo.com?",
                  "Como falar com a@b.com?", "Como usar https://x.com?", "Como usar [isto](/x)?"),
         "raw HTML": ("Como usar <b>isto</b>?", "Como usar <https://x.com>?", "Como usar <!-- x?", "Como usar ＜b＞isto?"),
         "Cyrillic": ("Como tratar аsma?",),
         "name": ("Como aplicar o que Maria Silva propôs?", "Como fazem no Recife?"),
         "Markdown": ("Como tratar a *Bordetella pertussis*?", "Como tratar **isso**?", "Como ler `isso`?", "Como ler x [.] com?"),
-        "asks for a case": ("Como foi, conte, o seu dia a dia?", "Como você conduziu um caso assim?", "Como você trataria um paciente seu com isso?"),
+        "asks for a case": ("Como foi, conte, o seu dia a dia?", "Como você conduziu um caso assim?", "Como você trataria um paciente seu com isso?",
+                            "Como evoluiu o seu paciente com essa condição?", "Qual era o quadro da sua paciente mais recente?",
+                            "Como foi o último caso que você atendeu?"),
         # The second is split so that the authorship scan of this repository does not stop on it.
         "names check": ("Como fulano ficticio trataria?", "Como o D" "r. trataria?"),
     }
@@ -124,6 +128,13 @@ class BadQuestionTest(unittest.TestCase):
                 self.assertEqual(why(text), "a number", text)
         for word in CFG["numerosLivres"]:
             self.assertIsNone(why(f"Como agir por {word} deles?"), word)
+
+    def test_the_numerals_cover_every_hundred_in_both_genders(self):
+        for root in ("duzent", "trezent", "quatrocent", "quinhent", "seiscent", "setecent", "oitocent", "novecent"):
+            for text in (f"Como lidar com {root}as crianças?", f"Como lidar com {root}os casos?", f"Quando usar {root}as UI de vitamina?"):
+                self.assertEqual(why(text), "a number", text)
+        self.assertEqual(why("Que fazer quando um quarto das crianças não adere?"), "a number")
+        self.assertIsNone(why("Como o quarto do hospital muda o sono da criança?"))
 
     def test_every_dose_and_advice_word_stops_with_or_without_its_accents(self):
         for words, reason in ((CFG["dose"], "a dose"), (CFG["conselho"], "advice"), (CFG["relato"], "asks for a case")):
@@ -304,6 +315,7 @@ class FileCheckTest(unittest.TestCase):
         return {**front(self.md)["pergunta"], **changes}
 
     def test_what_the_job_accepts_passes_every_offline_check_of_the_pr(self):
+        checked = 0
         for text in GoodQuestionTest.GOOD:
             md, log = build(ranked(r1=text))
             if log[0]["pergunta"] is not True:  # "tipo 1" and "Phoenix" are not in this item
@@ -312,6 +324,8 @@ class FileCheckTest(unittest.TestCase):
                 self.assertEqual(front(md)["pergunta"]["texto"], text)
                 self.assertEqual(self.checks(md), [])
                 self.assertEqual(ac.scan_text(md, NAME, ac.load_rules(tg.NAMES_ENV)), [])
+                checked += 1
+        self.assertGreaterEqual(checked, len(GoodQuestionTest.GOOD) - 2)
 
     def test_a_question_edited_by_hand_gets_the_same_check(self):
         for text, why_ in (("Como usar 10 mg/kg?", "a number"), ("Quando devemos tratar?", "advice"), ("Como usar www.x.com?", "link")):
