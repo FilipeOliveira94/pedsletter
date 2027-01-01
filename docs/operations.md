@@ -254,7 +254,7 @@ Keep the TXT value and the Google account's name or address out of files, issues
 
 ## Reader feedback
 
-Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript. The one exception is a comment you approve, with at most its state, in the edition file ("Publish a reader comment" below).
+Each published edition and each of its items links to a Google Form (PDL-158) with the page and the item filled in. The "Responder" link of an edition's discussion question (PDL-165) fills in the page, the question and the topic "Comentário sobre um resumo". The Fontes page (`/fontes/`, PDL-159) links to it with the page, the topic and, for a listed source, its name. The form is on Filipe's own Google account, and its responses go to a private Google Sheet on the same Drive. Neither is shared with anyone. No response text, state or date goes into a file, issue, PR, commit, CI log or agent transcript. The one exception is a comment you approve, with at most its state, in the edition file ("Publish a reader comment" below).
 
 **Triage**, when Google's e-mail says a response came in:
 
@@ -285,6 +285,20 @@ Each published edition and each of its items links to a Google Form (PDL-158) wi
 4. Run `make validate-posts` and `make content-check`. The output gives the item, the position of the comment and the reason, never the text. When it stops on a word that names nobody, add the word to `palavras`, `doencas` or `vocabulario` in `src/config/comments.json` in the same PR. For anything else, cut the sentence or drop the comment.
 5. Commit (`git commit` runs the same check on the staged file), push and open the PR. Put no comment text in the branch name, the commit message or the PR. The PR text needs the line `No issue link: reader comment`. Merge it once the checks pass; the `content` job also checks the edition's links again, so a source page that died since stops the PR.
 6. Open the live edition: the comment is under its item, with the note "Opiniões de leitores, sem verificação" above it and the right label below.
+
+**Publish an answer to an edition's question** (PDL-165). An answer arrives as a "Comentário sobre um resumo" whose "Item da edição" starts with "Pergunta para discussão:", followed by the question. Everything above holds, with two differences: it goes in the edition's `pergunta`, at the end of the frontmatter, and the PR text says `No issue link: reader answer`.
+
+   ```yaml
+   pergunta:
+     texto: Como você aborda a suspeita de sepse em lactentes no seu serviço?
+     url: https://doi.org/...
+     comentarios:
+       - texto: >-
+           Usamos uma ficha de triagem na porta.
+         uf: SP
+   ```
+
+On the live page it is under the question, below the "Responder" link.
 
 **Remove a reader comment**, on the reader's request or your own decision: delete its entry (and `comentarios:` when it was the only one) and merge the PR. The page loses it on the deploy; the repository's history keeps it, as the form and the Privacidade page say. A name or patient data that slipped in follows AGENTS.md §4.
 
@@ -396,7 +410,8 @@ For a small error (a typo, a wrong source name, a broken sentence):
    ```
 
    The corrections log (`/correcoes/`, linked in the footer) shows the date and the reason. Follow the same wording rules as a withdrawal reason (above). `data` is the day of the correction, without quotes. Keep earlier entries and add a new one for each correction. The build fails on an entry without a date or a reason.
-3. Merge once the checks pass. After the deploy, check that the log lists the correction: no check notices a misspelled field name.
+3. When you remove an item, or the words its question relies on, delete the edition's `pergunta` too if it is about that item (`url`). Otherwise `validate-posts` or `content-check` stops the PR. A bad question is corrected the same way: delete `pergunta` with its answers, and the page shows no block.
+4. Merge once the checks pass. After the deploy, check that the log lists the correction: no check notices a misspelled field name.
 
 When the error is in a number, a dose, a name or a claim the article does not make, withdraw the edition instead: a corrected summary was still published wrong.
 
@@ -454,6 +469,7 @@ awk '/^- titulo:/ {t=$0} /^  url:/ {u=$2} /^  categoria:/ && !/artigo/ {print FI
 | --- | --- | --- |
 | PDL-153 | A title has a number that is not a date, part of a name (GLP-1) or the year its address ends in. The gate lets such a number through only when the source's title has it | Command 4 |
 | PDL-154 | An edition has an item with `brasil: true`, its study was done in Brazil, and its page shows "Brasil" beside the badge. In the whole month, no edition has more than 2 unless it has only 3 items, and each "Brasil" note in a PR text is right | `grep -c "^  brasil: true" src/content/posts/$M-*.md`, then the page and the PR |
+| PDL-165 | The first edition made after its merge has a question, or its PR text says "none" with a reason for each item tried. Read each question of the month: it asks about practice or evidence of its item, advises nothing and takes nothing for granted. "Responder" opens the form with the edition, the question and the topic filled in | `grep -A2 "^pergunta:" src/content/posts/$M-*.md`, then the page and the PR's "Discussion question" row |
 | PDL-176 | An item dropped with "link: page redirects to a login page", and its address does open a login page when you are signed out | Command 3 |
 | PDL-219 | An edition has an item on `www.fda.gov`, and its PR has the line "www.fda.gov refused the script (block page, not verified)". Open the page: nothing else checked that it exists | Commands 3 and 4 |
 | PDL-220 | In a whole month from 2027-01-04 on, every address opens one alert, guideline, document or news story, never a home, topic or list page, and no run made more than 8 searches. A drop with the reason "list page" is the check working | Commands 3 and 4 |

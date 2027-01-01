@@ -175,6 +175,10 @@ A study done in Brazil has "Brasil" right after the badge, before the subjects (
 
 Each `##` section of an edition body becomes `<section class="item" id="Item-n">` (`src/markdown/categorize-items.ts`): a "Voltar para a lista" link (hidden on a desktop), a header with the badge and the heading, and the body, where a paragraph of labelled lines becomes a field list: one bordered card per field, the label on its own line in the category colour. The four cards carry equal weight, so the result never outranks its limitations; they take the surface colour on a phone and the page background from 60rem, beside the surface-coloured list pane. The badge is added only when the heading equals an item title in the frontmatter; a matched item ends with its source block: "Fonte", the source's name as a bordered, underlined link with an arrow (44 px), then type, access and date; print adds the address. The edition has no source list, except "Fontes" for a source no item carries.
 
+### Discussion question (`Pergunta.astro`)
+
+One block after the items and the loose sources, above the edition's feedback line (PDL-165), so it stays in view whichever item is open. A 2 px accent rule on top, a small muted heading in the style of "Comentários de leitores", the question in the serif at 1.25rem, then the item it is about, a link on the line of "Sobre:" that wraps like text (about 39 px tall), and "Responder", a text link with a 44 px tap target. Approved answers follow in the reader-comment block, under "Respostas de leitores". Print keeps the question and drops "Responder".
+
 ### Item list ("Nesta edição", `#Lista`)
 
 Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.

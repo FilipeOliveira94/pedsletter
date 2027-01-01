@@ -848,7 +848,7 @@ class EditionTest(unittest.TestCase):
 
     def test_schema_matches_the_item_check(self):
         s = edition.schema(POSTS, GEN["edition"]["acessos"])
-        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), {*edition.ITEM_FIELDS, "assuntos", "brasil"})
+        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), {*edition.ITEM_FIELDS, "assuntos", "brasil", "pergunta"})
         self.assertIsNone(edition.check_item(item(), POSTS["categorias"], GEN["edition"]["acessos"]))
         self.assertEqual(edition.check_item(dict(item(), categoria="x"), POSTS["categorias"], ["apenas resumo"]),
                          "unknown categoria")

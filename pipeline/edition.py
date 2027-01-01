@@ -29,6 +29,10 @@ notes the rest in the log as counts; a bad or missing subject never drops the it
 only when the collector's `autoresBrasil` or the title or abstract supports it, notes why
 otherwise, and places at most `maxBrasil` such studies, more only to reach `minItems`.
 
+`pergunta` (PDL-165) is one discussion question per item. The edition gets the one of its
+best-ranked published item whose question passes `pipeline/question.py`, so it is never about an
+item left out; the log notes why a better-ranked one was not used. With none, the edition has none.
+
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
 item, placed or dropped, with the reason. The frontmatter is written with
@@ -57,6 +61,7 @@ import validate_posts as vp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "pipeline"))
 import gate as gt  # noqa: E402
+import question as qn  # noqa: E402
 
 # tituloOriginal: the source's own title as the model copied it, for the grounding check; never published.
 # tema: the item's topic in a few words, published only in a rebuilt title or summary. Last, so the model writes
@@ -67,6 +72,8 @@ ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", 
 SUBJECTS_FIELD = "assuntos"
 # A study done in Brazil (PDL-154): a boolean, and like the subjects never a reason to drop the item.
 BRAZIL_FIELD = "brasil"
+# The item's discussion question (PDL-165): never a reason to drop the item either, whatever its type.
+QUESTION_FIELD = "pergunta"
 NAMES_BRAZIL = re.compile(r"\bbra[sz]il(?:ians?|eir[oa]s?)?\b(?![\s-]+nuts?\b)", re.IGNORECASE)  # not the nut
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
@@ -118,7 +125,7 @@ def schema(posts: dict, acessos: list[str]) -> dict:
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": [*ITEM_FIELDS, SUBJECTS_FIELD, BRAZIL_FIELD],
+                    "required": [*ITEM_FIELDS, SUBJECTS_FIELD, BRAZIL_FIELD, QUESTION_FIELD],
                     "properties": {
                         **{k: {"type": "string"} for k in ITEM_FIELDS},
                         "categoria": {"type": "string", "enum": list(posts["categorias"])},
@@ -126,6 +133,7 @@ def schema(posts: dict, acessos: list[str]) -> dict:
                         SUBJECTS_FIELD: {"type": "array", "items": {
                             "type": "string", "enum": [a["id"] for a in posts["assuntos"]]}},
                         BRAZIL_FIELD: {"type": "boolean"},
+                        QUESTION_FIELD: {"type": "string"},
                     },
                 },
             },
@@ -169,7 +177,7 @@ def check_item(item: object, categorias: list[str], acessos: list[str]) -> str |
     """Why the item breaks the schema, or None."""
     if not isinstance(item, dict):
         return "not an object"
-    if set(item) - {SUBJECTS_FIELD, BRAZIL_FIELD} != set(ITEM_FIELDS):
+    if set(item) - {SUBJECTS_FIELD, BRAZIL_FIELD, QUESTION_FIELD} != set(ITEM_FIELDS):
         return "keys differ from the schema"
     if not all(isinstance(item[k], str) for k in ITEM_FIELDS):
         return "a field is not text"
@@ -396,7 +404,22 @@ def rebuild_opening(items: list[dict], gate: gt.Gate) -> tuple[dict[str, str], d
             "resumo": f"Edição com {'; '.join(groups) if every else _join(groups)}."}, notes
 
 
-def render(resp: dict, items: list[dict], today: dt.date) -> str:
+def choose_question(ranked: list, items: list[dict], rows: dict[str, dict], gate: gt.Gate) -> dict[str, str] | None:
+    """The question of the best-ranked published item that has a usable one, with that item's address; None without
+    one. `rows` are the items' log rows by URL: each item tried gets True or why its question is not used."""
+    check = qn.QuestionCheck.load()
+    for it in sorted(items, key=lambda it: rows[it["url"]]["rank"]):
+        row = rows[it["url"]]
+        raw = ranked[row["rank"] - 1].get(QUESTION_FIELD)
+        if why := check.reason(raw, qn.item_text(it), gate):
+            row[QUESTION_FIELD] = f"not used: {why}"
+            continue
+        row[QUESTION_FIELD] = True
+        return {"texto": one_line(raw), "url": it["url"]}
+    return None
+
+
+def render(resp: dict, items: list[dict], today: dt.date, question: dict[str, str] | None = None) -> str:
     front = {
         "titulo": one_line(resp["titulo"]),
         "data": today,
@@ -416,6 +439,7 @@ def render(resp: dict, items: list[dict], today: dt.date) -> str:
             }
             for it in items
         ],
+        **({QUESTION_FIELD: question} if question else {}),
     }
     head = yaml.safe_dump(front, sort_keys=False, allow_unicode=True, default_flow_style=False, width=10**6)
     body = ["", md(front["resumo"]), ""]
@@ -486,7 +510,7 @@ def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: di
         err = InvalidEdition(f"edition fields: {why}")
         err.log = log  # type: ignore[attr-defined]
         raise err
-    md = render(resp, items, today)
+    md = render(resp, items, today, choose_question(resp["artigos"], items, rows, gate))
     fm = yaml.safe_load(vp.FRONTMATTER.match(md).group(1))
     errors = vp.validate_post(file_name(today), fm, posts, sources)
     if errors:

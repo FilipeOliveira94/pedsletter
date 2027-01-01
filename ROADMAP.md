@@ -73,6 +73,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-198](https://github.com/FilipeOliveira94/pedsletter/issues/198) | Schema check: accept a listed value in other capitals | gate | fix | - | Hi/- | Sm/- | Planned |
 | [PDL-237](https://github.com/FilipeOliveira94/pedsletter/issues/237) | Search popup test fails now and then in CI | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-259](https://github.com/FilipeOliveira94/pedsletter/issues/259) | Number check: read a number the abstract writes in words | gate | fix | - | Hi/- | Sm/- | Planned |
+| [PDL-261](https://github.com/FilipeOliveira94/pedsletter/issues/261) | Comment check: read feminine hundreds before a unit as a dose | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
