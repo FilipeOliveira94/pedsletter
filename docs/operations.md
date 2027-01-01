@@ -427,11 +427,11 @@ gh pr list --author app/pedsletter-bot --state all --search "created:$D" --limit
 
 | Look at | Where | Open an issue when |
 | --- | --- | --- |
-| Failed runs and missed dates | Command 1. Open each failed run (`gh run view <run id> --web`): its summary says why, and its drops count in the next row, because it has no PR | More than 2 scheduled dates had no edition, or the same failure came twice |
+| Failed runs and missed dates | Command 1. Open each failed run (`gh run view <run id> --web`): its summary says why, and its drops count in the next row when it opened no PR | More than 2 scheduled dates had no edition, or the same failure came twice |
 | Drops by reason | Command 2, plus the failed runs' drops | One reason appears 5 times or more. December 2026 had 20 drops in 13 editions, no reason more than 3 times. A reason names the field, so one check can take several lines: count each line by itself |
 | Withdrawals and corrections | <https://pedsletter.com.br/correcoes/> | The same kind of error came twice |
 | Cost | Claude Console, the month's total | The total nears the US$30 limit (ADR-004) |
-| One edition | The latest one, each item against its source: titles, numbers, doses, and that each link opens the right page | Never for the edition itself: on an error, follow "Takedown" from step 1, within 24 hours |
+| One edition | The latest one in the list of command 1, on the live site, which also shows that the deploy worked. Each item against its source: titles, numbers, doses, and that each link opens the right page | Never for the edition itself: on an error, follow "Takedown" from step 1, within 24 hours |
 
 An issue about drops names the reason and links the PRs. A run's files last 7 days, so only a recent drop still has its folder for a fixture (`gh run download <run id> -n generation-run`; `run/selection.json` has each ranked item and its reason).
 
