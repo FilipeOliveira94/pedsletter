@@ -36,6 +36,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 
 ## Limitations
 
+- Dependabot skips TypeScript major versions because `@astrojs/check` accepts only TypeScript 5 or 6. The comment in `.github/dependabot.yml` says when to remove the skip; nothing reminds anyone to (PDL-231).
 - One manual Lighthouse run is recorded (F1-04). Lighthouse CI waits for the first calculator island (F3-04, PDL-60).
 - The redirects live in the Cloudflare dashboard, outside the repository; `make domain-check` is the only record that they still hold, and it runs by hand, not in CI. A lapsed domain takes the site down until the `pages.dev` Bulk Redirect is disabled (`docs/operations.md`).
 - The 404 page's canonical and `og:url` name `/404/`, a path that itself answers 404. Harmless while every page is `noindex`; PDL-86 should drop the canonical there before indexing.
