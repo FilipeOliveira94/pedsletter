@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { axe, cspFor, pagesOf, prod, scriptsOf, serve, site } from "./browser-site.mjs";
 
 const EDITION = "/edicoes/2026-11-16-resumo/";
@@ -22,7 +22,8 @@ before(async () => {
   assert.equal(cspFor("/busca/"), "script-src 'self'; script-src-attr 'none'; connect-src 'self'");
   server = await serve(site);
   origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch();
+  // CI installs Chromium only; SEARCH_BROWSER=firefox or webkit runs a test by hand in the others.
+  browser = await { chromium, firefox, webkit }[process.env.SEARCH_BROWSER ?? "chromium"].launch();
 });
 after(async () => {
   await browser?.close();
@@ -145,6 +146,53 @@ describe("search popup", () => {
     assert.equal(page.url(), `${origin}${EDITION}#Item-1`);
     assert.equal(await page.locator("#Item-1").isVisible(), true);
     await context.close();
+  });
+
+  // PDL-230. Without the hash, and with the item's own hash already open.
+  test("after a result on the same page, Tab goes to the item's first link", async () => {
+    for (const hash of ["", "#Item-1"]) {
+      for (const how of ["keyboard", "mouse"]) {
+        const { context, page } = await open(EDITION + hash);
+        await icon(page).focus();
+        await page.keyboard.press("Enter");
+        await page.keyboard.type("hemoglobina");
+        await found(page);
+        if (how === "mouse") await results(page).click();
+        else {
+          await results(page).focus();
+          await page.keyboard.press("Enter");
+        }
+        await box(page).waitFor({ state: "hidden" });
+        const item = page.locator("#Item-1");
+        assert.equal(await item.evaluate((s) => s === document.activeElement), true, `${how} ${hash}: the item has the focus`);
+        const ring = await item.evaluate((s) => getComputedStyle(s).outlineStyle);
+        assert.equal(ring !== "none", how === "keyboard", `${how}: a ring for the keyboard only, got ${ring}`);
+        await page.keyboard.press("Tab");
+        assert.equal(await item.evaluate((s) => s.querySelector("a[href], button") === document.activeElement), true, `${how} ${hash}: its first link`);
+        assert.equal(await item.getAttribute("tabindex"), null);
+        assert.equal(page.url(), `${origin}${EDITION}#Item-1`);
+        await context.close();
+      }
+    }
+  });
+
+  // PDL-230: here the popup opens by itself, so there is no focus to give back.
+  test("closing the popup of /busca/ leaves the focus on the icon", async () => {
+    for (const close of [
+      (page) => page.keyboard.press("Escape"),
+      (page) => box(page).getByRole("button", { name: "Fechar a busca" }).click(),
+      async (page) => {
+        assert.ok(await page.evaluate(() => document.elementFromPoint(5, 400).matches("dialog.busca")), "the point is on the faded page");
+        await page.mouse.click(5, 400);
+      },
+    ]) {
+      const { context, page } = await open("/busca/");
+      await field(page).waitFor();
+      await close(page);
+      await box(page).waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement.classList.contains("lupa"), null, { timeout: 5000 });
+      await context.close();
+    }
   });
 
   test("Back from a result reopens the search with its text and results", async () => {
@@ -292,14 +340,19 @@ describe("search popup", () => {
     assert.equal(await box(page).isVisible(), false);
     await icon(page).click();
     await field(page).fill("texto");
+    await found(page);
+    // The popup is as tall as its results, so the faded page is only sure to show beside it (PDL-237).
+    const beside = [5, 400];
+    assert.ok(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).matches("dialog.busca"), beside), "the point is on the faded page");
     const at = await field(page).boundingBox();
     await page.mouse.move(at.x + 5, at.y + 10);
     await page.mouse.down();
-    await page.mouse.move(at.x + 5, 760);
+    await page.mouse.move(...beside);
     await page.mouse.up();
     assert.equal(await box(page).isVisible(), true);
-    await page.mouse.click(200, 760);
-    assert.equal(await box(page).isVisible(), false);
+    await page.mouse.click(...beside);
+    await box(page).waitFor({ state: "hidden", timeout: 5000 });
+    assert.equal(page.url(), `${origin}/`, "the tap closed the popup and followed no link");
     await context.close();
   });
 

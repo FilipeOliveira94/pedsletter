@@ -182,12 +182,6 @@ class FlowTest(RunCase):
         self.assertEqual((a["url"], a["fonte"], a["acesso"]), (self.cands[0]["url"], "Pediatrics", "apenas resumo"))
         self.assertEqual(a["publicadoEm"].isoformat(), self.cands[0]["date"])
 
-    def test_no_billed_search_stops_before_write_call(self):
-        code, fake = self.run_gen([self.search_ok(searches=0)])
-        self.assertEqual(code, generate.EXIT_SEARCH)
-        self.assertEqual(len(fake.requests), 1)
-        self.assertNotIn("pr-body.md", self.files())
-
     def test_search_not_ending_or_empty_stops_before_write_call(self):
         for reply in (msg(NOTES, stop="max_tokens", searches=2), msg("  ", searches=2)):
             with self.subTest(stop=reply.stop_reason):
@@ -233,11 +227,10 @@ class FlowTest(RunCase):
         log = json.loads((self.out / "selection.json").read_text())
         self.assertEqual(log[3]["dropped"], "used by an earlier edition")
 
-    def test_few_searches_or_missing_headings_warn_and_continue(self):
-        code, _ = self.run_gen([self.search_ok(searches=1, notes="diretriz\n- x\n"), msg(output(good_items()))])
+    def test_missing_headings_warn_and_continue(self):
+        code, _ = self.run_gen([self.search_ok(notes="diretriz\n- x\n"), msg(output(good_items()))])
         self.assertEqual(code, 0)
         warnings = json.loads((self.out / "metrics.json").read_text())["warnings"]
-        self.assertTrue(any("1 billed search" in w for w in warnings))
         self.assertTrue(any("alerta, noticia" in w for w in warnings))
 
     def test_api_error_ends_the_run_without_edition(self):
@@ -256,6 +249,247 @@ class FlowTest(RunCase):
         self.assertNotIn("search_notes.txt", self.files())
         self.run_gen([self.search_ok(), msg(output(good_items()))], "--keep-notes")
         self.assertIn("search_notes.txt", self.files())
+
+
+class SearchTopUpTest(RunCase):
+    """PDL-252: a search call that ends below `minSearches` gets one more search request per category before the
+    write call. Under decision 1A a category that still has no search is named, and the edition goes out."""
+
+    def notes(self, cat: str, text: str = "nada na janela") -> str:
+        return f"{cat}\n- {text} {MARKER}\n"
+
+    def top_up(self, cat: str, searches: int = 1, results: list | None = None, **kw) -> NS:
+        return msg(kw.pop("text", self.notes(cat)), searches=searches, model="claude-haiku-5-5",
+                   results=[(tier2_url(cat, 50), f"Top-up {cat}")] if results is None else results, **kw)
+
+    def metrics(self) -> dict:
+        return json.loads((self.out / "metrics.json").read_text())
+
+    def summary(self) -> str:
+        return (self.out / "summary.md").read_text()
+
+    def api_error(self) -> Exception:
+        import anthropic
+
+        return anthropic.APIConnectionError(
+            request=__import__("httpx2").Request("POST", "https://api.anthropic.com"))
+
+    def timeout(self) -> Exception:
+        import anthropic
+
+        return anthropic.APITimeoutError(request=__import__("httpx2").Request("POST", "https://api.anthropic.com"))
+
+    def write_text(self, fake: FakeClient) -> str:
+        self.assertNotIn("tools", fake.requests[-1])
+        return fake.requests[-1]["messages"][0]["content"]
+
+    def with_gen(self, **budget):
+        gen = copy.deepcopy(GEN)
+        gen["budget"].update(budget)
+        old = generate.load_json
+        return mock.patch.object(generate, "load_json", lambda p: gen if p == generate.GENERATION_CONFIG else old(p))
+
+    def test_below_the_minimum_each_category_gets_its_own_search_request_first(self):
+        for searches in (0, 1, 2):
+            with self.subTest(searches=searches):
+                code, fake = self.run_gen([self.search_ok(searches=searches), *map(self.top_up, TIER2),
+                                           msg(output(good_items() if searches else [
+                                               item("artigo", 1), item("artigo", 2), item("artigo", 3)]))])
+                self.assertEqual((code, len(fake.requests)), (0, 5))
+                first, extra = fake.requests[0], fake.requests[1:4]
+                for cat, req in zip(TIER2, extra):
+                    name = generate.TIER2_CATEGORIES[cat]
+                    self.assertIn(f"at least one search for {name}, and at most 2 searches in all", req["system"])
+                    self.assertIn(f"- {name} ({cat}): published in the last", req["system"])
+                    for other in set(TIER2) - {cat}:
+                        self.assertNotIn(f"`{other}`", req["system"])
+                        self.assertNotIn(f"({other})", req["system"])
+                    self.assertEqual(req["tools"][0]["max_uses"], 2)
+                    self.assertEqual(req["tools"][0]["allowed_domains"], [e["domain"] for e in SOURCES["tier2"]])
+                    self.assertEqual(len(req["messages"]), 1)  # a fresh request: no earlier results in it
+                    for key in ("model", "max_tokens", "output_config", "cache_control", "messages"):
+                        self.assertEqual(req[key], first[key], key)
+                self.assertEqual(self.metrics()["usage"]["web_search_requests"], searches + 3)
+                self.assertIn("| Search top-up | diretriz: 1 search(es); alerta: 1 search(es); noticia: 1 search(es) |",
+                              self.summary())
+
+    def test_at_the_minimum_no_top_up_is_sent(self):
+        for searches in (3, 8):
+            with self.subTest(searches=searches):
+                code, fake = self.run_gen([self.search_ok(searches=searches), msg(output(good_items()))])
+                self.assertEqual((code, len(fake.requests)), (0, 2))
+                self.assertIn("| Search top-up | not needed |", self.summary())
+                self.assertEqual(self.metrics()["warnings"], [])
+
+    def test_notes_and_results_of_both_steps_reach_the_write_call_and_the_grounding(self):
+        found_later = item("noticia", 50, tituloOriginal="Top-up noticia")
+        code, fake = self.run_gen([self.search_ok(searches=2, notes=self.notes("diretriz", "PRIMEIRA")),
+                                   self.top_up("diretriz"), self.top_up("alerta"),
+                                   self.top_up("noticia", text=self.notes("noticia", "SEGUNDA")),
+                                   msg(output([*good_items(), found_later]))])
+        self.assertEqual(code, 0)
+        sent = self.write_text(fake)
+        for part in ("PRIMEIRA", "SEGUNDA", tier2_url("alerta", 4), tier2_url("noticia", 50)):
+            self.assertIn(part, sent)
+        md = (self.out / "2026-11-30-resumo.md").read_text()
+        self.assertIn(tier2_url("noticia", 50), md)
+        recorded = json.loads((self.out / "search_results.json").read_text())
+        self.assertEqual(len(recorded), len(RESULTS) + 3)
+        self.assertEqual(self.metrics()["search_results"], len(RESULTS) + 3)
+        self.assertEqual(self.metrics()["warnings"], [])  # the categories are all covered now
+
+    def test_a_category_with_nothing_in_its_window_is_covered(self):
+        code, _ = self.run_gen([self.search_ok(searches=2), *(self.top_up(c, results=[]) for c in TIER2),
+                                msg(output(good_items()))])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.metrics()["warnings"], [])
+
+    def test_a_category_that_falls_short_is_named_and_the_edition_goes_out(self):
+        lost = self.notes("alerta", "PERDIDA")
+        cases = {
+            "no search made": self.top_up("alerta", searches=0, text=lost),
+            "stopped with pause_turn": self.top_up("alerta", text=lost, stop="pause_turn"),
+            "stopped with max_tokens": self.top_up("alerta", text=lost, stop="max_tokens"),
+            "no notes": self.top_up("alerta", text=" \n"),
+            "API error": self.api_error(),
+        }
+        for reason, reply in cases.items():
+            with self.subTest(reason=reason):
+                code, fake = self.run_gen([self.search_ok(searches=2), self.top_up("diretriz"), reply,
+                                           self.top_up("noticia"), msg(output(good_items()))])
+                self.assertEqual((code, len(fake.requests)), (0, 5))  # no second try, and the next category still runs
+                self.assertIn(f"| Search top-up | diretriz: 1 search(es); alerta: fell short, {reason}; "
+                              "noticia: 1 search(es) |", self.summary())
+                self.assertTrue(any("alerta" in w and "top-up" in w for w in self.metrics()["warnings"]))
+                sent = self.write_text(fake)
+                self.assertNotIn("PERDIDA", sent)
+                self.assertNotIn(tier2_url("alerta", 50), sent)
+                self.assertIn(tier2_url("noticia", 50), sent)
+                self.assertIn("pr-body.md", self.files())
+
+    def test_a_timeout_ends_the_top_up_but_not_the_edition(self):
+        # A hung request can take 10 of the job's 20 minutes; a second one would cost the edition.
+        for err in (self.timeout(), __import__("httpx2").ReadTimeout("in the stream")):
+            with self.subTest(err=type(err).__name__):
+                code, fake = self.run_gen([self.search_ok(searches=2), err, msg(output(good_items()))])
+                self.assertEqual((code, len(fake.requests)), (0, 3))
+                self.assertIn("diretriz: fell short, API error; alerta: fell short, not sent after a timeout; "
+                              "noticia: fell short, not sent after a timeout", self.summary())
+
+    def test_a_failed_top_up_counts_at_its_bound(self):
+        self.run_gen([self.search_ok(searches=2), self.api_error(), self.top_up("alerta"), self.top_up("noticia"),
+                      msg(output(good_items()))])
+        m = self.metrics()
+        failed = [t for t in m["turns"] if t["stop_reason"] == "error"]
+        self.assertEqual([t["call"] for t in failed], ["search top-up diretriz"])
+        self.assertEqual(m["unrecorded_up_to_usd"], failed[0]["bound_usd"])
+
+    def test_an_internal_error_in_the_top_up_is_not_taken_for_an_api_error(self):
+        code, fake = self.run_gen([self.search_ok(searches=2), ValueError(MARKER)])
+        self.assertEqual((code, len(fake.requests)), (generate.EXIT_SETUP, 2))  # no other request after it
+        self.assertNotIn(MARKER, self.summary())
+
+    def test_no_search_in_the_whole_run_stops_before_the_write_call(self):
+        code, fake = self.run_gen([self.search_ok(searches=0), *(self.top_up(c, searches=0) for c in TIER2)])
+        self.assertEqual((code, len(fake.requests)), (generate.EXIT_SEARCH, 4))
+        self.assertNotIn("pr-body.md", self.files())
+        self.assertIn("alerta: fell short, no search made", self.summary())
+
+    def test_notes_of_a_first_call_with_no_search_are_dropped(self):
+        code, fake = self.run_gen([self.search_ok(searches=0, notes=self.notes("diretriz", "INVENTADA")),
+                                   self.top_up("diretriz", searches=0), self.top_up("alerta"),
+                                   self.top_up("noticia"), msg(output([item("artigo", n) for n in (1, 2, 3)]))])
+        self.assertEqual(code, 0)
+        sent = self.write_text(fake)
+        self.assertNotIn("INVENTADA", sent)
+        self.assertNotIn(tier2_url("diretriz", 1), sent)
+
+    def test_an_abnormal_first_call_sends_no_top_up(self):
+        for reply in (msg(NOTES, stop="max_tokens", searches=2), msg("  ", searches=2), msg("", searches=0)):
+            with self.subTest(stop=reply.stop_reason):
+                code, fake = self.run_gen([reply])
+                self.assertEqual((code, len(fake.requests)), (generate.EXIT_SEARCH, 1))
+                self.assertIn("| Search top-up | — |", self.summary())
+
+    def test_no_top_up_when_it_would_leave_no_room_for_the_write_call(self):
+        # US$0.45 covers the first call's bound and the write call, not a top-up request on top of the write call.
+        with self.with_gen(perRunCapUsd=0.45):
+            code, fake = self.run_gen([self.search_ok(searches=2), msg(output(good_items()))])
+        self.assertEqual((code, len(fake.requests)), (0, 2))
+        self.assertEqual(self.summary().count("fell short, not sent, no room under the per-run cap"), 3)
+
+    def test_write_call_goes_back_to_the_first_notes_when_the_added_ones_do_not_fit(self):
+        long = self.notes("noticia", "LONGA" * 60_000)
+        with self.with_gen(perRunCapUsd=0.75):
+            code, fake = self.run_gen([self.search_ok(searches=2), self.top_up("diretriz"), self.top_up("alerta"),
+                                       self.top_up("noticia", text=long), msg(output(good_items()))])
+        self.assertEqual((code, len(fake.requests)), (0, 5))
+        sent = self.write_text(fake)
+        self.assertNotIn("LONGA", sent)
+        self.assertNotIn(tier2_url("noticia", 50), sent)
+        self.assertIn(tier2_url("alerta", 4), sent)
+        self.assertEqual(len(json.loads((self.out / "search_results.json").read_text())), len(RESULTS))
+        self.assertEqual(self.summary().count("fell short, notes left out, no room under the per-run cap"), 3)
+
+    def test_every_request_of_a_short_run_was_bounded_within_the_cap(self):
+        self.run_gen([self.search_ok(searches=2), *(self.top_up(c, searches=2) for c in TIER2),
+                      msg(output(good_items()))])
+        m, spent = self.metrics(), 0.0
+        self.assertEqual(len(m["turns"]), 5)
+        for t in m["turns"]:
+            self.assertGreater(t["bound_usd"], 0)
+            self.assertLessEqual(spent + t["bound_usd"], m["cap_usd"])
+            spent += t["cost_usd"]
+        self.assertLessEqual(m["usage"]["web_search_requests"], GEN["calls"]["search"]["maxUses"])
+
+    def test_cap_covers_a_short_run_at_its_worst_case(self):
+        s, w = GEN["calls"]["search"], GEN["calls"]["write"]
+        price = lambda c, tokens, uses: bd.worst_case_usd(GEN["prices"], GEN["bound"], c["model"], tokens, c["maxTokens"], uses)  # noqa: E731
+        # First call and three top-ups at 2 searches each, then run 3's write call plus three sets of top-up notes.
+        total = price(s, 3000, 2) * 4 + price(w, 98_584 // GEN["bound"]["charsPerToken"] + 3 * s["maxTokens"], 0)
+        self.assertLess(total, GEN["budget"]["perRunCapUsd"])
+
+    def test_config_leaves_each_category_a_search_within_the_run_limit(self):
+        for limit in (GEN["calls"]["search"]["maxUses"], 9):
+            gen = copy.deepcopy(GEN)
+            gen["calls"]["search"]["maxUses"] = limit
+            for made in range(gen["calls"]["search"]["minSearches"]):
+                with self.subTest(limit=limit, made=made):
+                    uses = generate.top_up_uses(gen, made)
+                    self.assertGreaterEqual(uses, 1)
+                    self.assertLessEqual(made + uses * len(TIER2), limit)
+        # A limit of 0 stays 0: it never turns into the full limit.
+        self.assertEqual(generate.build_search_request(GEN, SOURCES, TODAY, "alerta", 0)["tools"][0]["max_uses"], 0)
+
+    def test_failed_searches_are_counted_with_known_codes_only(self):
+        def failed(code: str) -> NS:
+            return NS(type="web_search_tool_result", content=NS(type="web_search_tool_result_error", error_code=code))
+
+        first = self.search_ok(searches=2)
+        first.content[:0] = [failed("max_uses_exceeded"), failed(f"{MARKER} | x")]
+        extra = self.top_up("diretriz")
+        extra.content.insert(0, failed("unavailable"))
+        code, _ = self.run_gen([first, extra, self.top_up("alerta"), self.top_up("noticia"),
+                                msg(output(good_items()))])
+        self.assertEqual(code, 0)
+        self.assertIn("| Failed searches | 3 (max_uses_exceeded, unavailable, unknown) |", self.summary())
+        self.run_gen([self.search_ok(), msg(output(good_items()))])
+        self.assertIn("| Failed searches | 0 |", self.summary())
+
+    def test_no_model_text_in_logs_and_reports(self):
+        import contextlib
+        import io
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code, _ = self.run_gen([self.search_ok(searches=2), self.top_up("diretriz"),
+                                    self.top_up("alerta", stop="max_tokens"), self.api_error(),
+                                    msg(output(good_items()))])
+        self.assertEqual(code, 0)
+        for name in ("metrics.json", "summary.md", "pr-body.md", "selection.json", "search_results.json"):
+            self.assertNotIn(MARKER, (self.out / name).read_text(), name)
+        self.assertNotIn(MARKER, buf.getvalue())
+        self.assertNotIn("search_notes.txt", self.files())
 
 
 class BudgetTest(RunCase):
@@ -643,7 +877,7 @@ class NoModelTextTest(RunCase):
         summary = self.dir / "summary.txt"
         os.environ["GITHUB_STEP_SUMMARY"] = str(summary)
         try:
-            self.run_gen([self.search_ok(searches=0)])
+            self.run_gen([msg("  ", searches=3)])
         finally:
             del os.environ["GITHUB_STEP_SUMMARY"]
         self.assertIn("stopped", summary.read_text())

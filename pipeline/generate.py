@@ -6,8 +6,10 @@ Reviewed from the F0-08 trial (`spikes/F0-08/trial.py`). One run:
    one stops the run) and the tier 1 candidates of `pipeline/collect.py`;
 2. call A, search: the search model with the web search tool, restricted to the
    ADR-001 tier 2 domains (`src/config/sources.json`), returns plain-text notes.
-   No billed search, an empty answer or a stop other than `end_turn` ends the
-   run before call B;
+   An empty answer or a stop other than `end_turn` ends the run before call B.
+   Below `minSearches` billed searches, `top_up` sends one more search request per
+   category (PDL-252); one that still has no search is named in the summary, and a
+   run with no notes from a billed search ends before call B;
 3. call B, write: the write model, no tools, returns structured output only
    (JSON schema). The candidates and call A's notes go in as escaped JSON data;
    only call A caches its prompt, since its search loop re-reads it;
@@ -72,6 +74,9 @@ PROMPTS = ROOT / "pipeline/prompts"
 OUT = ROOT / "pipeline/out"
 TIER2_CATEGORIES = {"diretriz": "guidelines", "alerta": "safety alerts", "noticia": "news"}
 CATEGORY_NAMES = {"artigo": "journal articles", **TIER2_CATEGORIES}
+# The API's codes for a failed search; any other text is reported as "unknown".
+SEARCH_ERRORS = {"too_many_requests", "invalid_tool_input", "max_uses_exceeded", "query_too_long",
+                 "request_too_large", "unavailable"}
 
 EXIT_OK, EXIT_SETUP, EXIT_NO_EDITION, EXIT_SEARCH, EXIT_BUDGET, EXIT_API = 0, 1, 2, 3, 4, 5
 
@@ -100,10 +105,19 @@ def _windows(gen: dict) -> dict[str, int]:
     return w
 
 
-def search_prompt(gen: dict) -> str:
+def _list(words: list[str]) -> str:
+    return " and ".join(filter(None, [", ".join(words[:-1]), words[-1]]))
+
+
+def search_prompt(gen: dict, only: str | None = None, max_uses: int | None = None) -> str:
+    """Call A's prompt; with `only`, the top-up request's: that category alone, in at most `max_uses` searches."""
     w = _windows(gen)
-    lines = [f"- {name} ({cat}): published in the last {w[cat]} days;" for cat, name in TIER2_CATEGORIES.items()]
-    return _template("search.md").substitute(max_searches=gen["calls"]["search"]["maxUses"], windows="\n".join(lines))
+    cats = {only: TIER2_CATEGORIES[only]} if only else TIER2_CATEGORIES
+    lines = [f"- {name} ({cat}): published in the last {w[cat]} days;" for cat, name in cats.items()]
+    each = [f"{'one' if i else 'at least one search'} for {name}" for i, name in enumerate(cats.values())]
+    return _template("search.md").substitute(
+        subjects=_list(list(cats.values())), searches=_list(each), headings=", ".join(f"`{c}`" for c in cats),
+        max_searches=gen["calls"]["search"]["maxUses"] if max_uses is None else max_uses, windows="\n".join(lines))
 
 
 def write_prompt(gen: dict, posts: dict) -> str:
@@ -124,19 +138,21 @@ def data_json(value: Any) -> str:
     return text.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def search_tool(gen: dict, sources: dict) -> dict:
-    return {"type": gen["searchTool"], "name": "web_search", "max_uses": gen["calls"]["search"]["maxUses"],
+def search_tool(gen: dict, sources: dict, max_uses: int | None = None) -> dict:
+    return {"type": gen["searchTool"], "name": "web_search",
+            "max_uses": gen["calls"]["search"]["maxUses"] if max_uses is None else max_uses,
             "allowed_domains": [e["domain"] for e in sources["tier2"]]}
 
 
-def build_search_request(gen: dict, sources: dict, today: dt.date) -> dict:
+def build_search_request(gen: dict, sources: dict, today: dt.date, only: str | None = None,
+                         max_uses: int | None = None) -> dict:
     c = gen["calls"]["search"]
     return {
         "model": c["model"],
         "max_tokens": c["maxTokens"],
-        "system": search_prompt(gen),
+        "system": search_prompt(gen, only, max_uses),
         "messages": [{"role": "user", "content": f"Today is {today.isoformat()}. Search now."}],
-        "tools": [search_tool(gen, sources)],
+        "tools": [search_tool(gen, sources, max_uses)],
         "output_config": {"effort": c["effort"]},
         "cache_control": {"type": "ephemeral"},
     }
@@ -200,8 +216,21 @@ def search_results(content: list) -> tuple[list[dict], list[str]]:
         if isinstance(b.content, list):
             found += [{"url": r.url, "title": r.title, "page_age": getattr(r, "page_age", None)} for r in b.content]
         else:
-            errors.append(str(getattr(b.content, "error_code", "unknown")))
+            code = getattr(b.content, "error_code", None)
+            errors.append(code if code in SEARCH_ERRORS else "unknown")
     return found, errors
+
+
+def request_bound(gen: dict, req: dict, added_tokens: int = 0) -> float:
+    """The request's worst case, with room for `added_tokens` more input tokens."""
+    tool_uses = req["tools"][0]["max_uses"] if req.get("tools") else 0
+    return bd.worst_case_usd(gen["prices"], gen["bound"], req["model"],
+                             request_chars(req) // gen["bound"]["charsPerToken"] + added_tokens,
+                             req["max_tokens"], tool_uses)
+
+
+def is_api_error(e: Exception) -> bool:
+    return type(e).__module__.split(".")[0] in ("anthropic", "httpx2", "httpcore2")
 
 
 def run_request(client, req: dict, budget: bd.RunBudget, gen: dict, label: str, max_continuations: int) -> tuple[list, Any]:
@@ -217,11 +246,9 @@ def run_request(client, req: dict, budget: bd.RunBudget, gen: dict, label: str, 
     messages = list(req["messages"])
     content: list = []
     msg = None
-    tool_uses = req["tools"][0]["max_uses"] if req.get("tools") else 0
     for turn in range(1 + max_continuations):
         r = dict(req, messages=messages)
-        bound = bd.worst_case_usd(gen["prices"], gen["bound"], r["model"],
-                                  request_chars(r) // gen["bound"]["charsPerToken"], r["max_tokens"], tool_uses)
+        bound = request_bound(gen, r)
         budget.reserve(bound, f"{label} turn {turn}")
         try:
             with client.messages.stream(**r) as stream:
@@ -241,6 +268,58 @@ def run_request(client, req: dict, budget: bd.RunBudget, gen: dict, label: str, 
     return content, msg
 
 
+def top_up_uses(gen: dict, searches: int) -> int:
+    """`max_uses` of each top-up request, so that the whole run stays within the search call's `maxUses`."""
+    return (gen["calls"]["search"]["maxUses"] - searches) // len(TIER2_CATEGORIES)
+
+
+def top_up(client, gen: dict, sources: dict, today: dt.date, budget: bd.RunBudget, searches: int,
+           write_request) -> tuple[str, list[dict], list[str], dict[str, str]]:
+    """One fresh search request per category, after a search call that made only `searches` (PDL-252).
+
+    All categories run: the count does not say which one was skipped. Returns the covered categories' notes and
+    results, the failed searches' codes, and each category's outcome. A category is covered when its request ended
+    with `end_turn`, notes and a billed search, even if nothing was in its window; any other outcome starts with
+    "fell short" and never ends the run. A request goes out only if the write call (`write_request(notes, found)`)
+    still fits under the cap after it, with room for one more answer of `maxTokens`. There is no second try and no
+    continuation. A timeout ends the top-up, since another one could use up the job's time limit.
+    """
+    notes, found, failed, outcome = "", [], [], {}
+    timed_out = False
+    for cat in TIER2_CATEGORIES:
+        if timed_out:
+            outcome[cat] = "fell short, not sent after a timeout"
+            continue
+        label = f"search top-up {cat}"
+        req = build_search_request(gen, sources, today, cat, top_up_uses(gen, searches))
+        write_bound = request_bound(gen, write_request(notes, found), req["max_tokens"])
+        try:
+            budget.reserve(request_bound(gen, req) + write_bound, f"{label} and the write call")
+            content, msg = run_request(client, req, budget, gen, label, 0)
+        except bd.BudgetExceeded:
+            outcome[cat] = "fell short, not sent, no room under the per-run cap"
+            continue
+        except Exception as e:  # noqa: BLE001 - only an API error is a category lost; anything else ends the run
+            if not is_api_error(e):
+                raise
+            outcome[cat] = "fell short, API error"
+            timed_out = "Timeout" in type(e).__name__
+            continue
+        results, errors = search_results(content)
+        failed += errors
+        text, made = final_text(content), budget.turns[-1]["web_search_requests"]
+        if not made:
+            outcome[cat] = "fell short, no search made"
+        elif msg.stop_reason != "end_turn":
+            outcome[cat] = f"fell short, stopped with {msg.stop_reason}"
+        elif not text.strip():
+            outcome[cat] = "fell short, no notes"
+        else:
+            outcome[cat] = f"{made} search(es)"
+            notes, found = f"{notes}\n\n{text}".strip(), found + results
+    return notes, found, failed, outcome
+
+
 def missing_headings(notes: str) -> list[str]:
     heads = {line.strip().strip("#*:_ ").lower() for line in notes.splitlines()}
     return [c for c in TIER2_CATEGORIES if c not in heads]
@@ -251,6 +330,18 @@ def missing_headings(notes: str) -> list[str]:
 
 def _money(v: float | None) -> str:
     return "—" if v is None else f"US${v:.4f}"
+
+
+def _top_up_row(outcome: dict[str, str] | None) -> str:
+    if outcome is None:
+        return "—"  # the run stopped before this was decided, or inside the top-up
+    return "; ".join(f"{cat}: {text}" for cat, text in outcome.items()) or "not needed"
+
+
+def _failed_searches_row(codes: list[str] | None) -> str:
+    if not codes:
+        return "—" if codes is None else "0"
+    return f"{len(codes)} ({', '.join(sorted(set(codes)))})"
 
 
 def report(metrics: dict) -> str:
@@ -271,6 +362,8 @@ def report(metrics: dict) -> str:
               f"| Cache write tokens | {u['cache_creation_input_tokens']} |",
               f"| Cache read tokens | {u['cache_read_input_tokens']} |",
               f"| Searches | {u['web_search_requests']} |",
+              f"| Search top-up | {_top_up_row(metrics['search_top_up'])} |",
+              f"| Failed searches | {_failed_searches_row(metrics['failed_searches'])} |",
               f"| Estimated cost per run | {_money(metrics['run_cost_usd'])} |",
               f"| Estimated cost per accepted edition | {_money(metrics['cost_per_accepted_edition_usd'])} |",
               f"| Per-run cap | {_money(metrics['cap_usd'])} |",
@@ -375,8 +468,10 @@ def run(args, client=None, links=None) -> int:
                      "models": {k: gen["calls"][k]["model"] for k in gen["calls"]},
                      "efforts": {k: gen["calls"][k]["effort"] for k in gen["calls"]},
                      "cap_usd": budget.cap, "prices_checked": gen["prices"]["checkedOn"],
-                     "candidates": 0, "search_results": 0, "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
-                     "topic_notes": [], "subject_notes": [], "brazil_placed": 0, "brazil_notes": [], "opening_rebuilt": False,
+                     "candidates": 0, "search_results": 0, "search_top_up": None, "failed_searches": None,
+                     "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
+                     "topic_notes": [], "subject_notes": [], "brazil_placed": 0, "brazil_notes": [],
+                     "opening_rebuilt": False,
                      "edition_dropped": None}
     code = EXIT_OK
     started = time.monotonic()
@@ -405,28 +500,54 @@ def run(args, client=None, links=None) -> int:
         s = gen["calls"]["search"]
         content, msg = run_request(client, build_search_request(gen, sources, today), budget, gen, "search",
                                    s["maxContinuations"])
-        found, errors = search_results(content)
-        metrics["search_results"] = len(found)
-        (out / "search_results.json").write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
+        found, failed = search_results(content)
         notes = final_text(msg.content)
-        if args.keep_notes:
-            (out / "search_notes.txt").write_text(notes, encoding="utf-8")
-        searches = sum(t["web_search_requests"] for t in budget.turns if t["call"] == "search")
+        metrics["failed_searches"] = failed
+
+        def keep_search() -> None:
+            metrics["search_results"] = len(found)
+            (out / "search_results.json").write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
+            if args.keep_notes:
+                (out / "search_notes.txt").write_text(notes, encoding="utf-8")
+
+        keep_search()
+        searches = sum(t["web_search_requests"] for t in budget.turns)
         if msg.stop_reason != "end_turn" or not notes.strip():
             raise RunStopped(EXIT_SEARCH, f"search call ended with stop_reason={msg.stop_reason} and "
                                           f"{len(notes)} characters of notes; write call not made")
-        if searches == 0:
-            raise RunStopped(EXIT_SEARCH, f"search call made no billed search (tool errors: {len(errors)}); "
-                                          "write call not made")
-        if searches < s["minSearches"]:
-            warnings.append(f"{searches} billed search(es), fewer than the {s['minSearches']} the prompt asks for "
-                            "(one per category)")
+
+        def write_request(notes: str, found: list[dict]) -> dict:
+            return build_write_request(gen, posts, candidates, notes, today, found)
+
+        if searches >= s["minSearches"]:
+            metrics["search_top_up"] = {}
+        else:
+            if searches == 0:  # notes that no search supports
+                notes, found = "", []
+            first = notes, found
+            more, more_found, more_failed, outcome = top_up(
+                client, gen, sources, today, budget, searches,
+                lambda n, f: write_request(f"{first[0]}\n\n{n}", first[1] + f))
+            failed += more_failed
+            notes, found = f"{notes}\n\n{more}".strip(), found + more_found
+            if more and first[0]:
+                try:
+                    budget.reserve(request_bound(gen, write_request(notes, found)), "write call with the top-up")
+                except bd.BudgetExceeded:
+                    notes, found = first
+                    outcome = {c: o if o.startswith("fell short") else
+                               "fell short, notes left out, no room under the per-run cap" for c, o in outcome.items()}
+            metrics["search_top_up"] = outcome
+            keep_search()
+            if short := [c for c, o in outcome.items() if o.startswith("fell short")]:
+                warnings.append(f"{searches} billed search(es) in the search call, and the top-up fell short for: "
+                                f"{', '.join(short)}")
+            if not notes:
+                raise RunStopped(EXIT_SEARCH, "no notes from a billed search, top-up included; write call not made")
         if missing := missing_headings(notes):
             warnings.append(f"search notes have no heading for: {', '.join(missing)}")
 
-        w = gen["calls"]["write"]
-        _, msg = run_request(client, build_write_request(gen, posts, candidates, notes, today, found), budget,
-                             gen, "write", 0)
+        _, msg = run_request(client, write_request(notes, found), budget, gen, "write", 0)
         if msg.stop_reason != "end_turn":
             raise RunStopped(EXIT_NO_EDITION, f"write call ended with stop_reason={msg.stop_reason}; no edition")
         try:
@@ -450,7 +571,7 @@ def run(args, client=None, links=None) -> int:
         code, metrics["outcome"] = EXIT_BUDGET, f"stopped at the per-run cap: {e}"
         warnings.append("per-run cap reached; no edition and no PR")
     except Exception as e:  # noqa: BLE001 - the run ends without an edition and without printing e's text
-        if type(e).__module__.split(".")[0] in ("anthropic", "httpx2", "httpcore2"):
+        if is_api_error(e):
             status = getattr(e, "status_code", None)
             rid = getattr(getattr(e, "response", None), "headers", {}).get("request-id") if status else None
             code, metrics["outcome"] = EXIT_API, f"stopped: API error {type(e).__name__} status={status} request_id={rid}"
@@ -485,7 +606,8 @@ def run(args, client=None, links=None) -> int:
 class ReplayClient:
     """Answers each request in order from recorded replies (`--replies DIR`): no network, no cost.
 
-    DIR holds search.json and write.json, each {"stop_reason", "text", "usage", "results"?}.
+    DIR holds search.json and write.json, each {"stop_reason", "text", "usage", "results"?}. search.json needs at
+    least `minSearches` searches: there is no reply for the top-up requests.
     """
 
     def __init__(self, folder: Path):
