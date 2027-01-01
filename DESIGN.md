@@ -157,7 +157,7 @@ Three buttons on one pill track, at the right of the wordmark: light, system, da
 
 ### Search (`Busca.astro`, `src/lib/busca-caixa.ts`)
 
-A magnifier in the cover's text colour, 44 px, at the left of the theme switch on every page. It opens a bar near the top of the screen (40rem at most, 12 px from the edges on a phone) that drops in while the page behind fades under a violet-black veil at 60% (200 ms, off under reduced motion). The field has the focus, and the ring goes around the whole bar. Under it: the number of items, then rows of badge, title, date and source; with nothing to list, links to the four categories. Esc, the X or a tap on the veil closes it. The icon is a link to `/busca/`: without JavaScript that page shows the category filter, and from a calculator it opens with the bar. Below 22.4rem the wordmark shrinks so it, the icon and the theme switch stay on one line. Not printed.
+A magnifier in the cover's text colour, 44 px, at the left of the theme switch on every page. It opens a bar near the top of the screen (40rem at most, 12 px from the edges on a phone) that drops in while the page behind fades under a violet-black veil at 60% (200 ms, off under reduced motion). The field has the focus, and the ring goes around the whole bar. Under it: the number of items, then rows of badge, title, date and source; with nothing to list, links to the four categories. Esc, the X or a tap on the veil closes it. The icon is a link to `/busca/`: without JavaScript that page shows the category filter, and from a calculator or the 404 page it opens with the bar. Below 22.4rem the wordmark shrinks so it, the icon and the theme switch stay on one line. Not printed.
 
 ### Share icons (`src/markdown/share-buttons.ts`)
 

@@ -61,14 +61,14 @@ const fake = (...editions) => ({
 const answer = (value) => (route) => route.fulfill({ contentType: "application/json", body: typeof value === "string" ? value : JSON.stringify(value) });
 
 describe("search popup", () => {
-  test("every page has the icon; a calculator page has no popup and no search script", () => {
+  test("every page has the icon; a calculator page and the 404 page have no popup and no search script", () => {
     for (const dir of [prod, site]) {
       for (const f of pagesOf(dir)) {
         const html = readFileSync(join(dir, f), "utf8");
-        const calc = f.includes("calculadoras/");
+        const plain = f.includes("calculadoras/") || f === "404.html";
         assert.equal(html.split('class="lupa" href="/busca/"').length, 2, f);
-        assert.equal(html.includes("<dialog"), !calc, f);
-        assert.equal(scriptsOf(html).filter(([attrs]) => attrs.includes("Busca.astro")).length, calc ? 0 : 1, f);
+        assert.equal(html.includes("<dialog"), !plain, f);
+        assert.equal(scriptsOf(html).filter(([attrs]) => attrs.includes("Busca.astro")).length, plain ? 0 : 1, f);
       }
     }
   });
@@ -367,6 +367,42 @@ describe("search popup", () => {
     assert.deepEqual(errors, []);
     await context.close();
   });
+
+  // Cloudflare sends a missing address the policy of its path, and /calculadoras/ has no page of its own (PDL-229).
+  for (const [path, connects] of [["/naoexiste/", true], ["/calculadoras/naoexiste/", false], ["/calculadoras/", false]]) {
+    test(`from the missing page ${path} the icon opens a search that works`, async () => {
+      const { context, page, errors, requests } = await open("/");
+      errors.length = 0;
+      const response = await page.goto(origin + path);
+      assert.equal(response.status(), 404);
+      assert.equal(
+        response.headers()["content-security-policy"],
+        connects
+          ? "script-src 'self'; script-src-attr 'none'; connect-src 'self'"
+          : "script-src 'self'; script-src-attr 'none'; connect-src 'none'; form-action 'none'",
+      );
+      assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "Página não encontrada");
+      // The browser's own line about the 404, and nothing else.
+      assert.deepEqual(errors.splice(0).filter((e) => !/status of 404/.test(e)), []);
+
+      await icon(page).click();
+      await page.waitForURL(`${origin}/busca/`);
+      await field(page).waitFor();
+      assert.ok(await field(page).evaluate((i) => i === document.activeElement));
+      await page.keyboard.type("hemoglobina");
+      await saw(page, "1 item encontrado.");
+      assert.deepEqual(errors, []);
+      for (const r of requests) assert.doesNotMatch(decodeURIComponent(r.url) + JSON.stringify(r.headers) + r.body, /hemoglobina/i);
+
+      await page.goBack();
+      assert.equal(page.url(), origin + path);
+      assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "Página não encontrada");
+      // The policy is in force: this address may connect, or may not.
+      const reached = await page.evaluate((u) => fetch(u).then((r) => r.ok, () => false), INDEX);
+      assert.equal(reached, connects);
+      await context.close();
+    });
+  }
 
   test("without JavaScript the icon leads to the category links, and no field shows", async () => {
     const { context, page } = await open("/", { javaScriptEnabled: false });

@@ -27,6 +27,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-23: an item's subjects show beside its category badge on the edition page only, as plain text, because the site's pills are links. They become links with the subject pages (PDL-181).
 - 2026-12-26, Filipe: the search is a small script of our own, not Pagefind. On 62 items it is 2.5 kB gzip plus a 16 kB index, under today's CSP. Pagefind 1.6.0 has an 85 kB engine that needs `'wasm-unsafe-eval'`, and it fetches a file per result, which tells the host what a search found. The price is that a misspelled word finds nothing (PDL-93).
 - 2026-12-26, Filipe: the search opens from a magnifier in the header, as a bar over the faded page. It does not look into reader comments. A calculator page's policy allows no connection, so there the icon leads to `/busca/` (PDL-93).
+- 2027-01-01, Filipe: on the 404 page too the magnifier links to `/busca/`. Cloudflare sends that one page with the policy of the missing address, and under `/calculadoras/` the popup could never load its index. The popup is gone from every missing page, so that no script has to copy the path rule of `_headers` (PDL-229).
 
 ## User feedback
 
