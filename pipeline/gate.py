@@ -19,8 +19,10 @@ on the PR (`scripts/check_content.py`).
   alert or news item carries no number except dates (D3); its `titulo` may also
   carry a number of the source's own title, the raw title of the search result
   that grounding matched (PDL-153). In that title a date gives only its year
-  ("30/11/2026" does not ground "30 casos"). Digits glued to a letter or to
-  "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a number (Filipe's
+  ("30/11/2026" does not ground "30 casos"). That `titulo` may also carry the year
+  that ends the item's own address after the word "atualizacao"
+  ("...-atualizacao-2026/"), written as those four digits (PDL-236). Digits glued
+  to a letter or to "letter-" (COVID-19, H5N1, IL-6) are part of a name, not a number (Filipe's
   decision of 2026-11-29). A shortened year range in an article's source
   ("2000-21", "2000–21", "2000/21") also gives its end year, 2021, when
   the first year is from 1900 to the run's year and the two digits give a
@@ -32,6 +34,8 @@ on the PR (`scripts/check_content.py`).
   alert or news item drops it (D8, amended in F0-11). An attributed dose still
   goes through the number check.
 - Names and terms: `authorship_check.scan_text` (F1-06) on every published field.
+- List pages (tier 2, PDL-220): an address that is a source's home page, or whose last path segment
+  is on `listPages.names` of `src/config/content-gate.json`. It reads the address only, never the page.
 - Raw HTML: a `<` that could open a tag, a comment or a declaration.
 
 Every reason names the check and the field, never the text that failed it.
@@ -43,9 +47,11 @@ import json
 import re
 import sys
 import unicodedata
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Collection, Iterable, Mapping
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -104,6 +110,8 @@ SOURCE_DATE = re.compile(
 )
 YEAR_AFTER = re.compile(rf"\b(?:em|de|desde|até|ate)\s+([0-9]{{4}})(?![0-9]){_STOP}", re.IGNORECASE)
 FIRST_YEAR = 2000
+# The year an update's address ends in (PDL-236): the last thing in the path, right after the whole word.
+URL_YEAR = re.compile(r"[/-]atualizacao-([0-9]{4})/?\Z")
 # A four-digit year, a hyphen, en dash or slash, and two digits; not part of a longer number, a name
 # or a date ("2001-11-30", "2003/04/15", "15/2000-21"). A year and month alone ("2005-12", "2000/12")
 # still read as a range: an abstract rarely writes a month that way, and "2005/06" is a season.
@@ -217,11 +225,23 @@ def title_numbers(title: str) -> set[str]:
     return set().union(*numbers(bare))
 
 
-def title_ungrounded(titulo: str, source_titles: Collection[str], max_year: int) -> int:
-    """How many numbers of a tier 2 `titulo`, dates aside, are not in the source's title. Source titles
-    that normalize alike ("1,5" and "1 5") must all have the number."""
+def url_year(url: str, max_year: int) -> str | None:
+    """The year of the document in an address that ends in "atualizacao-<year>", or None."""
+    try:
+        m = URL_YEAR.search(urlsplit(url).path)
+    except ValueError:  # a malformed address (CI reads hand-edited ones)
+        return None
+    return m.group(1) if m and FIRST_YEAR <= int(m.group(1)) <= max_year else None
+
+
+def title_ungrounded(titulo: str, source_titles: Collection[str], max_year: int, url: str = "") -> int:
+    """How many numbers of a tier 2 `titulo`, dates aside, are neither in the source's title nor the year
+    its address (`url`, which grounding matched) ends in. Source titles that normalize alike ("1,5" and
+    "1 5") must all have the number. The year counts only as four plain digits: "2.026" is a quantity."""
     known = set.intersection(*map(title_numbers, source_titles)) if source_titles else set()
-    return sum(1 for r in numbers(without_dates(titulo, max_year)) if not r & known)
+    year = url_year(url, max_year)
+    return sum(1 for m in NUMBER.finditer(normalized(without_dates(titulo, max_year))) if m.group(0) != year
+               for r in _token_numbers(m.group(0)) if not r & known)
 
 
 # ---------------------------------------------------------------- doses
@@ -253,6 +273,8 @@ class Gate:
     attribution: re.Pattern[str]
     rules: ac.Rules
     max_year: int
+    list_names: frozenset[str]
+    home_languages: frozenset[str]
 
     @classmethod
     def load(cls, max_year: int, rules: ac.Rules | None = None,
@@ -261,7 +283,8 @@ class Gate:
         when they are missing), unless `rules` is given."""
         cfg = json.loads(CONTENT_GATE.read_text(encoding="utf-8"))
         return cls(load_dose(), attribution_pattern(cfg["attribution"]),
-                   rules if rules is not None else ac.load_rules(environ), max_year)
+                   rules if rules is not None else ac.load_rules(environ), max_year,
+                   frozenset(cfg["listPages"]["names"]), frozenset(cfg["listPages"]["languages"]))
 
     def has_dose(self, text: str) -> bool:
         return bool(self.dose.search(normalized(text)))
@@ -276,6 +299,18 @@ class Gate:
     def url_reason(self, url: str) -> str | None:
         """The names check on a URL alone, before the URL is logged."""
         return self._names("url", url)
+
+    def is_list_page(self, url: str, sources: Mapping) -> bool:
+        """Whether an allowed tier 2 URL is a source's home page or a known list page (PDL-220)."""
+        parts = urllib.parse.urlsplit(url)
+        path = [s for s in urllib.parse.unquote(parts.path).lower().split("/") if s]
+        if path and path[-1] in self.list_names:
+            return True
+        roots = [e["domain"].split("/")[1:] for e in sources["tier2"] if e.get("host") == parts.hostname]
+        root = next((r for r in roots if r == path[:len(r)]), [])
+        rest = path[len(root):]
+        # SBP serves its documents at /?acervo_download=1&post_id=...: a query is never a home page.
+        return not parts.query and (not rest or (len(rest) == 1 and rest[0] in self.home_languages))
 
     def content_reason(self, item: Mapping[str, str], source: str | None,
                        source_titles: Collection[str] | None) -> str | None:
@@ -301,7 +336,8 @@ class Gate:
             if tier1 and source is not None and (n := ungrounded(item[f], source, self.max_year)):
                 return f"{n} number(s) in {f} not in the abstract"
             if not tier1 and f == "titulo":
-                if source_titles is not None and (n := title_ungrounded(item[f], source_titles, self.max_year)):
+                if source_titles is not None and (
+                        n := title_ungrounded(item[f], source_titles, self.max_year, item["url"])):
                     return f"{n} number(s) in {f} neither a date nor in the source title"
             elif not tier1 and (n := non_date_numbers(item[f], self.max_year)):
                 return f"{n} number(s) other than a date in {f}"

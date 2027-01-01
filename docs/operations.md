@@ -386,7 +386,7 @@ The money and review questions only measure interest: the answers are anonymous,
 
 For a small error (a typo, a wrong source name, a broken sentence):
 
-1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand.
+1. Edit the text on a new branch and open a PR. The `content` job checks the changed edition again: links, and every number against the article's abstract fetched from PubMed. It does not check a number in the title of a guideline, alert or news item (it prints a note): compare that one with the source's title by hand. The exception is the year the item's address ends in (`…-atualizacao-2026/`), which the job does check.
 2. Unless it is only a typo, record the correction in the same edit, in the edition's frontmatter:
 
    ```yaml
