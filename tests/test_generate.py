@@ -458,6 +458,8 @@ class SearchTopUpTest(RunCase):
                     uses = generate.top_up_uses(gen, made)
                     self.assertGreaterEqual(uses, 1)
                     self.assertLessEqual(made + uses * len(TIER2), limit)
+        # A limit of 0 stays 0: it never turns into the full limit.
+        self.assertEqual(generate.build_search_request(GEN, SOURCES, TODAY, "alerta", 0)["tools"][0]["max_uses"], 0)
 
     def test_failed_searches_are_counted_with_known_codes_only(self):
         def failed(code: str) -> NS:

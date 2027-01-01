@@ -117,7 +117,7 @@ def search_prompt(gen: dict, only: str | None = None, max_uses: int | None = Non
     each = [f"{'one' if i else 'at least one search'} for {name}" for i, name in enumerate(cats.values())]
     return _template("search.md").substitute(
         subjects=_list(list(cats.values())), searches=_list(each), headings=", ".join(f"`{c}`" for c in cats),
-        max_searches=max_uses or gen["calls"]["search"]["maxUses"], windows="\n".join(lines))
+        max_searches=gen["calls"]["search"]["maxUses"] if max_uses is None else max_uses, windows="\n".join(lines))
 
 
 def write_prompt(gen: dict, posts: dict) -> str:
@@ -138,7 +138,8 @@ def data_json(value: Any) -> str:
 
 
 def search_tool(gen: dict, sources: dict, max_uses: int | None = None) -> dict:
-    return {"type": gen["searchTool"], "name": "web_search", "max_uses": max_uses or gen["calls"]["search"]["maxUses"],
+    return {"type": gen["searchTool"], "name": "web_search",
+            "max_uses": gen["calls"]["search"]["maxUses"] if max_uses is None else max_uses,
             "allowed_domains": [e["domain"] for e in sources["tier2"]]}
 
 
