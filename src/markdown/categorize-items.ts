@@ -7,7 +7,8 @@
 // section its class. A heading that matches no item, or an item whose
 // `categoria` is not one of the four, gets no badge: the raw value never
 // reaches a class or a label. The item's subjects (PDL-180) come after the badge,
-// by the name the list gives them; a value outside the list is left out.
+// by the name the list gives them, each linking its page (PDL-181); a value
+// outside the list is left out.
 // Inside an item, a paragraph whose every line opens with a bold label (the
 // generator's "Por que importa:", "O que foi feito:", "Resultado:",
 // "Limitações:") becomes a list, one field per bullet.
@@ -20,7 +21,8 @@
 // each source to its item. Runs before markDoses, so heading text is compared
 // before the dose mark is added. Local types only: the project imports
 // nothing from satteri itself.
-import { CATEGORIAS, categoriaValida, itemId, normalizarTitulo, type ItemCorpo } from "../lib/categorias.ts";
+import { enderecoAssunto } from "../lib/assuntos.ts";
+import { CATEGORIAS, categoriaValida,itemId, normalizarTitulo, type ItemCorpo } from "../lib/categorias.ts";
 import { formatarData, linkSeguro } from "../lib/format.ts";
 
 export interface HastNode {
@@ -60,14 +62,27 @@ function badge(categoria: keyof typeof CATEGORIAS): HastNode {
   ]);
 }
 
-// The item's subjects as names, from the list the site config gives.
-function nomesDosAssuntos(valor: unknown, assuntos: ReadonlyMap<unknown, string>): string[] {
-  if (!Array.isArray(valor)) return [];
-  return [...new Set(valor.flatMap((v: unknown) => assuntos.get(v) ?? []))];
+interface Assunto {
+  id: string;
+  nome: string;
 }
 
-const listaDeAssuntos = (nomes: readonly string[]): HastNode =>
-  el("ul", { className: ["assuntos"], ariaLabel: "Assuntos" }, nomes.map((n) => el("li", {}, [text(n)])));
+// The item's subjects found in the list the site config gives. Only a value that
+// is a key of that list reaches a link.
+function assuntosDoItem(valor: unknown, lista: ReadonlyMap<unknown, string>): Assunto[] {
+  if (!Array.isArray(valor)) return [];
+  return [...new Set<unknown>(valor)].flatMap((v) => {
+    const nome = lista.get(v);
+    return typeof v === "string" && nome ? [{ id: v, nome }] : [];
+  });
+}
+
+const listaDeAssuntos = (assuntos: readonly Assunto[]): HastNode =>
+  el(
+    "ul",
+    { className: ["assuntos"], ariaLabel: "Assuntos" },
+    assuntos.map((a) => el("li", {}, [el("a", { href: enderecoAssunto(a.id) }, [text(a.nome)])])),
+  );
 
 interface Fonte {
   nome: string;
@@ -138,7 +153,7 @@ function itensDoFrontmatter(frontmatter: Record<string, unknown> | undefined, li
     const t = (a as { titulo?: unknown } | null)?.titulo;
     if (typeof t !== "string") return [];
     const categoria = categoriaValida((a as { categoria?: unknown }).categoria);
-    const assuntos = nomesDosAssuntos((a as { assuntos?: unknown }).assuntos, lista);
+    const assuntos = assuntosDoItem((a as { assuntos?: unknown }).assuntos, lista);
     const fonte = fonteDoItem(a as Record<string, unknown>);
     return [{ indice, chave: normalizarTitulo(t), titulo: t, categoria, assuntos, fonte }];
   });

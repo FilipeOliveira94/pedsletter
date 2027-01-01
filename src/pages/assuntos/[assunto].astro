@@ -1,0 +1,46 @@
+---
+import type { GetStaticPaths } from "astro";
+import type { CollectionEntry } from "astro:content";
+import AvisoIA from "../../components/AvisoIA.astro";
+import Filtro from "../../components/Filtro.astro";
+import ListaItens from "../../components/ListaItens.astro";
+import Base from "../../layouts/Base.astro";
+import { assuntos } from "../../config/site";
+import { itensDoAssunto } from "../../lib/assuntos";
+import type { ItemLista } from "../../lib/categorias";
+import { edicoesPublicadas } from "../../lib/edicoes";
+
+// One page per subject of the list (PDL-181), built even with no item so its
+// address is stable. It does not opt in to indexing: noindex, and not in the
+// sitemap.
+export const getStaticPaths = (async () => {
+  const edicoes = await edicoesPublicadas();
+  return [...assuntos].map(([assunto, nome]) => ({
+    params: { assunto },
+    props: { nome, itens: itensDoAssunto(assunto, edicoes) },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  nome: string;
+  itens: ItemLista<CollectionEntry<"posts">>[];
+}
+
+const { nome, itens } = Astro.props;
+const { assunto } = Astro.params;
+---
+
+<Base title={nome}>
+  <div class="abertura" slot="abertura">
+    <h1>{nome}</h1>
+    <p class="olho">
+      {itens.length} {itens.length === 1 ? "item" : "itens"}
+    </p>
+  </div>
+  <AvisoIA />
+  <Filtro assuntos assuntoAtual={assunto} recolhido />
+  {itens.length === 0 ? <p>Nenhum item neste assunto ainda.</p> : <ListaItens itens={itens} />}
+  <p>
+    <a class="voltar" href="/">Voltar para as edições</a>
+  </p>
+</Base>

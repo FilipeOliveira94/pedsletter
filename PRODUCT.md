@@ -39,7 +39,8 @@ A short, scheduled digest in Brazilian Portuguese, written by AI from a fixed so
 - Light and dark themes follow the system setting until the reader picks one in the header; the choice stays in their browser (PDL-173).
 - Reading comfort comes from defaults that scale with the browser's own font size and zoom.
 - Search over the published editions, from the magnifier in every header (PDL-93). It runs in the reader's browser, and what is typed is never sent. Reader comments and withdrawn editions are not searched; a misspelled word finds nothing.
-- Out of scope until later issues: subject pages (PDL-181); calculators and growth charts (phase 5).
+- A page per category and per subject lists its items, linked from the home's filter; an item is also found by its subjects' names in the search (PDL-92, PDL-181).
+- Out of scope until later issues: calculators and growth charts (phase 5).
 
 ## Brand Commitments
 

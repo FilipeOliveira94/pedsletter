@@ -50,10 +50,14 @@ output that:
 - each category page lists its items, newest edition first, with badge, date,
   edition and a link to an anchor that exists; the empty one says so; the home
   and the category pages link each category that has items (PDL-92);
+- each subject of the list has a page with its items in the same way, and the
+  home and the search page link each subject that has items, with its count
+  (PDL-181);
 - "Relacionadas" ends a published edition with the expected editions in order,
   at most three, and is absent when nothing is shared or the edition is
-  withdrawn (PDL-92); each item shows its subjects by name beside its badge and
-  nothing else shows one (PDL-180);
+  withdrawn (PDL-92); each item shows its subjects by name beside its badge,
+  each linking its page, and nothing but these and the filter names one
+  (PDL-180);
 - the calculator page template (PDL-56) on the demo fixture page: the five
   sections in order as static HTML, the example from its cases.json case, the
   reference links with the date consulted, each section closed by default; the
@@ -324,9 +328,48 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
     texts, ok = dose_marks(region(read("edicoes/2026-11-09-resumo"), '<section class="relacionadas"', "</section>"), mark)
     need(texts == ["20 mg/kg/dia", ".5 mg/kg"] and ok, f"edicoes/2026-11-09: Related dose marks {texts}")
 
+    # Subject pages (PDL-181). Nefrologia e urologia is only on the withdrawn edition.
+    listed = {a["id"]: a["nome"] for a in json.loads((ROOT / "src/config/posts.json").read_text(encoding="utf-8"))["assuntos"]}
+    by_subject = {
+        "infectologia": ["2026-11-16-resumo/#Item-1", "2026-11-13-resumo/#Item-1", "2026-11-11-resumo/#Item-1",
+                         "2026-11-06-resumo/"],
+        "pneumologia": ["2026-11-16-resumo/#Item-1"],
+        "emergencia": ["2026-11-16-resumo/#Item-1"],
+        "reumatologia": ["2026-11-04-resumo/#Item-1"],
+    }
+    # As the filter lists them: by name, each with its count.
+    offered = [("emergencia", "1"), ("infectologia", "4"), ("pneumologia", "1"), ("reumatologia", "1")]
+    link = r'href="/assuntos/([\w-]+)/"[^>]*>\s*[^<]*<span[^>]*>(\d+)</span>'
+    for subject, name in listed.items():
+        links = by_subject.get(subject, [])
+        page = read(f"assuntos/{subject}")
+        rows = re.findall(r"<li>(.*?)</li>", region(page, '<ul class="itens-categoria">', "</ul>"), re.S)
+        got = [m.group(1) for r in rows if (m := re.search(r'<h2>\s*<a href="/edicoes/([^"]*)"', r))]
+        need(got == links and len(rows) == len(links), f"assuntos/{subject}: items {got}, expected {links}")
+        for row, item in zip(rows, links):
+            y, m_, d = item[:10].split("-")
+            edition = item.partition("/")[0]
+            need('<span class="cat-rotulo">' in row and f"{d}/{m_}/{y}" in row
+                 and re.search(rf'<a href="/edicoes/{edition}/">\s*Edição de teste', row) is not None,
+                 f"assuntos/{subject}: {item} lacks badge, edition date or edition")
+        need(f"<h1>{name}</h1>" in page, f"assuntos/{subject}: heading")
+        need(("Nenhum item neste assunto ainda." in page) == (not links), f"assuntos/{subject}: empty message wrong")
+        need('<meta name="robots" content="noindex, nofollow">' in page, f"assuntos/{subject}: noindex missing")
+        for notice in avisos["publico"], avisos["curadoriaIA"], avisos["julgamentoClinico"]:
+            need(notice in page, f"assuntos/{subject}: notice missing: {notice!r}")
+        nav = region(page, '<nav class="filtro"', "</nav>")
+        need(re.findall(r'href="/assuntos/([\w-]+)/" aria-current="page"', nav) == ([subject] if links else []),
+             f"assuntos/{subject}: current subject not marked")
+    for rel in ("", "busca"):
+        page = read(rel) if rel else (dist / "index.html").read_text(encoding="utf-8")
+        nav = region(page, '<nav class="filtro"', "</nav>")
+        got = re.findall(link, nav)
+        need(got == offered, f"{rel or 'home'}: subject links {got}, expected {offered}")
+        need(('<details' in nav) == (rel == ""), f"{rel or 'home'}: filter open or closed wrongly")
+
     for path in sorted(dist.rglob("*.html")):
         text = path.read_text(encoding="utf-8")
-        for raw in ("marcador-tag-publicada", "marcador-assunto-fora", "pneumologia"):
+        for raw in ("marcador-tag-publicada", "marcador-assunto-fora"):
             need(raw not in text, f"{path.relative_to(dist)}: shows the raw value {raw!r}")
 
     # Subjects (PDL-180): only beside the badge of their item, by name and in order. 2026-11-09's item has
@@ -338,14 +381,21 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
     for path in sorted(p for p in dist.rglob("*") if p.suffix in (".html", ".xml")):
         rel, text = path.relative_to(dist).as_posix(), path.read_text(encoding="utf-8")
         want = subjects.get(m.group(1), []) if (m := re.fullmatch(r"edicoes/(\d{4}-\d\d-\d\d)-resumo/index\.html", rel)) else []
-        got = [re.findall(r"<li>([^<]*)</li>", u) for u in re.findall(r'</span></span><ul class="assuntos"[^>]*>(.*?)</ul>', text)]
+        found = [re.findall(r'<li><a href="/assuntos/([\w-]+)/">([^<]*)</a></li>', u)
+                 for u in re.findall(r'</span></span><ul class="assuntos"[^>]*>(.*?)</ul>', text)]
+        got = [[n for _, n in f] for f in found]
         need(got == want, f"{rel}: subjects {got}, expected {want}")
+        need(all(listed.get(i) == n for f in found for i, n in f), f"{rel}: a subject links another's page")
+        if rel.startswith("assuntos/"):
+            continue
+        # The filter names subjects too (PDL-181).
+        body = re.sub(r'<nav class="filtro".*?</nav>', "", text, flags=re.S)
         shown = [n for names in want for n in names]
         for name in ("Pneumologia", "Emergência", "Infectologia", "Reumatologia", "Nefrologia e urologia"):
-            need(text.count(name) == shown.count(name), f"{rel}: {name!r} outside the item's header")
+            need(body.count(name) == shown.count(name), f"{rel}: {name!r} outside the item's header")
     sitemap = dist / "sitemap.xml"
-    need(not sitemap.is_file() or "/categorias/" not in sitemap.read_text(encoding="utf-8"),
-         "sitemap: lists a category page")
+    listing = sitemap.read_text(encoding="utf-8") if sitemap.is_file() else ""
+    need("/categorias/" not in listing and "/assuntos/" not in listing, "sitemap: lists a category or subject page")
     return out
 
 
