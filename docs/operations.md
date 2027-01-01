@@ -439,6 +439,26 @@ Two things do not wait for the month's end: a reader's report ("Reader feedback"
 
 The reading of one edition is not a review: the site claims none, and the AI notice stays as it is.
 
+### Checks waiting for a real run
+
+These merged changes were tested offline, and only a scheduled edition can confirm them. In the same sitting, run the two commands below (with `M` and `D` from above, in a clone with `main` pulled) and compare. Delete a row once its evidence is seen; a wrong result opens an issue. Delete this section with its last row.
+
+```sh
+# 3. From each edition PR's text: searches, link notes, and drops for a login or list page
+gh pr list --author app/pedsletter-bot --state all --search "created:$D" --limit 100 --json number,title,body --jq '.[] | "#\(.number) \(.title)", (.body | split("\n")[] | select(test("^\\| Searches |refused the script|redirects to a login page|\\| list page \\|")))'
+# 4. Published guideline, alert and news items: title and address
+awk '/^- titulo:/ {t=$0} /^  url:/ {u=$2} /^  categoria:/ && !/artigo/ {print FILENAME "\n  " t "\n  " u}' src/content/posts/$M-*.md
+```
+
+| Issue | Evidence that closes it | Where |
+| --- | --- | --- |
+| PDL-153 | A title has a number that is not a date, part of a name (GLP-1) or the year its address ends in. The gate lets such a number through only when the source's title has it | Command 4 |
+| PDL-176 | An item dropped with "link: page redirects to a login page", and its address does open a login page when you are signed out | Command 3 |
+| PDL-219 | An edition has an item on `www.fda.gov`, and its PR has the line "www.fda.gov refused the script (block page, not verified)". Open the page: nothing else checked that it exists | Commands 3 and 4 |
+| PDL-220 | In a whole month from 2027-01-04 on, every address opens one alert, guideline, document or news story, never a home, topic or list page, and no run made more than 8 searches. A drop with the reason "list page" is the check working | Commands 3 and 4 |
+| PDL-236 | A title has the year its address ends in after "atualizacao" (`…-atualizacao-2026/`). It shows that such an item is published, not that the search result's title lacked the year: that is only in the run's files | Command 4 |
+| PDL-241 | An edition made after its merge dropped an item, its run has only the jobs `generate` and `publish` (`gh run view <run id>`), and no `gate-drop` issue is newer than the merge (`gh issue list --label gate-drop --state all --limit 1`) | Command 2, then these two |
+
 ## Revoke and replace a key
 
 ### Claude API key
