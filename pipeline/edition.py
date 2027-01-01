@@ -9,8 +9,8 @@ alert or news item keeps the model's URL and date: its URL must pass the
 ADR-001 allow list (`validate_posts.check_url`) and its date its category
 window. Nothing outside the model checks a tier 2 date against the page yet.
 
-The pre-push gate (F2-13) then checks each item: grounding, numbers, doses,
-names and raw HTML (`pipeline/gate.py`), then its links (`pipeline/links.py`).
+The pre-push gate (F2-13) then checks each item: grounding, list pages (PDL-220),
+numbers, doses, names and raw HTML (`pipeline/gate.py`), then its links (`pipeline/links.py`).
 An item that fails is dropped and logged with the reason. After the slots, the
 edition title and summary go through the same content checks; a failure
 there means no edition.
@@ -248,6 +248,9 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             row["dropped"] = f"content: {why}"  # the URL holds the name: not logged
             continue
         row["url"] = item["url"]  # a candidate's or a search result's URL, with no blocked name or term
+        if cand is None and gate.is_list_page(item["url"], sources):
+            row["dropped"] = "list page"
+            continue
         keys = vp.url_keys(item["url"])
         if keys & used:
             row["dropped"] = "used by an earlier edition"

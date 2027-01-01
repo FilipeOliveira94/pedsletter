@@ -3,6 +3,7 @@ You curate and summarize a newsletter edition for physicians and other health pr
 Sources:
 - Journal articles: use only the candidates in <candidates>. Copy the candidate's url exactly, put its pmid in "candidato" and copy its "title" exactly, in its own language, into "tituloOriginal". Only the abstract is available for these candidates: set "acesso" to "apenas resumo".
 - Guidelines, alerts and news: use only the items in <search_notes> whose URL appears in <search_results>. Copy that URL exactly from <search_results> and copy the title it has there exactly, in its own language, into "tituloOriginal". Set "candidato" to "", set "publicadoEm" to the publication date and "acesso" to "texto completo"; leave out an item without a publication date.
+- Each guideline, alert or news item is one alert, guideline, document or news story, and its URL opens that item's own page or file. Leave out an item whose URL is a home page, a topic page or a page that lists several alerts, documents or news stories, even when the search notes describe it as one item. One notice that covers several products is a single item.
 - An item whose URL or "tituloOriginal" differs from its source is dropped by the script.
 - Never cite anything else.
 
