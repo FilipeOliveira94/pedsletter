@@ -103,7 +103,7 @@ class BadQuestionTest(unittest.TestCase):
                    "Como usar mg por quilo na obesidade?"),
         "advice": ("Quando devemos iniciar corticoide?", "Como melhor suspender o antibiótico?", "Que tal suspender o antibiótico?",
                    "Como iniciar e por que não esperar?", "O que temos que mudar na triagem?", "Quando o pediatra devia suspender o antibiótico?",
-                   "Quando é essencial suspender o antibiótico?", "Quando é importante suspender o antibiótico?", "Quando vale a pena suspender o antibiótico?",
+                   "Quando é essencial suspender o antibiótico?", "Quando é importante suspender o antibiótico?", "Quando são fundamentais os exames de controle?", "Quando vale a pena suspender o antibiótico?",
                    "Quando é melhor não usar antibiótico?"),
         "link": ("Como usar [isto](https://x.com)?", "Como usar [isto]: https://x.com?", "Como usar www.x.com?", "Como usar exemplo.com?",
                  "Como falar com a@b.com?", "Como usar https://x.com?", "Como usar [isto](/x)?"),
