@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { markdownToHtml } from "satteri";
-import { buscar, contarLetras, enderecoItem, lerIndice, montarIndice, palavras } from "../src/lib/busca.ts";
+import { buscar, buscarComeco, contarLetras, enderecoItem, lerIndice, montarIndice, palavras } from "../src/lib/busca.ts";
 import { regexDoses } from "../src/lib/dose.ts";
 import { categorizeItems } from "../src/markdown/categorize-items.ts";
 import { readerComments } from "../src/markdown/reader-comments.ts";
@@ -45,7 +45,7 @@ test("the index holds an item's title, source, study type and body words, with i
     edicao("2026-12-01-resumo", [artigo("Vacina em lactentes", { fonte: "Revista Ômega", tipo: "metanálise", categoria: "diretriz" })], "## Vacina em lactentes\n\n**Resultado:** Reduziu a *otite* média."),
   );
   assert.deepEqual({ ...item, palavras: undefined, palavrasTitulo: undefined }, {
-    edicao: "2026-12-01-resumo", data: "01/12/2026", n: 1, categoria: "diretriz", fonte: "Revista Ômega", titulo: "Vacina em lactentes", palavras: undefined, palavrasTitulo: undefined,
+    edicao: "2026-12-01-resumo", data: "01/12/2026", n: 1, categoria: "diretriz", fonte: "Revista Ômega", titulo: "Vacina em lactentes", palavras: undefined, palavrasTitulo: undefined, aviso: AVISO,
   });
   for (const q of ["vacina", "omega", "metanalise", "otite", "reduziu"]) assert.equal(buscar([item], q).length, 1, q);
   assert.equal(enderecoItem(item), "/edicoes/2026-12-01-resumo/#Item-1");
@@ -177,10 +177,82 @@ test("odd queries neither throw nor match everything", () => {
 
 test("letters counted for the minimum are letters and digits only", () => {
   assert.deepEqual(["", " a ", "a-", "ab", "é1", "🙂🙂"].map(contarLetras), [0, 1, 1, 2, 2, 0]);
-  assert.deepEqual(palavras("Recém-nascido: 2,5 kg"), ["recem", "nascido", "2", "5", "kg"]);
+  assert.deepEqual(palavras("Recém-nascido: 2,5 kg"), ["recem", "nascido", "2.5", "kg"]);
 });
 
 test("the search text plugin runs right after the items are cut", () => {
   const config = readFileSync(new URL("../astro.config.mjs", import.meta.url), "utf8");
   assert.match(config, /hastPlugins:\s*\[categorizar,\s*searchText,/);
+});
+
+// ---- Decimals, short words, the last letter, the dose mark (PDL-228) -------
+
+test("a decimal finds only items that hold that number, typed with a comma or a dot", () => {
+  const itens = doTexto("Razão de 0,5 no grupo.", "Foram 0 casos em 5 dias.", "IC de 0.5 a 2,55.", "Peso de 2,5kg.", "Dose de 2.5 mg.", "Valor 12,5 e 0,50.");
+  const achados = (q) => buscar(itens, q).map((i) => i.n);
+  assert.deepEqual(achados("0,5"), [1, 3]);
+  assert.deepEqual(achados("0.5"), [1, 3]);
+  for (const q of ["2,5", "2.5", "2,5mg", "2.5 mg"]) assert.deepEqual(achados(q), q.endsWith("mg") ? [5] : [4, 5], q);
+  assert.deepEqual(achados("5"), [2], "a whole number is not half of a decimal");
+  // A decimal half typed may still become one.
+  assert.deepEqual(achados("2,"), [3, 4, 5]);
+  assert.deepEqual(achados("0."), [1, 2, 3, 6]);
+  assert.equal(buscar(indice(edicao("2026-12-01-resumo", [artigo("Escore 3,5 em lactentes")])), "3.5").length, 1);
+  assert.deepEqual(palavras("Recém-nascido: 2,5 kg"), ["recem", "nascido", "2.5", "kg"]);
+  assert.equal(contarLetras("2,5"), 2);
+});
+
+test("singular and plural of país and of an unstressed -il find the same items", () => {
+  for (const [um, varios] of [["país", "países"], ["difícil", "difíceis"], ["útil", "úteis"], ["fácil", "fáceis"]]) {
+    for (const [texto, consulta] of [[um, varios], [varios, um], [um, um], [varios, varios]]) assert.ok(acha(`O ${texto} aqui.`, consulta), `${consulta} finds ${texto}`);
+  }
+  assert.ok(!acha("O pai chegou.", "países") && !acha("O pai chegou.", "país"));
+});
+
+test("the listed short words match across gender", () => {
+  for (const radical of ["agud", "alt", "baix", "curt", "long", "nov", "rar", "sadi", "mist", "ativ", "médic", "menin"]) {
+    for (const a of ["o", "a", "os", "as"]) {
+      for (const b of ["o", "a", "os", "as"]) assert.ok(acha(`Um ${radical}${a} aqui.`, radical + b), `${radical}${b} finds ${radical}${a}`);
+    }
+  }
+});
+
+test("short words that must not match", () => {
+  for (const [um, outro] of [["caso", "casa"], ["modo", "moda"], ["pele", "pelo"], ["mama", "mamo"], ["tipo", "tipa"], ["rim", "rio"]]) {
+    assert.ok(!acha(`O ${um} aqui.`, outro) && !acha(`O ${outro} aqui.`, um), `${um} / ${outro}`);
+  }
+  for (const [texto, consulta] of [["nove", "novo"], ["novo", "nove"], ["diagnóstico", "dias"], ["dormir", "dores"], ["mesmo", "meses"], ["pai", "pais"], ["altera", "alto"]]) {
+    assert.ok(!acha(`Texto ${texto}.`, consulta), `${consulta} does not find ${texto}`);
+  }
+});
+
+test("a lone last letter that matches nothing is read as the beginning of a word", () => {
+  const itens = doTexto("Choque séptico.", "Vitamina D em falta.", "Vitamina de uso.");
+  assert.equal(buscar(itens, "choque s").length, 0);
+  const comeco = buscarComeco(itens, "choque s");
+  assert.equal(comeco.letra, "s");
+  assert.deepEqual(comeco.itens.map((i) => i.n), [1]);
+  // Typed one letter at a time, something shows at every step.
+  for (const q of ["choque septico", "vitamina d"]) {
+    for (let i = 2; i <= q.length; i++) {
+      const parte = q.slice(0, i);
+      assert.ok(buscar(itens, parte).length || buscarComeco(itens, parte), parte);
+    }
+  }
+  // The letter D is a whole word while an item has it.
+  assert.deepEqual(buscar(itens, "vitamina d").map((i) => i.n), [2]);
+  assert.equal(buscarComeco(itens, "vitamina d"), undefined);
+  // A finished word (a space after it), a letter glued to a number, or nothing either way.
+  for (const q of ["choque s ", "choque 5s", "choque k", "choque", "s choque"]) assert.equal(buscarComeco(itens, q), undefined, JSON.stringify(q));
+});
+
+test("a title copied from a page finds its item, with or without the dose mark", () => {
+  const titulo = "Uso de 5 mg/kg em dose única";
+  const itens = indice(edicao("2026-12-01-resumo", [artigo(titulo)]));
+  // The popup's text has the parentheses; a page draws them with CSS, so a copy of it has none.
+  for (const q of [titulo, itens[0].titulo, `Uso de 5 mg/kg ${AVISO} em dose única`, `Uso de 5 mg/kg (${AVISO.toUpperCase()}) em dose única`]) {
+    assert.equal(buscar(itens, q).length, 1, q);
+  }
+  // Marks do not use up the length a query may have.
+  assert.equal(buscar(itens, `${`(${AVISO}) `.repeat(20)}dose unica`).length, 1);
 });
