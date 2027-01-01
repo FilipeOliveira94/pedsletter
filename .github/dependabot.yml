@@ -19,3 +19,9 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # @astrojs/check (0.9.12, latest) accepts only TypeScript 5 or 6.
+      # Remove when `npm view @astrojs/check peerDependencies` lists ^7,
+      # and take that @astrojs/check version before or with TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
