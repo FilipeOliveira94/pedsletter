@@ -7,7 +7,7 @@
 | Decided | 2026-12-21 (Filipe, comment on #86; plan approved in the PDL-86 thread) |
 | Owner | Filipe (product owner) |
 | Index ID | ADR-007 |
-| Related issues | PDL-86 (#86), PDL-150 (#150), PDL-83 to PDL-85 |
+| Related issues | PDL-86 (#86), PDL-150 (#150), PDL-241 (#241), PDL-83 to PDL-85 |
 | Replaces | The indexing part of [ADR-0002](0002-publishing-without-review-or-indexing.md) |
 | Replaced by | — |
 
@@ -27,7 +27,7 @@ The site is indexed. The switch `indexavel` (`src/config/indexing.json`, exporte
 - **Sobre / Como funciona.** The page says the content is AI-generated with no professional review, what the site is not, where it reads, how corrections and withdrawals work, and that summaries are in their own words with no figures, tables or full text.
 - **Editions only.** The opt-in keeps calculators and any reference page out of the index until their own review.
 - **No dose recommendation.** The §4 rule, the dose marks and the gate's dose screen stay as they are.
-- **Spot check.** Filipe skims each new edition within 24 to 48 hours of publication (`docs/operations.md`). It is not a review, and the site does not claim one.
+- **Reader reports and a monthly review.** A reader's error report is handled within 24 hours, and once a month Filipe reviews the process and reads one edition against its sources (`docs/operations.md`, "Takedown" and "Monthly review"). Neither is a clinical review, and the site does not claim one. Amended on 2026-12-31 (PDL-241, Filipe's decision, after two weeks of operation with no error found, PDL-48): until then he skimmed each new edition within 24 to 48 hours of publication.
 - **Single switch back.** Turning `indexavel` off restores full `noindex`, removes the sitemap and the `Sitemap` line, and `site_check` fails the build until `public/_headers` sends `noindex` on `/*` again.
 
 ## Alternatives considered
@@ -42,7 +42,7 @@ The site is indexed. The switch `indexavel` (`src/config/indexing.json`, exporte
 
 ## Consequences
 
-- Unreviewed AI summaries reach search results. An edition is crawlable as soon as auto-merge publishes it, before the spot check.
+- Unreviewed AI summaries reach search results. An edition is crawlable as soon as auto-merge publishes it, and nobody reads each one. An error that passes the gate stays up until a reader reports it or the monthly review happens to read that edition.
 - A withdrawn edition stays in search results until the engine recrawls it; the removal request in Search Console (PDL-150) speeds that up. `noarchive` does not reach the Wayback Machine or other archives, and copies made before a withdrawal stay where they are.
 - Error reports are private form responses since PDL-158, so no public record of them exists. A reporter may still type a name or patient data, which Filipe deletes.
 - ANVISA restricts drug advertising aimed at the public. The site names drugs as the articles do; a check against brand-name promotion is an option, not part of this decision.

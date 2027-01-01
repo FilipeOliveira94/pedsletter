@@ -157,7 +157,7 @@ Three buttons on one pill track, at the right of the wordmark: light, system, da
 
 ### Search (`Busca.astro`, `src/lib/busca-caixa.ts`)
 
-A magnifier in the cover's text colour, 44 px, at the left of the theme switch on every page. It opens a bar near the top of the screen (40rem at most, 12 px from the edges on a phone) that drops in while the page behind fades under a violet-black veil at 60% (200 ms, off under reduced motion). The field has the focus, and the ring goes around the whole bar. Under it: the number of items, then rows of badge, title, date and source; with nothing to list, links to the four categories. Esc, the X or a tap on the veil closes it. The icon is a link to `/busca/`: without JavaScript that page shows the category filter, and from a calculator it opens with the bar. Below 22.4rem the wordmark shrinks so it, the icon and the theme switch stay on one line. Not printed.
+A magnifier in the cover's text colour, 44 px, at the left of the theme switch on every page. It opens a bar near the top of the screen (40rem at most, 12 px from the edges on a phone) that drops in while the page behind fades under a violet-black veil at 60% (200 ms, off under reduced motion). The field has the focus, and the ring goes around the whole bar. Under it: the number of items, then rows of badge, title, date and source; with nothing to list, links to the four categories. Esc, the X or a tap on the veil closes it. The icon is a link to `/busca/`: without JavaScript that page shows the category filter, and from a calculator or the 404 page it opens with the bar. Below 22.4rem the wordmark shrinks so it, the icon and the theme switch stay on one line. Not printed.
 
 ### Share icons (`src/markdown/share-buttons.ts`)
 
@@ -167,7 +167,7 @@ Three quiet glyphs under each item's text and above its source: share, WhatsApp,
 
 Glyph, label and tint pill. Values outside the four categories render nothing.
 
-On the edition page the item's subjects follow the badge on its line (`.assuntos`, PDL-180): muted Public Sans at 0.9375rem, separated by middle dots, wrapping under the badge. They are text, not pills, because pills are links here. An item with none has only the badge.
+On the edition page the item's subjects follow the badge on its line (`.assuntos`, PDL-180): muted Public Sans at 0.9375rem, separated by middle dots, wrapping under the badge. They are underlined links to the subject pages (PDL-181), not pills, so the line stays quiet. An item with none has only the badge.
 
 ### Edition item
 
@@ -177,9 +177,9 @@ Each `##` section of an edition body becomes `<section class="item" id="Item-n">
 
 Each entry shows the badge and the title. On a phone it is the page's main list, with a chevron; on a desktop a pane where the open item is highlighted with a 3 px inner bar in its category colour.
 
-### Category filter (`FiltroCategorias.astro`), category page and "Relacionadas" (`Relacionadas.astro`)
+### Filter (`Filtro.astro`), category and subject pages and "Relacionadas" (`Relacionadas.astro`)
 
-The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`, and under forced colours the system's selection colours. On the home it is a closed `<details>`, a muted "Filtrar por categoria" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. A category page is one 44rem column of rows: badge, item title, then the edition's date and title. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
+The filter is a row of 44 px category pills with counts, links to `/categorias/<categoria>/`; the current one has a border and `aria-current`, and under forced colours the system's selection colours. On the home it is a closed `<details>`, a muted "Filtrar" at the right of the "Edições" line, so the latest edition leads the first screen; on a category page the pills are always visible. The home, the search page and the subject pages also offer the subjects (`/assuntos/<id>/`) that have items, in a second group named "Assunto": outlined pills with no colour or glyph, each with its count, by name. It is closed on a subject page and open on the search page. A category or subject page is one 44rem column of rows: badge, item title, then the edition's date and title. On an edition page an item's subjects are underlined links beside its badge. "Relacionadas" closes an edition below the list and the reading column with up to three home-style cards without the summary, side by side from 60rem.
 
 ### Calculator page (`CalculatorPage.astro`, `Calculator.astro`, `CalculadorasNav.astro`)
 

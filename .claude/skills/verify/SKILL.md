@@ -28,7 +28,7 @@ A new worktree needs `make install` first, and `make help` says what each target
 ## 2. Use it as a reader would
 
 - `make dev` while you edit. Look at the built site before you push, with `ASTRO_TELEMETRY_DISABLED=1` set: `npx astro preview` after `make build`, or `npx astro preview --outDir dist-fixtures` for the fixture editions and the pages under `/teste/calculadoras/`. Use the URL it prints, since another worktree may hold the usual port. Both keep running in the background, and a second preview only repeats the address of the first: stop yours with `npx astro dev stop` or `npx astro preview stop`.
-- Neither server sends the site's security headers. `make calc-browser` sends the content policy, for pages that exist. For a missing page, write a throwaway server around `cspFor` from `tests/browser-site.mjs`.
+- Neither server sends the site's security headers. `make calc-browser` sends the content policy, and answers a missing address with the 404 page. To try an address by hand, use `serve` from `tests/browser-site.mjs`.
 - Do what a physician does, on a phone first: arrive, scan, open the source, go back, type a value, correct it. For a pipeline change, read the edition it writes as a page, not as a file.
 - For anything seen in a browser, follow `browser-proof`. It owns the statements, the evidence and who drives the browser. Drive Playwright directly when the check needs those headers or another browser.
 

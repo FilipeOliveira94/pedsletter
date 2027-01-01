@@ -94,36 +94,45 @@ export function lerItensCorpo(brutos: unknown): ItemCorpo[] {
   );
 }
 
-export interface EdicaoLista {
+export interface EdicaoLista<Extra = unknown> {
   id: string;
   data: {
     data: Date;
     status: string;
-    artigos: readonly { titulo: string; categoria: unknown }[];
+    artigos: readonly ({ titulo: string; categoria: unknown } & Extra)[];
   };
 }
 
-export interface ItemCategoria<E> {
+export interface ItemLista<E> {
   edicao: E;
   titulo: string;
+  // As the file has it: only Categoria.astro turns it into a badge.
+  categoria: unknown;
   // The item in its edition; the edition's page when no body section matched it.
   href: string;
 }
 
-// Items of one category from published editions, newest edition first and in
-// edition order (PDL-92). `itens` are the edition's body items.
-export function itensDaCategoria<E extends EdicaoLista>(
-  categoria: Categoria,
+// The items `serve` accepts from published editions, newest edition first and in
+// edition order (PDL-92, PDL-181). `itens` are the edition's body items.
+export function itensPublicados<Extra, E extends EdicaoLista<Extra>>(
+  serve: (artigo: { titulo: string; categoria: unknown } & Extra) => boolean,
   edicoes: readonly { edicao: E; itens: readonly ItemCorpo[] }[],
-): ItemCategoria<E>[] {
+): ItemLista<E>[] {
   return edicoes
     .filter(({ edicao }) => edicao.data.status === "publicado")
     .sort((a, b) => b.edicao.data.data.getTime() - a.edicao.data.data.getTime())
     .flatMap(({ edicao, itens }) =>
-      edicao.data.artigos.flatMap((a, n) => {
-        if (categoriaValida(a.categoria) !== categoria) return [];
+      (edicao.data.artigos as EdicaoLista<Extra>["data"]["artigos"]).flatMap((a, n) => {
+        if (!serve(a)) return [];
         const id = itens.find((i) => i.artigo === n)?.id;
-        return [{ edicao, titulo: a.titulo, href: `/edicoes/${edicao.id}/${id ? `#${id}` : ""}` }];
+        return [{ edicao, titulo: a.titulo, categoria: a.categoria, href: `/edicoes/${edicao.id}/${id ? `#${id}` : ""}` }];
       }),
     );
+}
+
+export function itensDaCategoria<E extends EdicaoLista>(
+  categoria: Categoria,
+  edicoes: readonly { edicao: E; itens: readonly ItemCorpo[] }[],
+): ItemLista<E>[] {
+  return itensPublicados((a) => categoriaValida(a.categoria) === categoria, edicoes);
 }

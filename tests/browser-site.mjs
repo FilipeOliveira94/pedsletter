@@ -51,7 +51,9 @@ export function serve(dir) {
     }
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
     if (!existsSync(file)) {
-      res.writeHead(404).end();
+      // As Cloudflare answers a missing address: the 404 page, with the policy of that address (PDL-229).
+      res.writeHead(404, { "Content-Type": TYPES[".html"], "Content-Security-Policy": cspFor(path) });
+      res.end(readFileSync(join(dir, "404.html")));
       return;
     }
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": cspFor(path) });

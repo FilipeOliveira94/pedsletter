@@ -14,9 +14,8 @@ import { searchText } from "../src/markdown/search-text.ts";
 const json = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 const doses = json("../src/config/dose-patterns.json");
 const AVISO = doses.mark;
-const OPCOES = { dose: regexDoses(doses), doseAviso: AVISO };
-
 const ASSUNTOS = new Map([["idassunto", "Marcadorassunto"]]);
+const OPCOES = { dose: regexDoses(doses), doseAviso: AVISO, assuntos: ASSUNTOS };
 const artigo = (titulo, resto = {}) => ({ titulo, fonte: "Periódico Fictício", tipo: "coorte", categoria: "artigo", ...resto });
 
 /** An edition as the endpoint hands it over: the body rendered by the site's own plugins. */
@@ -62,7 +61,27 @@ test("a withdrawn edition is not in the index, neither title nor text", () => {
   for (const status of [undefined, "", "rascunho"]) assert.deepEqual(montarIndice([{ ...publicada, status }], OPCOES).edicoes, []);
 });
 
-test("reader comments, subjects, edition tags and the template's own text are not in the index", () => {
+test("an item is found by its subjects' names, not their ids, and a withdrawn edition's are not indexed (PDL-181)", () => {
+  const assuntos = new Map([["aaa-id", "Saúde mental"], ["bbb-id", "Nutrição"]]);
+  const um = edicao("2026-12-01-resumo", [artigo("Um", { assuntos: ["aaa-id", "fora-da-lista"] })]);
+  const retirada = edicao("2026-12-02-resumo", [artigo("Dois", { assuntos: ["bbb-id"] })], undefined, { status: "retirado" });
+  const itens = lerIndice(montarIndice([um, retirada], { ...OPCOES, assuntos }));
+  for (const q of ["saude mental", "Saúde Mental"]) assert.equal(buscar(itens, q).length, 1, q);
+  for (const q of ["aaa", "fora da lista", "nutricao"]) assert.equal(buscar(itens, q).length, 0, q);
+});
+
+test("the matching rules apply to subject names too (PDL-228, PDL-181)", () => {
+  const assuntos = new Map([["aaa-id", "Doenças raras"], ["bbb-id", "Saúde mental"]]);
+  const um = edicao("2026-12-01-resumo", [artigo("Um", { assuntos: ["aaa-id"] }), artigo("Dois", { assuntos: ["bbb-id"] })]);
+  const itens = lerIndice(montarIndice([um], { ...OPCOES, assuntos }));
+  assert.deepEqual(buscar(itens, "doença raro").map((i) => i.n), [1]);
+  assert.equal(buscar(itens, "saude k").length, 0);
+  assert.deepEqual(buscarComeco(itens, "saude m")?.itens.map((i) => i.n) ?? buscar(itens, "saude m").map((i) => i.n), [2]);
+  assert.equal(buscar(itens, "doenças r").length, 0);
+  assert.deepEqual(buscarComeco(itens, "doenças r").itens.map((i) => i.n), [1]);
+});
+
+test("reader comments, subject ids, edition tags and the template's own text are not in the index", () => {
   const e = edicao(
     "2026-12-01-resumo",
     [artigo("Um", { url: "https://exemplo.invalid/a", assuntos: ["idassunto"], comentarios: [{ texto: "Marcadorcomentario." }] })],
@@ -71,7 +90,7 @@ test("reader comments, subjects, edition tags and the template's own text are no
   );
   const [item] = indice(e);
   assert.ok(item.palavras.includes("controle") && item.palavras.includes("ensaio") && item.palavras.includes("casos"));
-  for (const fora of ["marcadorcomentario", "marcadorassunto", "idassunto", "marcadortag", "aberturafora", "importa", "resultado", "limitacoes", "voltar", "lista", "fonte", "https", "invalid"]) {
+  for (const fora of ["marcadorcomentario", "idassunto","marcadortag", "aberturafora", "importa", "resultado", "limitacoes", "voltar", "lista", "fonte", "https", "invalid"]) {
     assert.ok(!item.palavras.includes(fora), fora);
   }
   // The same word in the item's own sentence does count.

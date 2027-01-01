@@ -23,8 +23,9 @@ Keeps everything the site publishes within the AGENTS.md §4 content rules, from
   - `indexavel` (in `src/config/indexing.json`) is on, and a page is indexed only if it also opts in (`indexar` on `Base.astro`): the home, published editions, `/sobre/`, `/aviso/`, `/privacidade/`. Every other page keeps `noindex, nofollow`, so calculator and reference pages stay out until their own review.
   - `/sitemap.xml` (our endpoint, injected only while the switch is on) lists exactly the indexed pages; `robots.txt` points to it and never has a `Disallow`; `/rss.xml` keeps `X-Robots-Tag: noindex`; indexed pages send `noarchive`.
   - `site_check` checks both modes: with the switch on, the sitemap and the `noindex` pages must match exactly and `/*` in `_headers` must not send `noindex`; with it off, the old rules hold. `domain_check` probes the live site in the switch's mode.
-  - Mitigations: the line "Não substitui o julgamento clínico." after the AI notice, a feedback link on each published edition and item to a Google Form (PDL-158, which replaced a public GitHub issue form on 2026-12-22), the Sobre / Como funciona page, the takedown procedure and the 24 to 48 hour spot check in `docs/operations.md`.
+  - Mitigations: the line "Não substitui o julgamento clínico." after the AI notice, a feedback link on each published edition and item to a Google Form (PDL-158, which replaced a public GitHub issue form on 2026-12-22), the Sobre / Como funciona page, and the takedown procedure in `docs/operations.md`. A skim of each edition within 24 to 48 hours was one too, until 2026-12-31 (below).
 - 2026-12-24: Search Console holds the site as a Domain property, verified by one TXT record added by hand in Cloudflare (PDL-150). Its automatic verification is not used: a Cloudflare Pages user reported that it deleted the apex CNAME. A withdrawn or deleted edition gets a removal request, which hides it from Google for about six months while the `noindex` or the 404 takes effect; the steps are in `docs/operations.md`, "Takedown".
+- 2026-12-31: Filipe no longer skims each edition (PDL-241; ADR-0007 amended). In its place, a reader's report is handled within 24 hours, and the monthly review reads one edition against its sources.
 
 ## Limitations
 
@@ -41,6 +42,6 @@ Keeps everything the site publishes within the AGENTS.md §4 content rules, from
 
 - A name, an authorship or an unattributed dose in a public repository cannot be fully removed: forks and caches keep it (`hi:content-rules`).
 - The public release brings regulatory and personal-data duties: CFM rules for the association (`hi:legal`, `hi:personal-data`).
-- Indexed, unreviewed AI summaries reach search results as soon as auto-merge publishes them, before the spot check; ADR-0007 is reviewed when an indexed edition is withdrawn for a clinical error (`hi:content-rules`).
+- Indexed, unreviewed AI summaries reach search results as soon as auto-merge publishes them, and nobody reads each one: an error stays up until a reader reports it or the monthly review reads that edition. ADR-0007 is reviewed when an indexed edition is withdrawn for a clinical error (`hi:content-rules`).
 - Error reports are private form responses: a reader can type a name or patient data, which Filipe deletes ([community](community.md), `hi:personal-data`).
 - ANVISA restricts drug advertising aimed at the public; a check against brand-name promotion is an option, not built (`hi:legal`).

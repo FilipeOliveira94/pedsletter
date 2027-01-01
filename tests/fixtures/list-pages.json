@@ -1,0 +1,42 @@
+{
+  "_comment": "PDL-220: addresses for tests/test_list_pages.py. `pages`: every home, search and list page among the recorded search results of 2026-11-27 to 2026-12-30. `published`: every guideline, alert and news item of the editions of 2026-11-30 to 2026-12-30.",
+  "pages": [
+    "https://www.aap.org/en/policy/",
+    "https://www.fda.gov/drugs/news-events-human-drugs/whats-new-related-drugs",
+    "https://www.fda.gov/science-research/pediatrics/fda-pediatric-safety-communications",
+    "https://www.gov.br/anvisa/en",
+    "https://www.gov.br/anvisa/pt-br/assuntos/fiscalizacao-e-monitoramento/tecnovigilancia/alertas-de-tecnovigilancia-1",
+    "https://www.gov.br/anvisa/pt-br/assuntos/snvs/notificacoes-e-alertas",
+    "https://www.gov.br/anvisa/search?origem=keyword&SearchableText=Tirzepatida",
+    "https://www.gov.br/anvisa/search?origem=keyword&SearchableText=c%C3%A2ncer",
+    "https://www.gov.br/saude/pt-br",
+    "https://www.sbp.com.br/",
+    "https://www.sbp.com.br/a-sbp/comunicacoes-publicas/",
+    "https://www.sbp.com.br/consensos-e-diretrizes/",
+    "https://www.sbp.com.br/defesa-da-pediatria/noticias-2/",
+    "https://www.sbp.com.br/departamentos/gastroenterologia/documentos-cientificos/",
+    "https://www.sbp.com.br/departamentos/imunizacoes/documentos-cientificos/",
+    "https://www.sbp.com.br/departamentos/medicina-da-dor-e-cuidados-paliativos/documentos-cientificos/",
+    "https://www.sbp.com.br/departamentos/neonatologia/documentos-cientificos/",
+    "https://www.sbp.com.br/departamentos/pediatria-ambulatorial/documentos-cientificos/",
+    "https://www.sbp.com.br/especiais/reanimacao/noticias/",
+    "https://www.sbp.com.br/publicacoes/"
+  ],
+  "published": [
+    "https://www.paho.org/en/documents/epidemiological-alert-seasonal-influenza-and-other-respiratory-viruses-start-season",
+    "https://www.sbp.com.br/especialistas-da-sbp-participam-do-v-encontro-de-saude-escolar-no-iserj/",
+    "https://www.sbp.com.br/a-consulta-da-crianca-menor-de-5-anos-de-idade-vigilancia-e-triagem-do-neurodesenvolvimento-na-primeira-infancia/",
+    "https://www.gov.br/saude/pt-br/assuntos/noticias/2026/dezembro/ministerio-da-saude-lanca-aqui-tem-dose-certa-para-ampliar-acesso-a-medicamentos-pediatricos-no-sus",
+    "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/venda-de-suplementos-alimentares-irregulares-e-suspensa-pela-anvisa",
+    "https://www.sbp.com.br/dezembro-laranja-live-da-sbp-esclarece-duvidas-sobre-fotoprotecao-na-infancia/",
+    "https://www.sbp.com.br/obesidade-em-criancas-e-adolescentes-o-papel-do-pediatra-a-luz-das-novas-diretrizes-da-organizacao-mundial-da-saude/",
+    "https://www.sbp.com.br/sbpcast-trec-alterado-no-teste-do-pezinho/",
+    "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/anvisa-e-policia-federal-identificam-canetas-de-glp-1-com-mistura-de-principios-ativos-sem-principio-ativo-e-composicao-divergente",
+    "https://www.sbp.com.br/sbp-cria-grupo-de-trabalho-da-qualidade-e-seguranca-no-cuidado-pediatrico/",
+    "https://paho.org/en/news/25-11-2026-paho-calls-stronger-surveillance-amid-increase-mpox-cases-americas",
+    "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/uso-de-melatonina-sublingual-nao-e-autorizado-no-brasil",
+    "https://www.sbp.com.br/em-audiencia-no-senado-1a-vice-presidente-da-sbp-defende-cuidado-continuo-ao-prematuro-apos-a-alta/",
+    "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/medicamentos-para-cancer-nao-promovem-aumento-de-estatura",
+    "https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/anvisa-determina-recolhimento-de-tres-medicamentos-e-veda-comercializacao-de-formulas-manipuladas"
+  ]
+}

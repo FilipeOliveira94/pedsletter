@@ -18,7 +18,7 @@ Measures whether the editions help the main user, which decides what continues (
 | --- | --- | --- |
 | Cadence | At most 2 missed scheduled dates a month (12 to 14 dates a month) | Editions merged on `main` |
 | Automation | At least 80% of editions published without Filipe stepping in, from F2-09 | Who merged each edition PR |
-| Quality | Zero broken links published; zero misleading errors past the checks; withdrawals counted per month | F3-02 log |
+| Quality | Zero broken links published; zero misleading errors past the checks; withdrawals counted per month | F3-02 log, then the monthly review (`docs/operations.md`) |
 | Use | The main user reads the summaries at least 3 times a week and says whether they help | F3-03 |
 | Cost | Claude API under US$30 a month for every run, development and eval included | Job summary, Anthropic Console |
 | Technical | The page walker passes on every page; Lighthouse 95 or higher once the calculators bring JavaScript | CI |
@@ -73,4 +73,4 @@ January 2027 has 13 scheduled dates: about US$3.12 for editions at the six-run a
 
 ## Risks
 
-- Until F3-03, only Filipe's read catches an error that got past the checks.
+- Nobody reads each edition since PDL-241: only a reader's report, or the one edition the monthly review reads, catches an error that got past the checks.

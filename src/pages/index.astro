@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 import AvisoIA from "../components/AvisoIA.astro";
 import ComDoses from "../components/ComDoses.astro";
 import Contagem from "../components/Contagem.astro";
-import FiltroCategorias from "../components/FiltroCategorias.astro";
+import Filtro from "../components/Filtro.astro";
 import Base from "../layouts/Base.astro";
 import { site } from "../config/site";
 import { formatarData, formatarDiaSemana } from "../lib/format";
@@ -29,7 +29,7 @@ const edicoes = (await getCollection("posts", ({ data }) => data.status === "pub
       <section aria-labelledby="edicoes-titulo">
         <div class="edicoes-topo">
           <h2 class="secao-titulo" id="edicoes-titulo">Edições</h2>
-          <FiltroCategorias recolhido />
+          <Filtro assuntos recolhido />
         </div>
         <ul class="edicoes">
           {edicoes.map((e) => (

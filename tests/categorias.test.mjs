@@ -69,12 +69,14 @@ test("an item shows its subjects beside the badge, by name and in order (PDL-180
     return /<header class="item-cab">(.*?)<h2/s.exec(html)[1].replace(/<svg.*?<\/svg>/s, "");
   };
   const badge = '<span class="cat cat-artigo"><span class="cat-rotulo">Artigo</span></span>';
-  const lista = (...nomes) => `<ul class="assuntos" aria-label="Assuntos">${nomes.map((n) => `<li>${n}</li>`).join("")}</ul>`;
+  const idDe = new Map(posts.assuntos.map((a) => [a.nome, a.id]));
+  const lista = (...nomes) =>
+    `<ul class="assuntos" aria-label="Assuntos">${nomes.map((n) => `<li><a href="/assuntos/${idDe.get(n)}/">${n}</a></li>`).join("")}</ul>`;
   assert.equal(cab(["sono"]), badge + lista("Sono"));
   assert.equal(cab(["saude-mental", "adolescencia", "sono"]), badge + lista("Saúde mental", "Adolescência", "Sono"));
   assert.equal(cab(["sono"], "outra"), lista("Sono"));
   // None, malformed or not in the list: the item keeps the markup it had, and the raw value never shows.
-  for (const ruim of [undefined, null, [], "sono", 3, {}, ["marcador"], ["Sono"], [null, 3, {}], ["constructor"], ["<b>x</b>"]]) {
+  for (const ruim of [undefined, null, [], "sono", 3, {}, ["marcador"], ["Sono"], [null, 3, {}], ["constructor"], ["<b>x</b>"], ["../sono"], ['sono" onclick="x'], ["/assuntos/sono/"], [["sono"]]]) {
     assert.equal(cab(ruim), badge, JSON.stringify(ruim));
   }
   assert.equal(cab(["marcador", "sono", "sono"]), badge + lista("Sono"));

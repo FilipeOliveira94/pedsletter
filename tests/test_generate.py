@@ -648,34 +648,44 @@ class NoModelTextTest(RunCase):
         self.assertIn("stopped", summary.read_text())
 
 
-class DropOutputTest(RunCase):
-    """F2-19: the run tells the workflow whether it dropped anything, and records an edition drop."""
+class DropsInTheSummaryTest(RunCase):
+    """PDL-241: no issue reports a drop, so the job summary and the edition's PR text must name each one,
+    and a run with no edition must fail (GitHub's e-mail for a failed run is how it reaches the owner)."""
 
-    def run_with_output(self, replies: list) -> tuple[int, str, dict]:
-        out_file = self.dir / "github_output.txt"
-        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out_file)}):
+    def run_in_actions(self, replies: list) -> tuple[int, str, dict]:
+        summary, output_file = self.dir / "summary.txt", self.dir / "github_output.txt"
+        with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary), "GITHUB_OUTPUT": str(output_file)}):
             code, _ = self.run_gen(replies)
-        return code, out_file.read_text(), json.loads((self.out / "metrics.json").read_text())
+        self.assertFalse(output_file.exists(), "the run tells the workflow nothing about drops")
+        return code, summary.read_text(), json.loads((self.out / "metrics.json").read_text())
 
-    def test_clean_run_says_no_drops(self):
-        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items()))])
-        self.assertEqual((code, text, m["edition_dropped"]), (0, "drops=false\n", None))
+    def test_clean_run_lists_no_drop(self):
+        code, summary, m = self.run_in_actions([self.search_ok(), msg(output(good_items()))])
+        self.assertEqual((code, m["dropped"], m["edition_dropped"]), (0, [], None))
+        self.assertNotIn("Dropped rank", summary)
 
-    def test_item_drop_says_drops(self):
+    def test_item_drop_is_in_the_job_summary_and_the_pr_text(self):
         items = good_items() + [item("alerta", 6, resultado="Veja www.evil.example.")]
-        code, text, m = self.run_with_output([self.search_ok(), msg(output(items))])
-        self.assertEqual((code, text), (0, "drops=true\n"))
-        self.assertEqual(len(m["dropped"]), 1)
+        code, summary, m = self.run_in_actions([self.search_ok(), msg(output(items))])
+        self.assertEqual((code, len(m["dropped"])), (0, 1))
+        for text in (summary, (self.out / "pr-body.md").read_text()):
+            self.assertIn("| Dropped rank | Category | URL | Reason |", text)
+            self.assertIn("\n| 5 | — | — | schema: a text field carries a link |\n", text)
+            self.assertNotIn("evil.example", text)
 
-    def test_edition_drop_is_recorded_and_says_drops(self):
-        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items(), resumo="Leia www.x.example."))])
-        self.assertEqual((code, text), (generate.EXIT_NO_EDITION, "drops=true\n"))
+    def test_edition_drop_fails_the_run_and_the_summary_says_why(self):
+        code, summary, m = self.run_in_actions([self.search_ok(), msg(output(good_items(), resumo="Leia www.x.example."))])
+        self.assertEqual(code, generate.EXIT_NO_EDITION)
+        self.assertNotEqual(code, 0)
         self.assertEqual(m["edition_dropped"], "resumo carries a link")
-        self.assertNotIn(MARKER, json.dumps(m))
+        self.assertIn("no edition: resumo carries a link", summary)
+        self.assertNotIn(MARKER, summary + json.dumps(m))
+        self.assertNotIn("pr-body.md", self.files())
 
-    def test_stop_that_is_not_a_gate_drop_says_no_drops(self):
-        code, text, m = self.run_with_output([self.search_ok(), msg(output(good_items()), stop="max_tokens")])
-        self.assertEqual((code, text, m["edition_dropped"]), (generate.EXIT_NO_EDITION, "drops=false\n", None))
+    def test_stop_that_is_not_a_gate_drop_fails_the_run_too(self):
+        code, summary, m = self.run_in_actions([self.search_ok(), msg(output(good_items()), stop="max_tokens")])
+        self.assertEqual((code, m["edition_dropped"]), (generate.EXIT_NO_EDITION, None))
+        self.assertIn("stopped:", summary)
 
 
 class ReplayTest(unittest.TestCase):

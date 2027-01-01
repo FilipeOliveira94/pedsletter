@@ -25,8 +25,10 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - 2026-12-23, Filipe: the editions lead the home's first screen, and the filter is there for a reader who looks for something. The filter stays closed on the "Edições" line, with no category colour until it opens (PDL-92).
 - 2026-12-23: "Relacionadas" ranks by the subjects the two editions' items share, each counted once, then shared categories, then date (`src/lib/relacionadas.ts`; PDL-92, PDL-180).
 - 2026-12-23: an item's subjects show beside its category badge on the edition page only, as plain text, because the site's pills are links. They become links with the subject pages (PDL-181).
+- 2027-01-01, Filipe: a page per subject of the list, `/assuntos/<id>/`, all always built, `noindex` and out of the sitemap like the category pages. The filter on the home, the search page and the subject pages offers the subjects that have items, and an item's subjects on its edition page are links. The search finds an item by its subjects' names, which the build adds to the index (PDL-181).
 - 2026-12-26, Filipe: the search is a small script of our own, not Pagefind. On 62 items it is 2.5 kB gzip plus a 16 kB index, under today's CSP. Pagefind 1.6.0 has an 85 kB engine that needs `'wasm-unsafe-eval'`, and it fetches a file per result, which tells the host what a search found. The price is that a misspelled word finds nothing (PDL-93).
 - 2026-12-26, Filipe: the search opens from a magnifier in the header, as a bar over the faded page. It does not look into reader comments. A calculator page's policy allows no connection, so there the icon leads to `/busca/` (PDL-93).
+- 2027-01-01, Filipe: on the 404 page too the magnifier links to `/busca/`. Cloudflare sends that one page with the policy of the missing address, and under `/calculadoras/` the popup could never load its index. The popup is gone from every missing page, so that no script has to copy the path rule of `_headers` (PDL-229).
 
 ## User feedback
 
@@ -35,6 +37,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 
 ## Limitations
 
+- Dependabot skips TypeScript major versions because `@astrojs/check` accepts only TypeScript 5 or 6. The comment in `.github/dependabot.yml` says when to remove the skip; nothing reminds anyone to (PDL-231).
 - One manual Lighthouse run is recorded (F1-04). Lighthouse CI waits for the first calculator island (F3-04, PDL-60).
 - The redirects live in the Cloudflare dashboard, outside the repository; `make domain-check` is the only record that they still hold, and it runs by hand, not in CI. A lapsed domain takes the site down until the `pages.dev` Bulk Redirect is disabled (`docs/operations.md`).
 - The 404 page's canonical and `og:url` name `/404/`, a path that itself answers 404. Harmless while every page is `noindex`; PDL-86 should drop the canonical there before indexing.
@@ -46,7 +49,7 @@ The static site readers open: its build, pages, look, navigation and hosting.
 - The search index is one file that grows about 0.2 kB gzip per item: about 180 kB after a year (estimate of 2026-12-25). Past 300 kB, split it by year or weigh Pagefind again (PDL-93).
 - CI tests the search in Chromium only; Firefox and WebKit were checked by hand once (PDL-228). It is not tested in Safari or a screen reader (PDL-93).
 - The search matches a number as it is written (`1,3` does not find `1,30`), reads a bare digit as a whole number (`asma 2` does not yet find `2,5`), reads digits joined by a dot or comma as one number (`4` does not find `2,4,6`, nor `2026` `30.11.2026`), and reads `país` as `pais`, since accents are dropped (PDL-228).
-- The search does not know the items' subjects (PDL-180) yet: an item is found by the words of its title, summary, source and study type (PDL-93).
+- The search popup's "nothing found" and error messages offer the category pages only, not the subjects. A subject page has no pagination, like a category page (PDL-181).
 - Most editions share the `artigo` category, so an edition with no subject in common still shows three related ones, picked mostly by date (PDL-92). Broad subjects such as "Infectologia" weigh the same as rare ones, so an edition with many of them ranks high for most others (PDL-180).
 
 ## Risks

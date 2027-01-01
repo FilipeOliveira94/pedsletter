@@ -53,7 +53,10 @@ Value: Editions read better and say more; readers find them by category, tag and
 | [PDL-220](https://github.com/FilipeOliveira94/pedsletter/issues/220) | Leave out pages that only list alerts or news | generation | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-221](https://github.com/FilipeOliveira94/pedsletter/issues/221) | BMI and body surface area: a half can round down | reference-section | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 | [PDL-228](https://github.com/FilipeOliveira94/pedsletter/issues/228) | Search: decimals, short words and the last letter typed match wrongly | site | fix | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
+| [PDL-229](https://github.com/FilipeOliveira94/pedsletter/issues/229) | Search fails on a missing page under /calculadoras/ | site | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-231](https://github.com/FilipeOliveira94/pedsletter/issues/231) | Dependabot: hold TypeScript 7 until astro check accepts it | site | infrastructure | v0.5.0 Better editions that readers help shape | Med/- | Sm/- | Planned |
 | [PDL-236](https://github.com/FilipeOliveira94/pedsletter/issues/236) | Tier 2 title: the document's year dropped when the search title lacks it | gate | fix | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
+| [PDL-241](https://github.com/FilipeOliveira94/pedsletter/issues/241) | One monthly review instead of checks after each run | publishing | user-requested | v0.5.0 Better editions that readers help shape | Hi/- | Sm/- | Planned |
 
 ## Later
 

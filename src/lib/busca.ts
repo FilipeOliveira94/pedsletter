@@ -21,7 +21,7 @@ export interface EdicaoBusca {
   id: string;
   data: Date;
   status: string;
-  artigos: readonly { titulo: string; fonte: string; tipo: string; categoria: unknown }[];
+  artigos: readonly { titulo: string; fonte: string; tipo: string; categoria: unknown; assuntos?: readonly string[] }[];
   // The body's items, and the text of each by its id (src/markdown/search-text.ts).
   itens: readonly ItemCorpo[];
   textos: Readonly<Record<string, string>>;
@@ -62,7 +62,11 @@ export const palavras = (texto: string): string[] =>
 export const contarLetras = (consulta: string): number => palavras(consulta).join("").replaceAll(".", "").length;
 
 /** Published editions only, newest first (ties by id). */
-export function montarIndice(edicoes: readonly EdicaoBusca[], o: { dose: RegExp; doseAviso: string }): IndiceBruto {
+export function montarIndice(
+  edicoes: readonly EdicaoBusca[],
+  // `assuntos`: id → name, so an item is found by its subjects' names (PDL-181).
+  o: { dose: RegExp; doseAviso: string; assuntos: ReadonlyMap<string, string> },
+): IndiceBruto {
   return {
     aviso: o.doseAviso,
     edicoes: edicoes
@@ -74,7 +78,8 @@ export function montarIndice(edicoes: readonly EdicaoBusca[], o: { dose: RegExp;
         itens: e.artigos.map((a, i): ItemBruto => {
           const n = e.itens.findIndex((item) => item.artigo === i) + 1;
           const titulo = new Set(palavras(a.titulo));
-          const texto = new Set(palavras(`${a.fonte} ${a.tipo} ${n ? (e.textos[itemId(n)] ?? "") : ""}`));
+          const nomes = (a.assuntos ?? []).map((id) => o.assuntos.get(id) ?? "").join(" ");
+          const texto = new Set(palavras(`${a.fonte} ${a.tipo} ${nomes} ${n ? (e.textos[itemId(n)] ?? "") : ""}`));
           return [
             n,
             categoriaValida(a.categoria) ?? null,
