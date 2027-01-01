@@ -46,7 +46,7 @@ Drops any generated item that is not grounded in its source, with deterministic 
 - A tier 2 title's number repeated in the edition's own `titulo` or `resumo` still stops the edition: those fields read only dates and the placed articles.
 - The login check reads the redirect's path. A login page still passes when it answers 200 with no redirect, sits under a name not on `links.loginSegments` (`/entrar`, `/acesso`, `/auth`), or is on a login subdomain of a source with a neutral path. On `publications.aap.org` and `cdc.gov`, a login that answers 401 or 403 after a redirect passes as refused.
 - The link check keeps no cookies, so a page that needs one to end its redirects drops.
-- The list-page check knows only the names that came up in recorded searches, plus ANVISA's news folder. Any other list or topic page (WHO, PAHO and CDC ones so far) depends on the prompts; when one is picked, add its last segment to `listPages.names`.
+- The list-page check knows only the names that came up in recorded searches, plus ANVISA's news folder. Any other list or topic page (WHO, PAHO and CDC ones so far) depends on the prompts; when one is picked, add its last segment to `listPages.names`. A home page with a query (`/?s=dengue`) passes too, because SBP serves its documents at `/?acervo_download=…`.
 
 ## Risks
 
