@@ -159,6 +159,14 @@ class LimitRunTest(tg.RunCase):
         self.assertIn(f"Brasil:\n- rank 3: {OVER}\n", (self.out / "summary.md").read_text())
         self.assertTrue(metrics["opening_rebuilt"])  # the model's title may name the study left out
 
+    def test_a_run_with_no_edition_tags_nothing(self):
+        self.cands = [dict(tg.cand(1), autoresBrasil=True)]
+        self.cfile.write_text(json.dumps({"today": tg.TODAY.isoformat(), "candidates": self.cands}))
+        code, _ = self.run_gen([self.search_ok(), tg.msg(tg.output([tg.item("artigo", 1, brasil=True)]))])
+        self.assertNotEqual(code, 0)
+        metrics = json.loads((self.out / "metrics.json").read_text())
+        self.assertEqual((metrics["placed"], metrics["brazil_placed"]), (0, 0))
+
 
 class SelectTest(unittest.TestCase):
     """The limit in `edition.select`; n is the rank."""

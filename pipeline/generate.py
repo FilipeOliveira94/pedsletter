@@ -555,7 +555,7 @@ def run(args, client=None, links=None) -> int:
                                     gate, found, links)
         except edition.InvalidEdition as e:
             log = getattr(e, "log", [])
-            metrics.update(ranked=len(log), edition_dropped=str(e), **selection_metrics(log))
+            metrics.update(ranked=len(log), edition_dropped=str(e), **selection_metrics(log) | {"brazil_placed": 0})
             if log:
                 (out / "selection.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
             raise RunStopped(EXIT_NO_EDITION, f"no edition: {e}")
