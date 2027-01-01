@@ -30,7 +30,7 @@ MEMBERS = f"{SBP}/acervo/rinite-alergica-na-infancia-e-adolescencia"
 LOGIN = f"{SBP}/associados/login/?redirect_to=https%3A%2F%2Fwww.sbp.com.br%2F%3Facervo_download%3D1%26post_id%3D44033"
 PAGE = "https://www.who.int/news/x"
 # What fda.gov answered a GitHub runner on 2026-12-25, whatever the page: a redirect to a page that is itself a 404.
-FDA = "https://www.fda.gov/science-research/pediatrics/fda-pediatric-safety-communications"
+FDA = "https://www.fda.gov/drugs/drug-safety-and-availability/fda-warns-about-one-product"  # not a list page (PDL-220)
 FDA_BLOCK = "https://www.fda.gov/apology_objects/abuse-detection-apology.html"
 FDA_NOTE = "www.fda.gov refused the script (block page, not verified)"
 

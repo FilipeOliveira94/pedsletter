@@ -34,6 +34,8 @@ on the PR (`scripts/check_content.py`).
   alert or news item drops it (D8, amended in F0-11). An attributed dose still
   goes through the number check.
 - Names and terms: `authorship_check.scan_text` (F1-06) on every published field.
+- List pages (tier 2, PDL-220): an address that is a source's home page, or whose last path segment
+  is on `listPages.names` of `src/config/content-gate.json`. It reads the address only, never the page.
 - Raw HTML: a `<` that could open a tag, a comment or a declaration.
 
 Every reason names the check and the field, never the text that failed it.
@@ -45,6 +47,7 @@ import json
 import re
 import sys
 import unicodedata
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Collection, Iterable, Mapping
@@ -270,6 +273,8 @@ class Gate:
     attribution: re.Pattern[str]
     rules: ac.Rules
     max_year: int
+    list_names: frozenset[str]
+    home_languages: frozenset[str]
 
     @classmethod
     def load(cls, max_year: int, rules: ac.Rules | None = None,
@@ -278,7 +283,8 @@ class Gate:
         when they are missing), unless `rules` is given."""
         cfg = json.loads(CONTENT_GATE.read_text(encoding="utf-8"))
         return cls(load_dose(), attribution_pattern(cfg["attribution"]),
-                   rules if rules is not None else ac.load_rules(environ), max_year)
+                   rules if rules is not None else ac.load_rules(environ), max_year,
+                   frozenset(cfg["listPages"]["names"]), frozenset(cfg["listPages"]["languages"]))
 
     def has_dose(self, text: str) -> bool:
         return bool(self.dose.search(normalized(text)))
@@ -293,6 +299,18 @@ class Gate:
     def url_reason(self, url: str) -> str | None:
         """The names check on a URL alone, before the URL is logged."""
         return self._names("url", url)
+
+    def is_list_page(self, url: str, sources: Mapping) -> bool:
+        """Whether an allowed tier 2 URL is a source's home page or a known list page (PDL-220)."""
+        parts = urllib.parse.urlsplit(url)
+        path = [s for s in urllib.parse.unquote(parts.path).lower().split("/") if s]
+        if path and path[-1] in self.list_names:
+            return True
+        roots = [e["domain"].split("/")[1:] for e in sources["tier2"] if e.get("host") == parts.hostname]
+        root = next((r for r in roots if r == path[:len(r)]), [])
+        rest = path[len(root):]
+        # SBP serves its documents at /?acervo_download=1&post_id=...: a query is never a home page.
+        return not parts.query and (not rest or (len(rest) == 1 and rest[0] in self.home_languages))
 
     def content_reason(self, item: Mapping[str, str], source: str | None,
                        source_titles: Collection[str] | None) -> str | None:
