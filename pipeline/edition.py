@@ -25,6 +25,10 @@ Each item's subjects (`assuntos`, PDL-180) come from the fixed list in
 `src/config/posts.json`. The script keeps the listed ones, up to `maxAssuntos`, and
 notes the rest in the log as counts; a bad or missing subject never drops the item.
 
+`brasil` (PDL-154) says that an article's study was done in Brazil. The script keeps it
+only when the collector's `autoresBrasil` or the title or abstract supports it, notes why
+otherwise, and places at most `maxBrasil` such studies, more only to reach `minItems`.
+
 The script applies the edition slots from `src/config/generation.json` to the
 model's ranking (G0, 2026-11-27) and keeps a selection log: one row per ranked
 item, placed or dropped, with the reason. The frontmatter is written with
@@ -61,6 +65,9 @@ ITEM_FIELDS = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", 
                "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes", "candidato", "tema")
 # The one item field that is not text, after `tema`. Never a reason to drop the item, so not in ITEM_FIELDS.
 SUBJECTS_FIELD = "assuntos"
+# A study done in Brazil (PDL-154): a boolean, and like the subjects never a reason to drop the item.
+BRAZIL_FIELD = "brasil"
+NAMES_BRAZIL = re.compile(r"\bbra[sz]il(?:ians?|eir[oa]s?)?\b(?![\s-]+nuts?\b)", re.IGNORECASE)  # not the nut
 BODY_FIELDS = (("porqueImporta", "Por que importa"), ("oQueFoiFeito", "O que foi feito"),
                ("resultado", "Resultado"), ("limitacoes", "Limitações"))
 REQUIRED_TEXT = ("categoria", "tipo", "titulo", "tituloOriginal", "fonte", "url", "acesso",
@@ -111,13 +118,14 @@ def schema(posts: dict, acessos: list[str]) -> dict:
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": [*ITEM_FIELDS, SUBJECTS_FIELD],
+                    "required": [*ITEM_FIELDS, SUBJECTS_FIELD, BRAZIL_FIELD],
                     "properties": {
                         **{k: {"type": "string"} for k in ITEM_FIELDS},
                         "categoria": {"type": "string", "enum": list(posts["categorias"])},
                         "acesso": {"type": "string", "enum": list(acessos)},
                         SUBJECTS_FIELD: {"type": "array", "items": {
                             "type": "string", "enum": [a["id"] for a in posts["assuntos"]]}},
+                        BRAZIL_FIELD: {"type": "boolean"},
                     },
                 },
             },
@@ -161,7 +169,7 @@ def check_item(item: object, categorias: list[str], acessos: list[str]) -> str |
     """Why the item breaks the schema, or None."""
     if not isinstance(item, dict):
         return "not an object"
-    if set(item) - {SUBJECTS_FIELD} != set(ITEM_FIELDS):
+    if set(item) - {SUBJECTS_FIELD, BRAZIL_FIELD} != set(ITEM_FIELDS):
         return "keys differ from the schema"
     if not all(isinstance(item[k], str) for k in ITEM_FIELDS):
         return "a field is not text"
@@ -193,6 +201,20 @@ def item_subjects(raw: object, posts: dict) -> tuple[list[str], str | None]:
     if not kept:
         notes.append("no subject")
     return kept[:limit], "; ".join(notes) or None
+
+
+def done_in_brazil(raw: object, cand: dict | None) -> tuple[bool, str | None]:
+    """(whether the item keeps the flag, why a flag was not kept). `cand` is the article's candidate, None for a
+    guideline, alert or news item."""
+    if not isinstance(raw, bool):
+        return False, "no tag: the flag is not true or false"
+    if not raw:
+        return False, None
+    if cand is None:
+        return False, "no tag: only an artigo item can have it"
+    if cand.get("autoresBrasil") is True or NAMES_BRAZIL.search(f"{cand['title']} {cand['abstract']}"):
+        return True, None
+    return False, "no tag: neither the authors nor the abstract place the study in Brazil"
 
 
 def _age(when: str, today: dt.date) -> int | None:
@@ -269,19 +291,34 @@ def prepare_items(ranked: list, candidates: list[dict], sources: dict, used: set
             row["dropped"] = f"content: {why}"
         else:
             row["age_days"] = age
+            item[BRAZIL_FIELD], note = done_in_brazil(raw.get(BRAZIL_FIELD), cand)
+            if note or item[BRAZIL_FIELD]:
+                row[BRAZIL_FIELD] = note or True
             eligible.append((i, item, age))
     return eligible, log
 
 
 def select(eligible: list[tuple], slots: list[dict], max_items: int, categorias: list[str],
-           log: list[dict]) -> list[dict]:
-    """Apply the slots to the eligible items, in rank order (the trial's rule, F0-08)."""
+           log: list[dict], max_brazil: int, min_items: int) -> list[dict]:
+    """Apply the slots to the eligible items, in rank order (the trial's rule, F0-08). An item that would be the
+    study done in Brazil number `max_brazil` + 1 is passed over, unless the edition would miss `min_items`."""
     used = [0] * len(slots)
     chosen: dict[int, str] = {}
+    items = {i: it for i, it, _ in eligible}
+    over: set[int] = set()  # passed over for the limit alone
+    limit = f"over the limit of {max_brazil} studies done in Brazil"
+
+    def passed_over(i: int) -> bool:
+        if items[i].get(BRAZIL_FIELD) and sum(1 for c in chosen if items[c].get(BRAZIL_FIELD)) >= max_brazil:
+            over.add(i)
+            return True
+        return False
 
     def take_slot(i: int, it: dict, age: int) -> None:
         for n, s in enumerate(slots):
             if s["categoria"] == it["categoria"] and age <= s["days"] and used[n] < s["max"]:
+                if passed_over(i):
+                    return
                 used[n] += 1
                 chosen[i] = f"{s['categoria']} slot, {s['days']} days"
                 return
@@ -296,11 +333,14 @@ def select(eligible: list[tuple], slots: list[dict], max_items: int, categorias:
         if len(chosen) < max_items and i not in chosen:
             take_slot(i, it, age)
     for i, _, _ in eligible:  # then free places, in rank order
-        if len(chosen) < max_items:
-            chosen.setdefault(i, "free place")
-    items = {i: it for i, it, _ in eligible}
+        if len(chosen) < max_items and i not in chosen and not passed_over(i):
+            chosen[i] = "free place"
+    for i in sorted(over):
+        if len(chosen) < min_items:
+            chosen[i] = f"{limit}, to reach the {min_items}-item minimum"
     for i in items:
-        log[i]["placed"] = chosen.get(i, "not placed: edition full or category over its cap")
+        log[i]["placed"] = chosen.get(i) or "not placed: " + (
+            limit if i in over else "edition full or category over its cap")
     order = sorted(chosen, key=lambda i: (categorias.index(items[i]["categoria"]), i))
     return [items[i] for i in order]
 
@@ -371,6 +411,7 @@ def render(resp: dict, items: list[dict], today: dt.date) -> str:
                 "tipo": it["tipo"],
                 "categoria": it["categoria"],
                 "acesso": it["acesso"],
+                **({BRAZIL_FIELD: True} if it.get(BRAZIL_FIELD) is True else {}),
                 **({SUBJECTS_FIELD: it[SUBJECTS_FIELD]} if it.get(SUBJECTS_FIELD) else {}),
             }
             for it in items
@@ -422,7 +463,8 @@ def build(text: str, candidates: list[dict], sources: dict, posts: dict, gen: di
     eligible, log = prepare_items(resp["artigos"], candidates, sources, used, posts["categorias"],
                                   ed["acessos"], today, windows, gate, gt.results_by_url(found))
     eligible = check_links(eligible, candidates, links, log)
-    items = select(eligible, ed["slots"], ed["maxItems"], posts["categorias"], log)
+    items = select(eligible, ed["slots"], ed["maxItems"], posts["categorias"], log,
+                   ed["maxBrasil"], ed["minItems"])
     if len(items) < ed["minItems"]:
         err = InvalidEdition(f"{len(items)} valid item(s) placed, below the {ed['minItems']}-item minimum")
         err.log = log  # type: ignore[attr-defined]

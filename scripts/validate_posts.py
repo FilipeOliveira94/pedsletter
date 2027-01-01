@@ -12,6 +12,8 @@ Rules, from ADR-003 and the F2-01 acceptance:
 - an item's `assuntos` (optional, PDL-180) is a list of one to `maxAssuntos`
   different subjects from `src/config/posts.json`, spelled as there. An
   edition-level `tags`, which editions had before it, is ignored;
+- an item's `brasil` (optional, PDL-154) is `true`, on an `artigo` only: the study
+  was done in Brazil;
 - an item's `comentarios` (optional; PDL-160) is a non-empty list of comments,
   each with `texto` (one paragraph, up to `maxCaracteres`) and an optional `uf`
   from `src/config/comments.json`, and no other key; a key that looks like
@@ -337,6 +339,11 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
             err(f"{at}.publicadoEm", "must be a date (YYYY-MM-DD)")
         if "assuntos" in item and (reason := subjects_reason(item["assuntos"], posts)):
             err(f"{at}.assuntos", reason)
+        if "brasil" in item:
+            if item["brasil"] is not True:
+                err(f"{at}.brasil", "must be true; leave the field out otherwise")
+            elif item.get("categoria") != "artigo":
+                err(f"{at}.brasil", "only for an item of categoria artigo")
         url = item.get("url")
         if _is_text(url):
             reason = check_url(url, sources)

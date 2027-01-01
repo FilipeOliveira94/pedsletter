@@ -72,6 +72,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-198](https://github.com/FilipeOliveira94/pedsletter/issues/198) | Schema check: accept a listed value in other capitals | gate | fix | - | Hi/- | Sm/- | Planned |
 | [PDL-237](https://github.com/FilipeOliveira94/pedsletter/issues/237) | Search popup test fails now and then in CI | site | fix | - | Lo/- | Sm/- | Planned |
+| [PDL-259](https://github.com/FilipeOliveira94/pedsletter/issues/259) | Number check: read a number the abstract writes in words | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 
@@ -80,6 +81,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-73](https://github.com/FilipeOliveira94/pedsletter/issues/73) | Selection review page | publishing | user-requested | - | Med/- | Md/- | Planned |
 | [PDL-166](https://github.com/FilipeOliveira94/pedsletter/issues/166) | Item usefulness rating with a backend | community | user-requested | - | Hi/- | Md/- | Planned |
 | [PDL-167](https://github.com/FilipeOliveira94/pedsletter/issues/167) | Real-time comments with a backend | community | user-requested | - | Hi/- | Lg/- | Planned |
+| [PDL-258](https://github.com/FilipeOliveira94/pedsletter/issues/258) | Older Brazilian studies when recent editions have none | generation | user-requested | - | Hi/- | Md/- | Planned |
 
 ### Planned Features
 

@@ -382,7 +382,7 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
         rel, text = path.relative_to(dist).as_posix(), path.read_text(encoding="utf-8")
         want = subjects.get(m.group(1), []) if (m := re.fullmatch(r"edicoes/(\d{4}-\d\d-\d\d)-resumo/index\.html", rel)) else []
         found = [re.findall(r'<li><a href="/assuntos/([\w-]+)/">([^<]*)</a></li>', u)
-                 for u in re.findall(r'</span></span><ul class="assuntos"[^>]*>(.*?)</ul>', text)]
+                 for u in re.findall(r'</span></span>(?:<span class="origem">Brasil</span>)?<ul class="assuntos"[^>]*>(.*?)</ul>', text)]
         got = [[n for _, n in f] for f in found]
         need(got == want, f"{rel}: subjects {got}, expected {want}")
         need(all(listed.get(i) == n for f in found for i, n in f), f"{rel}: a subject links another's page")
@@ -393,6 +393,16 @@ def check_categories_and_related(dist: Path, avisos: dict[str, str], mark: str) 
         shown = [n for names in want for n in names]
         for name in ("Pneumologia", "Emergência", "Infectologia", "Reumatologia", "Nefrologia e urologia"):
             need(body.count(name) == shown.count(name), f"{rel}: {name!r} outside the item's header")
+    # "Brasil" (PDL-154): only right after the badge of the two flagged items, one of them with no subject. An
+    # invalid value (2026-11-04) and a withdrawn edition (2026-11-18) show nothing.
+    marked = {"2026-11-16": "Artigo fictício A", "2026-11-09": "Artigo fictício G"}
+    for path in sorted(p for p in dist.rglob("*") if p.suffix in (".html", ".xml", ".json")):
+        rel, text = path.relative_to(dist).as_posix(), path.read_text(encoding="utf-8")
+        title = marked.get(m.group(1)) if (m := re.fullmatch(r"edicoes/(\d{4}-\d\d-\d\d)-resumo/index\.html", rel)) else None
+        need(text.count("origem") == (1 if title else 0), f"{rel}: 'Brasil' shown {text.count('origem')} time(s)")
+        if title:
+            need(re.search(r'</span></span><span class="origem">Brasil</span>(<ul class="assuntos".*?</ul>)?<h2[^>]*>' + title, text)
+                 is not None, f"{rel}: 'Brasil' is not in the header of {title!r}")
     sitemap = dist / "sitemap.xml"
     listing = sitemap.read_text(encoding="utf-8") if sitemap.is_file() else ""
     need("/categorias/" not in listing and "/assuntos/" not in listing, "sitemap: lists a category or subject page")

@@ -31,13 +31,14 @@ PEDS = {"name": "Jornal Pediátrico", "ta": "J Ped", "general": False}
 GENERAL = {"name": "Revista Geral", "ta": "Rev Ger", "general": True}
 
 
-def record(pmid, title="Synthetic title", doi=None, abstract="Synthetic abstract.", entrez=(2026, 11, 20)):
+def record(pmid, title="Synthetic title", doi=None, abstract="Synthetic abstract.", entrez=(2026, 11, 20),
+           authors=""):
     doi_xml = f'<ArticleId IdType="doi">{doi}</ArticleId>' if doi else ""
     abs_xml = f"<Abstract><AbstractText>{abstract}</AbstractText></Abstract>" if abstract else ""
     y, m, d = entrez
     return (
         f"<PubmedArticle><MedlineCitation><PMID>{pmid}</PMID><Article>"
-        f"<ArticleTitle>{title}</ArticleTitle>{abs_xml}</Article></MedlineCitation>"
+        f"<ArticleTitle>{title}</ArticleTitle>{abs_xml}{authors}</Article></MedlineCitation>"
         f'<PubmedData><History><PubMedPubDate PubStatus="entrez"><Year>{y}</Year><Month>{m}</Month>'
         f"<Day>{d}</Day></PubMedPubDate></History><ArticleIdList>"
         f'<ArticleId IdType="pubmed">{pmid}</ArticleId>{doi_xml}</ArticleIdList></PubmedData></PubmedArticle>'
@@ -138,7 +139,7 @@ class Candidates(unittest.TestCase):
         self.assertEqual(cands[0], {
             "pmid": "1", "doi": "10.1000/a", "url": "https://doi.org/10.1000/a", "title": "T & U",
             "date": "2026-11-20", "journal": "Jornal Pediátrico", "janela": "30d",
-            "abstract": "Synthetic abstract.",
+            "abstract": "Synthetic abstract.", "autoresBrasil": False,
         })
         self.assertEqual(cands[1]["url"], "https://pubmed.ncbi.nlm.nih.gov/2/")
         self.assertEqual(cands[1]["doi"], "")
@@ -178,6 +179,62 @@ class Candidates(unittest.TestCase):
     def test_round_robin_and_candidate_cap(self):
         out = collect.round_robin([[1, 2, 3], [4], [5, 6]], 4)
         self.assertEqual(out, [1, 4, 5, 2])
+
+
+def authors(*places: tuple[str, ...]) -> str:
+    """An author list with one author per argument, each with these affiliations. No person's name: none is read."""
+    return "<AuthorList>" + "".join(
+        "<Author>" + "".join(f"<AffiliationInfo><Affiliation>{p}</Affiliation></AffiliationInfo>" for p in ps) + "</Author>"
+        for ps in places) + "</AuthorList>"
+
+
+class AuthorsInBrazil(unittest.TestCase):
+    """PDL-154: whether most of the authors with an affiliation have one in Brazil, and nothing else about them."""
+
+    HERE = "Instituto Inventado Um, Cidade Fictícia, Brazil. contato@inventado.example"
+    THERE = "Invented Institute Two, Fictional City, Portugal."
+
+    def flag(self, author_list):
+        cands, _ = run(FakePubMed({("J Ped", "30d"): ["1"]}, {"1": record("1", authors=author_list)}))
+        self.assertEqual(len(cands), 1)
+        return cands[0]["autoresBrasil"]
+
+    def test_the_majority_decides(self):
+        here, there = (self.HERE,), (self.THERE,)
+        for name, author_list, expected in (
+            ("all", authors(here, here), True),
+            ("most", authors(here, here, there), True),
+            ("exactly half", authors(here, there), False),
+            ("few", authors(here, there, there, there, there), False),
+            ("none", authors(there, there), False),
+            ("no affiliation", authors((), ()), False),
+            ("an empty affiliation", authors(("",), (" ",)), False),
+            ("no author list", "", False),
+            ("authors with no affiliation do not count", authors(here, (), ()), True),
+            ("Portuguese spelling", authors(("Instituto Inventado, Brasil.",)), True),
+            ("capitals", authors(("INSTITUTO INVENTADO, BRAZIL",)), True),
+            ("two countries", authors((self.THERE, self.HERE), here, there), True),
+            ("two affiliations in Brazil are one author", authors((self.HERE, self.HERE), there), False),
+            ("inside another word", authors(("Brazilwood Institute, Fictional City, Portugal.",)), False),
+            ("markup inside the text", authors(("Instituto Inventado, <i>Brazil</i>.",)), True),
+        ):
+            with self.subTest(name):
+                self.assertIs(self.flag(author_list), expected)
+
+    def test_no_affiliation_text_is_kept_or_logged(self):
+        fake = FakePubMed({("J Ped", "30d"): ["1"]}, {"1": record("1", authors=authors((self.HERE,), (self.THERE,)))})
+        sources = dict(SOURCES, tier1=dict(SOURCES["tier1"], journals=[PEDS]))
+        with tempfile.TemporaryDirectory() as d:
+            out, buf = Path(d) / "c.json", io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                code = collect.main(["--today", TODAY.isoformat(), "--out", str(out), "--posts", d],
+                                    fetch=fake, sources=sources, config=CONFIG)
+            self.assertEqual(code, 0)
+            written = out.read_text(encoding="utf-8")
+        self.assertEqual(set(json.loads(written)["candidates"][0]),
+                         {"pmid", "doi", "url", "title", "date", "journal", "janela", "abstract", "autoresBrasil"})
+        for word in ("Invent", "Fict", "Portugal", "Brazil", "@", "contato"):
+            self.assertNotIn(word, written + buf.getvalue())
 
 
 class Failures(unittest.TestCase):

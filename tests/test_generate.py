@@ -58,7 +58,7 @@ def item(categoria: str = "artigo", n: int = 1, **kw) -> dict:
             "url": f"https://doi.org/10.1000/test.{n}", "publicadoEm": "", "acesso": "apenas resumo",
             "porqueImporta": f"Importa {MARKER}.", "oQueFoiFeito": "Feito.", "resultado": "Resultado.",
             "limitacoes": "Limitações.", "candidato": str(40000000 + n) if categoria == "artigo" else "",
-            "tema": f"tema {'abcdefghij'[n % 10]}", "assuntos": ["infectologia"]}
+            "tema": f"tema {'abcdefghij'[n % 10]}", "assuntos": ["infectologia"], "brasil": False}
     if categoria != "artigo":
         base.update(url=tier2_url(categoria, n), fonte="OMS", acesso="texto completo",
                     publicadoEm=(TODAY - dt.timedelta(days=3)).isoformat())
@@ -816,7 +816,8 @@ class EditionTest(unittest.TestCase):
     def slots_case(self, ranked):
         log = [{"rank": i + 1} for i in range(len(ranked))]
         elig = [(i, it, age) for i, (it, age) in enumerate(ranked)]
-        return edition.select(elig, GEN["edition"]["slots"], GEN["edition"]["maxItems"], POSTS["categorias"], log), log
+        return edition.select(elig, GEN["edition"]["slots"], GEN["edition"]["maxItems"], POSTS["categorias"], log,
+                              GEN["edition"]["maxBrasil"], GEN["edition"]["minItems"]), log
 
     def test_slots_each_category_first_then_caps_then_free_places(self):
         a = lambda n, age: ({"categoria": "artigo", "n": n}, age)  # noqa: E731
@@ -847,7 +848,7 @@ class EditionTest(unittest.TestCase):
 
     def test_schema_matches_the_item_check(self):
         s = edition.schema(POSTS, GEN["edition"]["acessos"])
-        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), {*edition.ITEM_FIELDS, "assuntos"})
+        self.assertEqual(set(s["properties"]["artigos"]["items"]["required"]), {*edition.ITEM_FIELDS, "assuntos", "brasil"})
         self.assertIsNone(edition.check_item(item(), POSTS["categorias"], GEN["edition"]["acessos"]))
         self.assertEqual(edition.check_item(dict(item(), categoria="x"), POSTS["categorias"], ["apenas resumo"]),
                          "unknown categoria")

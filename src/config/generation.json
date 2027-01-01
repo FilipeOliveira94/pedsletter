@@ -35,6 +35,7 @@
   "edition": {
     "minItems": 3,
     "maxItems": 6,
+    "maxBrasil": 2,
     "maxRankedArticles": 6,
     "maxRankedSearch": 5,
     "slots": [
