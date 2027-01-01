@@ -28,7 +28,10 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
   - Numbers pass, the reader's own included, except sensitive ones: a dose, a date with its day, a contact, a document or record number and one patient's age (Filipe).
   - A capitalized word in mid-sentence is read as a name unless it is in the item, a disease, an acronym or listed in `src/config/comments.json`. Disease names must pass (Filipe).
   - The check runs in the commit hook as well as in CI, because a comment is public from the push on.
-  - PDL-165 can reuse the shape, `pipeline/comments.py` and the block for answers to an edition's question.
+  - The approved answers to an edition's question reuse the shape, `pipeline/comments.py` and the block (PDL-165).
+- 2027-01-01: each edition ends with one discussion question written by the model, with a "Responder" link (PDL-165). The model writes one per ranked item, and the edition gets the best-ranked published item's (Filipe chose this over one question for the whole edition, which is lost when it mentions an item that is left out).
+  - "Responder" fills in the edition, the question and the topic "Comentário sobre um resumo". It is the one link of an edition that chooses the topic (Filipe): only that topic asks whether the answer may be published.
+  - The question has no number at all, even one that is in its item, and no dose word. A refused question costs nothing but itself. Editions published before it stay without one.
 - 2026-12-24: suggested articles do not go into the generator, and the site gets no "Sugira um artigo" link (Filipe; PDL-161 withdrawn at the plan). There is no way to judge whether a suggestion is worth including, readers can already suggest a source, and another link would clutter the layout. The form keeps the topic "Sugerir artigo", unchanged, to show whether readers use it anyway.
 
 ## User feedback
@@ -51,6 +54,7 @@ Readers, mostly physicians who are not technical, give feedback and contribute t
 - The comment check misses a single name that opens a sentence, a name or city in lower case, a name written like an acronym or right after a clinical term ("doença de Maria"), a city the item names, a day written "23.12" and a frequency with no amount ("de 8/8h"). It reads only `comentarios`, not a YAML `#` comment or text under a made-up key. Filipe's read is the guard (PDL-160).
 - The comment check stops some harmless text: an unlisted proper word, "30 mg/g" and any other lab value the dose patterns read as a dose, "5 unidades" when no word such as "neonatais" follows, and a general statement about one child that gives an age ("a criança de 1 ano já aceita bem"; "crianças de 1 ano" passes). A weight such as "1.500 g" passes and still gets the site's "confira no artigo" mark (PDL-160).
 - "médico" under a comment is what the reader declared in the form; nobody verifies it (PDL-160).
+- The question check reads words, not meaning: a question that takes for granted something its item does not say, or that is vague, passes. It also refuses some good ones, such as "dose de reforço" or a question with "recomenda" (PDL-165).
 
 ## Risks
 

@@ -283,10 +283,10 @@ class PromptTest(unittest.TestCase):
         for rule in ('"tema"', "two to eight words", "no comma", "no number", "no dose"):
             self.assertIn(rule, p)
 
-    def test_topic_subjects_and_brasil_are_the_last_fields_the_model_writes_for_an_item(self):
+    def test_topic_subjects_brasil_and_question_are_the_last_fields_the_model_writes_for_an_item(self):
         """After the article's text, so it cannot steer it (PDL-155 is still being measured)."""
         props = edition.schema(tg.POSTS, ["apenas resumo"])["properties"]["artigos"]["items"]["properties"]
-        self.assertEqual(list(props)[-3:], ["tema", "assuntos", "brasil"])
+        self.assertEqual(list(props)[-4:], ["tema", "assuntos", "brasil", "pergunta"])
 
 
 if __name__ == "__main__":

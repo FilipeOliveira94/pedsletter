@@ -20,6 +20,11 @@ Rules, from ADR-003 and the F2-01 acceptance:
   `comentarios` misspelled or in another place is an error, since its text would
   reach the repository unchecked (what the text may hold is
   `pipeline/comments.py`);
+- the edition's `pergunta` (optional, PDL-165) is its discussion question: `texto`,
+  one paragraph; `url`, the address of the item it is about, which must be one of
+  `artigos`; and optional `comentarios`, the approved answers, shaped as an item's.
+  A key that looks like `pergunta` misspelled or in an item is an error too (what
+  the question may hold is `pipeline/question.py`);
 - no mapping has the same key twice: YAML would keep the last one in silence;
 - each `url` is `https://`, with no user, password, port, backslash or `.`/`..`
   path segment (raw or percent-encoded), on a plain DNS host that
@@ -233,8 +238,33 @@ def _like_comments(key: object) -> bool:
     return plain.startswith("com") or difflib.SequenceMatcher(None, plain, "comentarios").ratio() >= 0.7
 
 
+def _comment_list_errors(found: object, at: str, cfg: dict) -> list[str]:
+    """Every error in the shape of one `comentarios` list, which sits at `at`."""
+    if not isinstance(found, list) or not found:
+        return [f"{at}.comentarios: must be a non-empty list"]
+    errors = []
+    for n, c in enumerate(found):
+        here = f"{at}.comentarios[{n}]"
+        if not isinstance(c, dict):
+            errors.append(f"{here}: must be a mapping with texto and uf")
+            continue
+        if set(c) - {"texto", "uf"}:
+            errors.append(f"{here}: only texto and uf are published")
+        texto = c.get("texto")
+        if not _is_text(texto):
+            errors.append(f"{here}.texto: must be non-empty text")
+        elif len(texto.strip().splitlines()) > 1:
+            errors.append(f"{here}.texto: must be one paragraph (use >-)")
+        elif len(texto.strip()) > cfg["maxCaracteres"]:
+            errors.append(f"{here}.texto: over {cfg['maxCaracteres']} characters")
+        if "uf" in c and c["uf"] not in cfg["ufs"]:
+            errors.append(f"{here}.uf: must be a state of src/config/comments.json; leave it out when the reader gave none")
+    return errors
+
+
 def comment_errors(fm: object, comments: dict | None = None) -> list[str]:
-    """Every error in the shape of an edition's reader comments (PDL-160), as "field: message"."""
+    """Every error in the shape of an edition's reader comments (PDL-160) and of the approved answers to its
+    question (PDL-165), as "field: message"."""
     cfg = load_config(COMMENTS_CONFIG) if comments is None else comments
     if not isinstance(fm, dict):
         return []
@@ -247,28 +277,45 @@ def comment_errors(fm: object, comments: dict | None = None) -> list[str]:
             continue
         at = f"artigos[{i}]"
         errors += [f"{at} key {n}: {misplaced}" for n, k in enumerate(item, 1) if k != "comentarios" and _like_comments(k)]
-        if "comentarios" not in item:
-            continue
-        found = item["comentarios"]
-        if not isinstance(found, list) or not found:
-            errors.append(f"{at}.comentarios: must be a non-empty list")
-            continue
-        for n, c in enumerate(found):
-            here = f"{at}.comentarios[{n}]"
-            if not isinstance(c, dict):
-                errors.append(f"{here}: must be a mapping with texto and uf")
-                continue
-            if set(c) - {"texto", "uf"}:
-                errors.append(f"{here}: only texto and uf are published")
-            texto = c.get("texto")
-            if not _is_text(texto):
-                errors.append(f"{here}.texto: must be non-empty text")
-            elif len(texto.strip().splitlines()) > 1:
-                errors.append(f"{here}.texto: must be one paragraph (use >-)")
-            elif len(texto.strip()) > cfg["maxCaracteres"]:
-                errors.append(f"{here}.texto: over {cfg['maxCaracteres']} characters")
-            if "uf" in c and c["uf"] not in cfg["ufs"]:
-                errors.append(f"{here}.uf: must be a state of src/config/comments.json; leave it out when the reader gave none")
+        if "comentarios" in item:
+            errors += _comment_list_errors(item["comentarios"], at, cfg)
+    question = fm.get("pergunta")
+    if isinstance(question, dict) and "comentarios" in question:
+        errors += _comment_list_errors(question["comentarios"], "pergunta", cfg)
+    return errors
+
+
+def _like_question(key: object) -> bool:
+    """Whether a key could be `pergunta` misspelled: "Pergunta", "perguntas", "questão"."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", str(key).casefold()) if unicodedata.category(c) != "Mn").strip()
+    return plain.startswith(("perg", "quest")) or difflib.SequenceMatcher(None, plain, "pergunta").ratio() >= 0.75
+
+
+def question_errors(fm: object) -> list[str]:
+    """Every error in the shape of an edition's discussion question (PDL-165), as "field: message". What its text
+    may hold is `pipeline/question.py`."""
+    if not isinstance(fm, dict):
+        return []
+    misplaced = "not a field; a question goes in the edition's pergunta"
+    items = [it if isinstance(it, dict) else {} for it in fm["artigos"]] if isinstance(fm.get("artigos"), list) else []
+    # As in comment_errors, the key is not printed.
+    errors = [f"frontmatter key {n}: {misplaced}" for n, k in enumerate(fm, 1) if k != "pergunta" and _like_question(k)]
+    errors += [f"artigos[{i}] key {n}: {misplaced}" for i, it in enumerate(items) for n, k in enumerate(it, 1) if _like_question(k)]
+    if "pergunta" not in fm:
+        return errors
+    question = fm["pergunta"]
+    if not isinstance(question, dict):
+        return [*errors, "pergunta: must be a mapping with texto and url"]
+    if set(question) - {"texto", "url", "comentarios"}:
+        errors.append("pergunta: only texto, url and comentarios are published")
+    texto = question.get("texto")
+    if not _is_text(texto):
+        errors.append("pergunta.texto: must be non-empty text")
+    elif len(texto.strip().splitlines()) > 1:
+        errors.append("pergunta.texto: must be one paragraph")
+    url = question.get("url")
+    if not _is_text(url) or url not in [it.get("url") for it in items]:
+        errors.append("pergunta.url: must be the url of one of artigos")
     return errors
 
 
@@ -311,7 +358,7 @@ def validate_post(name: str, fm: object, posts: dict, sources: dict) -> list[str
     elif fm.get("motivoRetirada") is not None and not isinstance(fm["motivoRetirada"], str):
         err("motivoRetirada", "must be text")
 
-    errors += [f"{name}: {e}" for e in comment_errors(fm)]
+    errors += [f"{name}: {e}" for e in (*comment_errors(fm), *question_errors(fm))]
 
     if "artigos" not in fm:
         err("artigos", "missing")

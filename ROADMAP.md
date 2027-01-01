@@ -73,6 +73,7 @@ Unscheduled work, no milestone, by type.
 | [PDL-186](https://github.com/FilipeOliveira94/pedsletter/issues/186) | Current category pill looks like the others in high-contrast mode | site | fix | - | Lo/- | Sm/- | Planned |
 | [PDL-198](https://github.com/FilipeOliveira94/pedsletter/issues/198) | Schema check: accept a listed value in other capitals | gate | fix | - | Hi/- | Sm/- | Planned |
 | [PDL-237](https://github.com/FilipeOliveira94/pedsletter/issues/237) | Search popup test fails now and then in CI | site | fix | - | Lo/- | Sm/- | Planned |
+| [PDL-261](https://github.com/FilipeOliveira94/pedsletter/issues/261) | Comment check: read feminine hundreds before a unit as a dose | gate | fix | - | Hi/- | Sm/- | Planned |
 
 ### User Requested Features
 

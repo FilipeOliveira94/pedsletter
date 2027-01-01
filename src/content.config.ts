@@ -6,6 +6,9 @@ import { comentarios, fixtureMode, fixturePostsDir, postsDir } from "./config/si
 // Editions (ADR-003). This schema only types the fields the pages render. The
 // rules and their messages live in scripts/validate_posts.py (F2-01), which CI
 // runs on every PR outside the build (make validate-posts).
+// Reader comments Filipe approved (PDL-160), under an item or the question.
+const comentariosAprovados = z.array(z.strictObject({ texto: z.string().trim().min(1), uf: z.enum(comentarios.ufs).optional() }));
+
 const artigo = z.object({
   titulo: z.string(),
   fonte: z.string(),
@@ -15,8 +18,8 @@ const artigo = z.object({
   categoria: z.string(),
   acesso: z.string(),
   assuntos: z.array(z.string()).default([]),
-  // Reader comments Filipe approved (PDL-160); src/markdown/reader-comments.ts shows them.
-  comentarios: z.array(z.strictObject({ texto: z.string().trim().min(1), uf: z.enum(comentarios.ufs).optional() })).optional(),
+  // src/markdown/reader-comments.ts shows them.
+  comentarios: comentariosAprovados.optional(),
 });
 
 const posts = defineCollection({
@@ -31,6 +34,8 @@ const posts = defineCollection({
     // (docs/operations.md, "Correct an edition"); a bad entry stops the build.
     correcoes: z.array(z.strictObject({ data: z.date(), motivo: z.string().trim().min(1) })).default([]),
     artigos: z.array(artigo),
+    // The discussion question (PDL-165) and the address of the item it is about.
+    pergunta: z.strictObject({ texto: z.string().trim().min(1), url: z.string(), comentarios: comentariosAprovados.optional() }).optional(),
   }),
 });
 

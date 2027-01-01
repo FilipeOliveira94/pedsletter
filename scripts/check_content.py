@@ -12,7 +12,10 @@ plus free public lookups, can show:
   from is not in the PR);
 - offline too, every reader comment, in withdrawn editions as well, since their
   files are public (PDL-160): its shape (`validate_posts.comment_errors`) and
-  what it may not hold (`pipeline/comments.py`);
+  what it may not hold (`pipeline/comments.py`); the approved answers to the
+  edition's discussion question get the same check;
+- offline too, the discussion question (PDL-165): its shape in every edition, and
+  in one that is not withdrawn the job's own check (`pipeline/question.py`);
 - with `--online-since REF`, for the editions added or changed since REF (CI
   passes the PR merge commit's first parent): the link checks, and each journal
   article's numbers against its abstract fetched again from PubMed (the PMID of
@@ -55,6 +58,7 @@ import comments as cm  # noqa: E402
 import edition  # noqa: E402
 import gate as gt  # noqa: E402
 import links as lk  # noqa: E402
+import question as qn  # noqa: E402
 import validate_posts as vp  # noqa: E402
 
 LABELS = {label: key for key, label in edition.BODY_FIELDS}
@@ -130,19 +134,36 @@ def items_with_text(fm: dict, body: str) -> tuple[list[dict], list[str]]:
 
 
 def check_comments(name: str, fm: dict, body: str, check: cm.CommentCheck) -> list[str]:
-    """Findings on the edition's reader comments (PDL-160): the item and the comment by position, never the text."""
+    """Findings on the edition's reader comments (PDL-160) and on the answers to its question (PDL-165): the item
+    and the comment by position, never the text."""
     findings = [f"{name}: {e}" for e in vp.comment_errors(fm)]
     sections = {s["url"]: s for s in parse_body(body)[1]}
+    question = fm["pergunta"] if isinstance(fm.get("pergunta"), dict) else {}
+    texts = {}  # an item's address -> its published text
+    lists = [("pergunta", question, question.get("url"))]
     for i, it in enumerate(fm["artigos"]):
-        found = it.get("comentarios") if isinstance(it, dict) else None
-        if not isinstance(found, list):
+        if not isinstance(it, dict):
             continue
         s = sections.get(it.get("url"), {"fields": {}})
-        item_text = " ".join([*(str(it.get(k) or "") for k in ("titulo", "fonte", "tipo")), *s["fields"].values()])
-        for n, c in enumerate(found):
-            if isinstance(c, dict) and isinstance(c.get("texto"), str) and (why := check.reason(c["texto"], item_text)):
-                findings.append(f"{name}: artigos[{i}].comentarios[{n}]: {why}")
+        texts[str(it.get("url"))] = " ".join([*(str(it.get(k) or "") for k in ("titulo", "fonte", "tipo")), *s["fields"].values()])
+        lists.append((f"artigos[{i}]", it, it.get("url")))
+    for at, holder, url in lists:
+        found = holder.get("comentarios")
+        for n, c in enumerate(found if isinstance(found, list) else []):
+            if isinstance(c, dict) and isinstance(c.get("texto"), str) and (why := check.reason(c["texto"], texts.get(str(url), ""))):
+                findings.append(f"{name}: {at}.comentarios[{n}]: {why}")
     return findings
+
+
+def question_reason(fm: dict, items: list[dict], gate: gt.Gate) -> str | None:
+    """Why the discussion question cannot be published (PDL-165), or None: the job's check, on the same item text."""
+    question = fm.get("pergunta")
+    if not isinstance(question, dict):  # absent, or an error of vp.question_errors
+        return None
+    about = next((it for it in items if it["url"] == question.get("url")), None)
+    if about is None:
+        return "its url is no item's"
+    return qn.QuestionCheck.load().reason(question.get("texto"), qn.item_text(about), gate)
 
 
 def article_record(url: str, links: lk.Links) -> tuple[str | None, dict | None]:
@@ -195,6 +216,8 @@ def check_edition(name: str, text: str, links: lk.Links | None) -> tuple[list[st
             notes.append(f"{name}: artigos[{i}]: number in a tier 2 titulo, checked only by the generation job")
     if why := gate.edition_reason(fm, sources):
         findings.append(f"{name}: edition fields: {why}")
+    if why := question_reason(fm, items, gate):
+        findings.append(f"{name}: pergunta: {why}")
     return findings, notes
 
 
@@ -252,6 +275,7 @@ def main(argv: list[str] | None = None, links: lk.Links | None = None) -> int:
             findings.append(f"{f.name}: no artigos list (make validate-posts)")
             continue
         text = f.read_text(encoding="utf-8")
+        findings += [f"{f.name}: {e}" for e in vp.question_errors(fm)]
         findings += check_comments(f.name, fm, body_of(text), comment_check)
         if fm.get("status") == "retirado":
             continue
