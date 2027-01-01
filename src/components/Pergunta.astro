@@ -1,0 +1,50 @@
+---
+// The edition's discussion question (PDL-165): the question, the item it is
+// about, a link to the feedback form with the edition and the question filled
+// in, and the answers Filipe approved, shown as reader comments are
+// (src/markdown/reader-comments.ts). The question is AI-written and an answer is
+// a reader's text, so both are escaped text, never Markdown. What they may hold
+// is checked before the merge (pipeline/question.py, pipeline/comments.py).
+import type { CollectionEntry } from "astro:content";
+import { comentarios as textos, feedback, pergunta as config } from "../config/site";
+import { linkFeedback } from "../lib/feedback";
+import { rotuloComentario } from "../markdown/reader-comments";
+import ComDoses from "./ComDoses.astro";
+
+interface Props {
+  pergunta: NonNullable<CollectionEntry<"posts">["data"]["pergunta"]>;
+  // The edition's absolute address, which the form gets.
+  pagina: string;
+  // The item the question is about; without an id the page has no section to link.
+  item: { titulo: string; id: string | undefined };
+}
+
+const { pergunta, pagina, item } = Astro.props;
+const respostas = pergunta.comentarios ?? [];
+// The one link of an edition that chooses the topic for the reader: only this
+// topic asks whether the answer may be published.
+const responder = linkFeedback(feedback, { pagina, item: `${config.titulo}: ${pergunta.texto}`, assunto: "comentario" });
+---
+
+<section class="pergunta" aria-labelledby="pergunta-titulo">
+  <h2 id="pergunta-titulo">{config.titulo}</h2>
+  <p class="pergunta-texto">{pergunta.texto}</p>
+  <p class="pergunta-sobre">
+    {config.sobre}: {item.id ? <a href={`#${item.id}`}><ComDoses texto={item.titulo} /></a> : <ComDoses texto={item.titulo} />}
+  </p>
+  <p class="pergunta-responder">
+    <a href={responder}>{config.responder}</a> (formulário do Google; não inclua dados de pacientes).
+  </p>
+  {respostas.length > 0 && (
+    <div class="comentarios">
+      <h3>{textos.titulo}</h3>
+      <p class="comentarios-nota">{textos.nota}</p>
+      {respostas.map((c) => (
+        <figure class="comentario">
+          <blockquote><p><ComDoses texto={c.texto} /></p></blockquote>
+          <figcaption>{rotuloComentario(c.uf, textos)}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )}
+</section>

@@ -67,6 +67,7 @@ import authorship_check as ac  # noqa: E402
 import edition  # noqa: E402
 import gate as gt  # noqa: E402
 import links as lk  # noqa: E402
+import question as qn  # noqa: E402
 import validate_posts as vp  # noqa: E402
 
 GENERATION_CONFIG = ROOT / "src/config/generation.json"
@@ -121,7 +122,7 @@ def search_prompt(gen: dict, only: str | None = None, max_uses: int | None = Non
 
 
 def write_prompt(gen: dict, posts: dict) -> str:
-    ed = gen["edition"]
+    ed, question = gen["edition"], load_json(qn.CONFIG)
     lines = [f"  - {CATEGORY_NAMES[s['categoria']]} ({s['categoria']}): up to {s['max']} from the last {s['days']} days;"
              for s in ed["slots"]]
     subjects = [f"  - {a['id']}: {a['nome']}" + (f" ({a['nota']})" if "nota" in a else "") for a in posts["assuntos"]]
@@ -129,7 +130,8 @@ def write_prompt(gen: dict, posts: dict) -> str:
         max_ranked_articles=ed["maxRankedArticles"], max_ranked_search=ed["maxRankedSearch"],
         max_items=ed["maxItems"], max_brazil=ed["maxBrasil"], max_ranked_brazil=ed["maxBrasil"] + 1,
         slot_rules="\n".join(lines),
-        max_subjects=posts["maxAssuntos"], subject_list="\n".join(subjects))
+        max_subjects=posts["maxAssuntos"], subject_list="\n".join(subjects),
+        question_openers=", ".join(question["aberturas"]), max_question=question["maxCaracteres"])
 
 
 def data_json(value: Any) -> str:
@@ -370,7 +372,8 @@ def report(metrics: dict) -> str:
               f"| Possibly billed, not recorded (failed requests, up to) | {_money(metrics['unrecorded_up_to_usd'])} |",
               f"| Candidates | {metrics['candidates']} |", f"| Search results | {metrics['search_results']} |",
               f"| Items ranked | {metrics['ranked']} |", f"| Items placed | {metrics['placed']} |",
-              f"| Items tagged Brasil | {metrics['brazil_placed']} |"]
+              f"| Items tagged Brasil | {metrics['brazil_placed']} |",
+              f"| Discussion question | {'from rank ' + str(metrics['question_rank']) if metrics['question_rank'] else 'none'} |"]
     if metrics["edition_accepted"]:
         lines.append("| Title and summary | "
                      + ("rebuilt by the script from the published items" if metrics["opening_rebuilt"]
@@ -388,6 +391,8 @@ def report(metrics: dict) -> str:
         lines += ["", "Subjects:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["subject_notes"]]
     if metrics.get("brazil_notes"):
         lines += ["", "Brasil:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["brazil_notes"]]
+    if metrics.get("question_notes"):
+        lines += ["", "Discussion question:"] + [f"- rank {n['rank']}: {n['note']}" for n in metrics["question_notes"]]
     if metrics["warnings"]:
         lines += ["", "Warnings:"] + [f"- {w}" for w in metrics["warnings"]]
     lines += ["", f"Prices checked on {metrics['prices_checked']}; message IDs in `metrics.json`."]
@@ -427,7 +432,7 @@ def load_candidates(args, today: dt.date | None, sources: dict, used: set[str]) 
 
 
 def selection_metrics(log: list[dict]) -> dict:
-    """The dropped items, link, topic, subject and Brasil notes of the selection log, for the report: rank, category,
+    """The dropped items, link, topic, subject, Brasil and question notes of the selection log, for the report: rank, category,
     the URL only when it passed the allow list (as in the log), and the reason; never model text."""
     brazil = [(r, r.get("placed", "")) for r in log if "brasil" in r]
     return {"dropped": [{"rank": r["rank"], "categoria": r.get("categoria"), "url": r.get("url"),
@@ -435,6 +440,8 @@ def selection_metrics(log: list[dict]) -> dict:
             "link_notes": [{"rank": r["rank"], "note": r["link"]} for r in log if "link" in r],
             "topic_notes": [{"rank": r["rank"], "note": r["tema"]} for r in log if "tema" in r],
             "subject_notes": [{"rank": r["rank"], "note": r["assuntos"]} for r in log if "assuntos" in r],
+            "question_rank": next((r["rank"] for r in log if r.get("pergunta") is True), None),
+            "question_notes": [{"rank": r["rank"], "note": r["pergunta"]} for r in log if isinstance(r.get("pergunta"), str)],
             "brazil_placed": sum(1 for r, placed in brazil
                                  if r["brasil"] is True and placed and not placed.startswith("not placed")),
             "brazil_notes": [{"rank": r["rank"], "note": placed if r["brasil"] is True else r["brasil"]}
@@ -471,6 +478,7 @@ def run(args, client=None, links=None) -> int:
                      "candidates": 0, "search_results": 0, "search_top_up": None, "failed_searches": None,
                      "ranked": 0, "placed": 0, "dropped": [], "link_notes": [],
                      "topic_notes": [], "subject_notes": [], "brazil_placed": 0, "brazil_notes": [],
+                     "question_rank": None, "question_notes": [],
                      "opening_rebuilt": False,
                      "edition_dropped": None}
     code = EXIT_OK
@@ -555,7 +563,7 @@ def run(args, client=None, links=None) -> int:
                                     gate, found, links)
         except edition.InvalidEdition as e:
             log = getattr(e, "log", [])
-            metrics.update(ranked=len(log), edition_dropped=str(e), **selection_metrics(log) | {"brazil_placed": 0})
+            metrics.update(ranked=len(log), edition_dropped=str(e), **selection_metrics(log) | {"brazil_placed": 0, "question_rank": None})
             if log:
                 (out / "selection.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
             raise RunStopped(EXIT_NO_EDITION, f"no edition: {e}")

@@ -4,7 +4,8 @@ import { getCollection, render, type CollectionEntry } from "astro:content";
 import AvisoIA from "../../components/AvisoIA.astro";
 import Categoria from "../../components/Categoria.astro";
 import Contagem from "../../components/Contagem.astro";
-import Relacionadas from "../../components/Relacionadas.astro";
+import Pergunta from "../../components/Pergunta.astro";
+import Relacionadas from"../../components/Relacionadas.astro";
 import Base from "../../layouts/Base.astro";
 import { lerItensCorpo } from "../../lib/categorias";
 import { LISTA_ID } from "../../markdown/categorize-items";
@@ -61,7 +62,13 @@ const previa = `${og.aiPrefix} ${marcarDoses(edicao.data.resumo, DOSE, doseAviso
 // Feedback (PDL-158): a plain link to the Google Form with this edition's
 // address filled in. Only the published branch shows it. Each item has its own,
 // from src/markdown/feedback-links.ts.
-const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, edicao.id) });
+const pagina = enderecoEdicao(feed.siteUrl, edicao.id);
+const comentar = linkFeedback(feedback, { pagina });
+// The discussion question (PDL-165), tied to its item by address.
+const { pergunta } = edicao.data;
+const sobre = pergunta && artigos.findIndex((a) => a.url === pergunta.url);
+if (!retirada && sobre === -1) throw new Error(`${edicao.id}: pergunta.url is not one of artigos`);
+const itemPergunta = { titulo: artigos[sobre ?? -1]?.titulo ?? "", id: itens.find((i) => i.artigo === sobre)?.id };
 ---
 
 {
@@ -135,6 +142,7 @@ const comentar = linkFeedback(feedback, { pagina: enderecoEdicao(feed.siteUrl, e
                 </ul>
               </section>
             )}
+            {pergunta && <Pergunta pergunta={pergunta} pagina={pagina} item={itemPergunta} />}
             <p class="edicao-feedback">
               <a href={comentar}>{TEXTO_FEEDBACK_EDICAO}</a> (formulário do Google; não inclua dados de pacientes).
             </p>

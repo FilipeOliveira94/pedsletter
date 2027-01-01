@@ -1369,6 +1369,69 @@ class CommentsTest(unittest.TestCase):
         self.assertIn("reader comment outside a published edition", found)
 
 
+class QuestionTest(unittest.TestCase):
+    """The discussion question's block (PDL-165): the one place where an edition's form link chooses the topic."""
+    CFG = json.loads((ROOT / "src/config/question.json").read_text(encoding="utf-8"))
+    TOPIC = json.loads((ROOT / "src/config/feedback.json").read_text(encoding="utf-8"))["assuntos"]["comentario"]
+    TEXT = "Como isso muda a sua prática & rotina?"
+
+    def link(self, edition="e1", text=TEXT, topic=TOPIC, **extra):
+        return feedback(edition, f"{self.CFG['titulo']}: {text}", **{FORM.topic: topic, **extra})
+
+    def block(self, *inside, text=TEXT, cls="pergunta"):
+        return (f'<section class="{cls}"><h2>{self.CFG["titulo"]}</h2><p class="pergunta-texto">{html.escape(text)}</p>'
+                f'<p>Sobre: <a href="#Item-1">T</a></p>{"".join(inside)}</section>')
+
+    def check(self, *blocks, item_extra="", after=REPORT, rel="edicoes/e1/index.html", corpo=True):
+        parser = sc.PageParser(RULES.ai_notice_body_class)
+        items = section(1, feedback(item="Item 1: T") + item_extra)
+        parser.feed(f'<body><div class="{"corpo" if corpo else "outro"}">{items}</div>{"".join(blocks)}{after}</body>')
+        parser.close()
+        return [f.message for f in (*sc.check_feedback(rel, parser, RULES), *sc.check_comments(rel, parser, RULES))]
+
+    def test_a_right_block_and_no_block_pass(self):
+        self.assertEqual(self.check(self.block(self.link())), [])
+        self.assertEqual(self.check(), [])
+
+    def test_answers_in_the_block_follow_the_comment_rules(self):
+        ct = CommentsTest()
+        self.assertEqual(self.check(self.block(self.link(), ct.block(ct.figure(), ct.figure(None)))), [])
+        for answers, why in ((ct.block(ct.figure(), note=""), "without the opinion note"), (ct.figure(), "outside its item's block"),
+                             (ct.block(ct.figure(label="médico, Recife")), "needs a label"), (ct.block(ct.figure()) * 2, "two blocks")):
+            self.assertIn(why, " ".join(self.check(self.block(self.link(), answers))))
+
+    def test_a_wrong_link_in_the_block_fails(self):
+        for links, why in (
+                ((), "needs one form link"), ((self.link(), self.link()), "needs one form link"),
+                ((self.link("e2"),), "needs one form link"), ((self.link(text="Outra?"),), "needs one form link"),
+                ((feedback(**{FORM.topic: self.TOPIC}),), "needs one form link"), ((feedback(item="Item 1: T"),), "needs one form link"),
+                ((feedback(item=f"{self.CFG['titulo']}: {self.TEXT}"),), "needs one form link"),  # no topic
+                *(((self.link(topic=t),), "needs one form link") for t in FORM.topics if t != self.TOPIC),
+                ((self.link(topic="Outra coisa"),), "topic the form does not have"),
+                ((self.link(**{FORM.source: "X"}),), "a field it must not"), ((self.link(**{"entry.999": "SP"}),), "a field it must not"),
+                ((self.link().replace(FORM.form_url, FORM.form_url.replace("1FAI", "2FAI")),), "another Google Form")):
+            with self.subTest(links=links):
+                self.assertIn(why, " ".join(self.check(self.block(*links))))
+
+    def test_every_other_link_of_an_edition_keeps_its_rules(self):
+        block = self.block(self.link())
+        for kw, why in (({"after": feedback(**{FORM.topic: self.TOPIC})}, "a field it must not"),
+                        ({"after": REPORT + self.link()}, "a field it must not"),
+                        ({"after": REPORT + feedback(item="X")}, "needs one feedback link of its own"),
+                        ({"after": REPORT * 2}, "needs one feedback link of its own"), ({"after": ""}, "needs one feedback link of its own"),
+                        ({"item_extra": self.link()}, "a field it must not")):
+            with self.subTest(kw=kw):
+                self.assertIn(why, " ".join(self.check(block, **kw)))
+
+    def test_only_one_block_outside_the_items_of_a_published_edition(self):
+        block = self.block(self.link())
+        self.assertIn("more than one discussion question", " ".join(self.check(block, block)))
+        self.assertIn("inside an item", " ".join(self.check(item_extra=block)))
+        for kw in ({"rel": "index.html"}, {"corpo": False}):
+            self.assertIn("discussion question outside a published edition", " ".join(self.check(block, **kw)))
+        self.assertIn("without its text", " ".join(self.check(self.block(self.link(text=""), text=" "))))
+
+
 class RealConfigTest(unittest.TestCase):
     def test_indexing_config(self):
         self.assertTrue(RULES.indexing.on)

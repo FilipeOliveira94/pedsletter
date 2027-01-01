@@ -28,8 +28,11 @@ depends on the switch `indexavel` in `src/config/indexing.json` (PDL-86):
   edition has none; on any page, a link to a Google Form goes to that form and
   fills in only the page, the reference and one of the form's topics (PDL-158),
   or is the bare address of the requests form of `src/config/requests.json` (PDL-164);
-- reader comments (PDL-160) appear only inside an item of a published edition,
-  one block per item, each with the opinion note first and a label of
+- the discussion question (PDL-165) appears at most once, outside the items of a
+  published edition, with one form link that names the edition, the question and
+  the topic "comentario"; no other link of an edition chooses the topic;
+- reader comments (PDL-160) appear only inside an item or the discussion question
+  of a published edition, one block in each, each with the opinion note first and a label of
   `src/config/comments.json` (a state is one of its `ufs`) under each comment,
   and hold text only: no link, image or other element;
 - the sources page (`sourcesPage`) shows every source of `sources.json` once,
@@ -205,6 +208,9 @@ class FeedbackRules:
     topics: tuple[str, ...]
     # The topic of the Fontes page's links (PDL-159).
     source_topic: str = ""
+    # The topic of the discussion question's link (PDL-165) and the text before the question in its item field.
+    question_topic: str = ""
+    question_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -283,6 +289,7 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
         requests = json.loads((config_dir / "requests.json").read_text(encoding="utf-8"))
         sources = json.loads((config_dir / "sources.json").read_text(encoding="utf-8"))
         comments = json.loads((config_dir / "comments.json").read_text(encoding="utf-8"))
+        question = json.loads((config_dir / "question.json").read_text(encoding="utf-8"))
         search = json.loads((config_dir / "search.json").read_text(encoding="utf-8"))
         if doses["flags"] != "i":
             raise ValueError("dose-patterns.json: only the i flag is shared with JavaScript")
@@ -305,7 +312,8 @@ def load_rules(config_dir: Path = CONFIG_DIR) -> Rules:
                                    tuple(str(f) for f in feedback["campos"]["paginas"]),
                                    tuple(str(f) for f in feedback["campos"]["itens"]), str(feedback["campos"]["fonte"]),
                                    tuple(str(t) for t in feedback["assuntos"].values()),
-                                   str(feedback["assuntos"]["fonte"])),
+                                   str(feedback["assuntos"]["fonte"]), str(feedback["assuntos"]["comentario"]),
+                                   str(question["titulo"])),
             requests_url=str(requests["formUrl"]),
             search_index=str(search["index"]),
             sources=SourceRules(str(paths["sourcesPage"]), source_entries(sources)),
@@ -395,6 +403,10 @@ class CommentBlock:
     other_tags: int = 0
 
 
+# What a link or a comment inside the discussion question's block (PDL-165) has in place of an item id.
+QUESTION = "pergunta"
+
+
 class PageParser(HTMLParser):
     def __init__(self, body_class: str = "") -> None:
         super().__init__(convert_charrefs=True)
@@ -409,9 +421,14 @@ class PageParser(HTMLParser):
         # Every <link rel="canonical"> href outside <template> and <noscript> (PDL-81).
         self.canonical: list[str] = []
         # Every <a href> outside <template> and <noscript>, with the id of the
-        # edition item (<section class="item">) it sits in, or "" (PDL-158).
+        # edition item (<section class="item">) it sits in, QUESTION in the
+        # discussion question's block, or "" (PDL-158, PDL-165).
         self.links: list[tuple[str, str]] = []
         self.items: list[str] = []
+        # The question's text in each <section class="pergunta">, and the blocks found inside an item.
+        self.questions: list[str] = []
+        self._question_text: int | None = None
+        self.nested_questions = 0
         self._item = ""
         self._item_depth = 0
         # The texts and the link addresses of each <li class="fonte"> (PDL-159).
@@ -469,6 +486,14 @@ class PageParser(HTMLParser):
         if tag == "section" and "item" in a.get("class", "").split() and not self._inert():
             self._item, self._item_depth = a.get("id", ""), len(self._stack)
             self.items.append(self._item)
+        if tag == "section" and QUESTION in a.get("class", "").split() and not self._inert():
+            self.questions.append("")
+            if self._item:  # an item's links keep the item's rules
+                self.nested_questions += 1
+            else:
+                self._item, self._item_depth = QUESTION, len(self._stack)
+        if "pergunta-texto" in a.get("class", "").split() and self._item == QUESTION and not self._inert():
+            self._question_text = len(self._stack)
         self._comment_start(tag, set(a.get("class", "").split()))
         for attr in () if canonical_only else RESOURCE_ATTRS.get(tag, ()):
             urls = srcset_urls(a.get(attr, "")) if attr == "srcset" else [a.get(attr, "")]
@@ -531,6 +556,8 @@ class PageParser(HTMLParser):
                     self._source_depth = None
                 if self._comment_depth is not None and i <= self._comment_depth:
                     self._comment_depth = None
+                if self._question_text is not None and i <= self._question_text:
+                    self._question_text = None
                 break
 
     def handle_data(self, data: str) -> None:
@@ -543,6 +570,8 @@ class PageParser(HTMLParser):
         if not self._hidden():
             self._comment_data(data)
             self.text.append(data)
+            if self._question_text is not None:
+                self.questions[-1] += data
             if self._source_depth is not None and data.strip():
                 self.sources[-1][0].append(normalize(data))
 
@@ -628,12 +657,13 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
         return []
     out: list[Finding] = []
     edition = EDITION_PAGE.fullmatch(rel)
-    # An edition does not choose the topic for the reader (PDL-158).
-    allowed = {"usp", *fb.pages, *fb.items} | (set() if edition else {fb.topic, fb.source})
     found: list[tuple[str, str, str]] = []  # (item id, page, item named) of each well-formed link
+    topics: list[str | None] = []  # the topic of each link in the question's block
     for href, item in parser.links:
         if not is_google_form(href) or href == rules.requests_url:  # the requests form takes no query (PDL-164)
             continue
+        # An edition does not choose the topic for the reader (PDL-158), except in its question's block (PDL-165).
+        allowed = {"usp", *fb.pages, *fb.items} | ({fb.topic} if item == QUESTION else set() if edition else {fb.topic, fb.source})
         base, _, query = href.partition("?")
         pairs = parse_qsl(query, keep_blank_values=True)
         values = dict(pairs)
@@ -651,11 +681,24 @@ def check_feedback(rel: str, parser: PageParser, rules: Rules) -> list[Finding]:
             out.append(Finding(rel, "feedback link names a dose without the mark"))
         else:
             found.append((item, at, named))
+            topics += [values.get(fb.topic)] if item == QUESTION else []
+    if parser.questions and not (edition and parser.text_before_body is not None):
+        out.append(Finding(rel, "discussion question outside a published edition"))
     if parser.text_before_body is None:
         if edition and found:
             out.append(Finding(rel, "feedback link on a withdrawn edition"))
         return out
     here = f"{feed.site_url}/{rel.removesuffix('index.html')}"
+    if len(parser.questions) > 1:
+        out.append(Finding(rel, "more than one discussion question"))
+    if parser.nested_questions:
+        out.append(Finding(rel, "discussion question inside an item"))
+    elif parser.questions:
+        text = normalize(parser.questions[0])
+        if not text:
+            out.append(Finding(rel, "discussion question without its text"))
+        if ([(p, r) for i, p, r in found if i == QUESTION], topics) != ([(here, f"{fb.question_label}: {text}")], [fb.question_topic]):
+            out.append(Finding(rel, "the discussion question needs one form link, naming this edition, the question and its topic"))
     if [(p, r) for i, p, r in found if not i] != [(here, "")]:
         out.append(Finding(rel, "a published edition needs one feedback link of its own, naming it"))
     for n, item in enumerate(parser.items, 1):

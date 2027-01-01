@@ -573,13 +573,13 @@ def check(dist: Path) -> list[str]:
         need("<b>retirada" not in gone, "withdrawn page: raw HTML in the reason rendered")
         need('href="/"' in gone, "withdrawn page: no link to the home page")
         for marker in ('class="indice"', 'class="cat ', 'class="contagem"', 'class="item', "Nesta edição", "data-item", "docs.google.com",
-                       "wa.me", "compartilhar", "comentario"):
+                       "wa.me", "compartilhar", "comentario", 'class="pergunta'):
             need(marker not in gone.replace(requests_form, ""), f"withdrawn page: {marker!r} present")
     home = (dist / "index.html").read_text(encoding="utf-8")
     need(f'href="/edicoes/{WITHDRAWN}/"' not in home, "home links the withdrawn edition")
     withdrawn_content = ("Edição de teste retirada", "MARCADOR-RESUMO-RETIRADO", "MARCADOR-CONTEUDO-RETIRADO",
                          "marcador-tag-retirada", "Artigo fictício C", "ficticio-c", "MARCADOR-CORRECAO-RETIRADA",
-                         "MARCADOR-COMENTARIO-RETIRADO")
+                         "MARCADOR-COMENTARIO-RETIRADO", "MARCADOR-PERGUNTA-RETIRADA", "MARCADOR-RESPOSTA-RETIRADA")
     for path in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")):
         text = path.read_text(encoding="utf-8")
         for marker in withdrawn_content:
@@ -627,6 +627,28 @@ def check(dist: Path) -> list[str]:
     holders = [str(p.relative_to(dist)) for p in sorted(dist.rglob("*")) if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")
                and "MARCADOR-COMENTARIO" in p.read_text(encoding="utf-8")]
     need(holders == [com_rel], f"comments: text found in {holders}")
+
+    # The discussion question (PDL-165): after the items, before the edition's
+    # feedback line, on the editions that have one only. Its link, answers' note
+    # and labels are site_check's job.
+    blocks = {p.parent.name[:10]: region(text, '<section class="pergunta"', "</section>") for p in sorted((dist / "edicoes").glob("*/index.html"))
+              if '<section class="pergunta"' in (text := p.read_text(encoding="utf-8"))}
+    need(list(blocks) == ["2026-11-11", "2026-11-13"], f"question: shown on {list(blocks)}")
+    asked = blocks.get("2026-11-11", "")
+    need(com_page.find('id="Item-2"') < com_page.find('<section class="pergunta"') < com_page.find('<p class="edicao-feedback">'),
+         "question: not between the items and the edition's feedback line")
+    need("Como o MARCADOR-PERGUNTA &amp; &lt;b&gt;HTML&lt;/b&gt;, [link](https://exemplo.invalid/p) muda a sua prática?</p>" in asked,
+         "question: markup or Markdown did not come out as text")
+    need(re.findall(r'href="(#[^"]*)"', asked) == ["#Item-2"] and "Artigo fictício F" in asked, "question: does not link its item")
+    need(re.findall(r"<figcaption>([^<]*)</figcaption>", asked) == ["Comentário de leitor — médico, RJ", "Comentário de leitor"],
+         "question: wrong labels on the answers")
+    need("&lt;b&gt;HTML&lt;/b&gt; e [link](https://exemplo.invalid/r)." in asked and 'class="dose-aviso"' in asked,
+         "question: an answer's markup did not come out as text, or its dose has no mark")
+    need("comentarios" not in blocks.get("2026-11-13", "comentarios"), "question: an answers block with no answer")
+    for marker in ("MARCADOR-PERGUNTA", "MARCADOR-RESPOSTA"):
+        holders = [str(p.relative_to(dist)) for p in sorted(dist.rglob("*")) if p.is_file() and p.suffix in (".html", ".xml", ".txt", ".json")
+                   and marker.lower() in p.read_text(encoding="utf-8").lower()]
+        need(holders == [com_rel], f"question: {marker} found in {holders}")
 
     # Corrections log (PDL-163): built from the frontmatter, linked once per page
     # and only from the footer. It names the withdrawn edition by its date and

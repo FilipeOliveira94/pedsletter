@@ -957,6 +957,44 @@ main > ul {
     }
   }
 }
+/* The discussion question at the end of an edition (PDL-165). */
+.pergunta {
+  margin: 2rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 2px solid var(--destaque);
+}
+.pergunta h2 {
+  margin: 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pergunta-texto {
+  margin: 0.5rem 0 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pergunta-sobre,
+.pergunta-responder {
+  margin: 0.5rem 0 0;
+  color: var(--suave);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+.pergunta-sobre a {
+  display: inline-block;
+  padding: 0.6rem 0;
+}
+.pergunta-responder a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
 .edicao-feedback {
   margin: 1.5rem 0 0;
   padding-top: 0.75rem;
@@ -1587,6 +1625,7 @@ main > .itens-categoria {
   .voltar-lista,
   .item-feedback,
   .edicao-feedback,
+  .pergunta-responder,
   .comentar,
   .sugerir-fonte,
   .compartilhar {

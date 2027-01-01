@@ -7,6 +7,7 @@ import feedbackJson from "./feedback.json";
 import indexingJson from "./indexing.json";
 import ogJson from "./og.json";
 import postsJson from "./posts.json";
+import questionJson from "./question.json";
 import requestsJson from "./requests.json";
 import searchJson from "./search.json";
 
@@ -32,6 +33,9 @@ export const pedidos = { formUrl: requestsJson.formUrl, label: "Sugira melhorias
 
 // Curated reader comments under an item (PDL-160): the texts and the states.
 export const comentarios = commentsJson;
+
+// The discussion question at the end of an edition (PDL-165): its texts.
+export const pergunta = { titulo: questionJson.titulo, sobre: questionJson.sobre, responder: questionJson.responder } as const;
 
 // Search (PDL-93): the page behind the header icon and the settings of the popup.
 export const busca = searchJson;
