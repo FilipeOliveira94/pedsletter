@@ -1,11 +1,11 @@
 {
-  "_comment": "The discussion question at the end of an edition (PDL-165). Read by the site (src/components/Pergunta.astro), pipeline/question.py (what a question may not hold, in the job and on the PR), pipeline/generate.py (the write prompt), scripts/validate_posts.py (shape) and scripts/site_check.py (the built page). titulo, sobre and responder are the site's text; titulo also names the question in the form's item field. aberturas: how a question may start. dose: words no question has, with or without an amount. numeros: amounts written in words, besides the numerals of comments.json; numerosLivres are the numerals that are also ordinary words (\"um serviço\", \"por meio de\"). numerosDoItem: names with a number that pass when the item has the same words. conselho: words that turn a question into advice, as whole forms, so \"precisão\" and \"indicadores\" pass; \"melhor\" before a verb (\"melhor suspender\") is checked in code. Word lists are compared without case or accents.",
+  "_comment": "The discussion question at the end of an edition (PDL-165). Read by the site (src/components/Pergunta.astro), pipeline/question.py (what a question may not hold, in the job and on the PR), pipeline/generate.py (the write prompt), scripts/validate_posts.py (shape) and scripts/site_check.py (the built page). titulo, sobre and responder are the site's text; titulo also names the question in the form's item field. aberturas: how a question may start. dose: words no question has, with or without an amount. numeros: amounts written in words, besides the numerals of comments.json; numerosLivres are the numerals that are also ordinary words (\"um serviço\", \"por meio de\"). numerosDoItem: names with a number that pass when the item has the same words. conselho: words that turn a question into advice, as whole forms, so \"precisão\" and \"indicadores\" pass; \"melhor\" before a verb (\"melhor suspender\") is checked in code. relato: words that ask for one patient's story, which the form must not receive. Word lists are compared without case or accents.",
   "titulo": "Pergunta para discussão",
   "sobre": "Sobre",
   "responder": "Responder",
   "maxCaracteres": 200,
   "aberturas": ["Como", "Qual", "Quais", "Que", "O que", "Em que", "Quando"],
-  "dose": ["dose", "doses", "dosagem", "dosagens", "posologia", "posologias", "kg", "quilo", "quilos"],
+  "dose": ["dose", "doses", "dosagem", "dosagens", "posologia", "posologias", "kg", "quilo", "quilos", "mg", "mcg", "miligrama", "miligramas", "micrograma", "microgramas", "mililitro", "mililitros"],
   "numeros": ["zero", "metade", "dobro", "triplo", "terço", "dezena", "dezenas", "dúzia", "dúzias", "centena", "centenas", "milhar", "milhares", "bilhão", "bilhões"],
   "numerosLivres": ["um", "uma", "meio"],
   "numerosDoItem": ["tipo 1", "tipo 2"],
@@ -17,6 +17,7 @@
     "convém", "conviria", "preciso", "precisa", "precisam", "precisamos", "precisaria", "precisariam",
     "necessário", "necessária", "necessários", "necessárias", "obrigatório", "obrigatória", "obrigatórios", "obrigatórias",
     "tem que", "têm que", "temos que", "tem de", "têm de", "temos de",
-    "que tal", "por que não", "sugerimos", "sugiro"
-  ]
+    "que tal", "por que não", "como não", "sugerimos", "sugiro"
+  ],
+  "relato": ["um caso", "caso clínico", "paciente seu", "paciente sua", "conte", "relate", "descreva", "compartilhe"]
 }

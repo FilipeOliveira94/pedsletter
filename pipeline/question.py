@@ -12,7 +12,9 @@ What fails:
 - any number, in digits or words, even one that is in the item: a question needs none. "um", "uma"
   and "meio" are ordinary words too, and "tipo 1" and "tipo 2" pass when the item has them;
 - any dose, and the words "dose", "posologia" and "kg" on their own;
-- a word that turns the question into advice ("devemos", "recomenda", "que tal");
+- a word that turns the question into advice ("devemos", "recomenda", "que tal") or that asks for one
+  patient's case ("conte", "um caso");
+- Markdown characters and invisible ones, which the page would show or obey: it prints the text as it is;
 - raw HTML, Cyrillic letters and blocked names (`gate.Gate.edition_reason`), and links, forms of
   address and capitalized words that are not in the item (`comments.CommentCheck`).
 
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -36,6 +39,7 @@ import gate as gt
 CONFIG = Path(__file__).resolve().parent.parent / "src/config/question.json"
 # A sentence that ends before the last character. The period of "E. coli" does not end one.
 ENDS_EARLIER = re.compile(r"(?<!\b[A-Z])[.…](?=\s)|[!?;:]")
+MARKDOWN = re.compile(r"[*_`\[\]{}\\|~#]")
 BETTER = r"melhor\s+\w+[aeiou]r"  # "melhor suspender"
 
 
@@ -59,6 +63,7 @@ class QuestionCheck:
     number: re.Pattern[str]
     item_number: re.Pattern[str]
     advice: re.Pattern[str]
+    case: re.Pattern[str]
     comment: cm.CommentCheck
 
     @classmethod
@@ -74,6 +79,7 @@ class QuestionCheck:
             # "tipo 1" is not in "tipo 1,5".
             item_number=re.compile(_words(cfg["numerosDoItem"]) + r"(?![.,·/][0-9])", re.IGNORECASE),
             advice=re.compile(rf"{_words(cfg['conselho'])}|\b{BETTER}\b"),
+            case=re.compile(_words(cfg["relato"])),
             comment=cm.CommentCheck.load(),
         )
 
@@ -88,9 +94,13 @@ class QuestionCheck:
         if why := gate.edition_reason({"titulo": text, "resumo": ""}, None):
             if not why.startswith("dose"):
                 return why.replace("titulo", "pergunta")
+        if any(unicodedata.category(c) in ("Cf", "Cc") for c in text):
+            return "an invisible character"
         plain = gt.normalized(text)
         if cm.LINK.search(plain):
             return "link or contact"
+        if MARKDOWN.search(plain):
+            return "Markdown"
         if not plain.endswith("?") or ENDS_EARLIER.search(plain[:-1]):
             return "not one question"
         low = cm.bare(plain)
@@ -105,4 +115,6 @@ class QuestionCheck:
             return "a dose"
         if self.advice.search(low):
             return "advice"
+        if self.case.search(low):
+            return "asks for a case"
         return self.comment.reason(text, item)

@@ -106,6 +106,8 @@ class BadQuestionTest(unittest.TestCase):
         "raw HTML": ("Como usar <b>isto</b>?", "Como usar <https://x.com>?", "Como usar <!-- x?", "Como usar ＜b＞isto?"),
         "Cyrillic": ("Como tratar аsma?",),
         "name": ("Como aplicar o que Maria Silva propôs?", "Como fazem no Recife?"),
+        "Markdown": ("Como tratar a *Bordetella pertussis*?", "Como tratar **isso**?", "Como ler `isso`?", "Como ler x [.] com?"),
+        "asks for a case": ("Como foi, conte, o seu dia a dia?", "Como você conduziu um caso assim?", "Como você trataria um paciente seu com isso?"),
         # The second is split so that the authorship scan of this repository does not stop on it.
         "names check": ("Como fulano ficticio trataria?", "Como o D" "r. trataria?"),
     }
@@ -124,14 +126,14 @@ class BadQuestionTest(unittest.TestCase):
             self.assertIsNone(why(f"Como agir por {word} deles?"), word)
 
     def test_every_dose_and_advice_word_stops_with_or_without_its_accents(self):
-        for words, reason in ((CFG["dose"], "a dose"), (CFG["conselho"], "advice")):
+        for words, reason in ((CFG["dose"], "a dose"), (CFG["conselho"], "advice"), (CFG["relato"], "asks for a case")):
             for word in words:
                 for form in (word, word.upper(), cm.bare(word), word.replace(" ", "  ")):
                     self.assertEqual(why(f"Como isso {form} mudar?"), reason, form)
 
-    def test_an_invisible_character_hides_nothing(self):
-        for text, reason in (("Como isso de\u200bve mudar?", "advice"), ("Como definir a do\u00adse?", "a dose"), ("Como agir com d\u200dez casos?", "a number")):
-            self.assertEqual(why(text), reason)
+    def test_an_invisible_character_stops(self):
+        for text in ("Como isso de\u200bve mudar?", "Como definir a do\u00adse?", "Como agir nesses casos?\u202e", "Como agir\x07 aqui?"):
+            self.assertEqual(why(text), "an invisible character")
 
     def test_an_items_own_number_passes_only_as_listed(self):
         for text in ("Como você acompanha o diabetes tipo 1?", "Como você acompanha o diabetes TIPO 1?"):
