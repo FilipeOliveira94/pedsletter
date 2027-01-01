@@ -58,6 +58,9 @@ BMJ_ROUNDED = ("Coorte com registros nacionais da Dinamarca, Noruega e Suécia, 
 SBP_2026 = "Novo Documento Náuseas e Vômitos em Pediatria – Atualização 2026 – - Sociedade Brasileira de Pediatria"
 SBP_5_ANOS = ("A consulta da criança menor de 5 anos de idade: Vigilância e triagem do neurodesenvolvimento na "
               "primeira infância - Sociedade Brasileira de Pediatria")
+# PDL-236: the same document on 2026-12-28. The search result's title had no year, but the address ends in it.
+SBP_2026_URL = "https://www.sbp.com.br/novo-documento-nauseas-e-vomitos-em-pediatria-atualizacao-2026/"
+SBP_NO_YEAR = "Novo Documento Náuseas e Vômitos em Pediatria"
 # PDL-47: what the write prompt shows: the source's number, how to write it, and the form the gate blocks.
 PROMPT_NUMBERS = (("3 643 376", "3.643.376", "3,6 milhões"), ("6 to <12 years", "6 a menos de 12 anos", "6 a 11 anos"),
                   ("seven", "sete", "7"), ("95·5% CI", "IC 95,5%", "IC 95%"), ("RR 0·45", "RR 0,45", "redução de 55%"))
@@ -357,6 +360,57 @@ class NumbersTest(unittest.TestCase):
             self.assertEqual(gt.title_ungrounded("Febre 1,5", found["u"]["febre 1 5"], MAX_YEAR), 1)
         self.assertEqual(gt.title_ungrounded("Guia 2026", {"Guia - 2026", "Guia – 2026"}, MAX_YEAR), 0)
 
+    def test_tier2_title_takes_the_year_that_ends_its_address(self):
+        self.assertEqual(gt.title_ungrounded(TITULO_2026, {SBP_NO_YEAR}, MAX_YEAR), 1)  # no address, no year
+        for titulo in (TITULO_2026, "Atualização 2026: náuseas e vômitos", "Náuseas e vômitos (SBP, 2026)"):
+            with self.subTest(titulo=titulo):
+                self.assertEqual(gt.title_ungrounded(titulo, {SBP_NO_YEAR}, MAX_YEAR, SBP_2026_URL), 0)
+        # The source title's numbers still count beside it.
+        self.assertEqual(gt.title_ungrounded("Menores de 5 anos: atualização 2026", {SBP_5_ANOS}, MAX_YEAR, SBP_2026_URL), 0)
+        self.assertEqual(gt.title_ungrounded("Menores de 6 anos: atualização 2026", {SBP_5_ANOS}, MAX_YEAR, SBP_2026_URL), 1)
+
+    def test_the_address_gives_a_tier2_title_nothing_but_that_year(self):
+        for titulo, left in (("Náuseas: atualização 2025", 1), ("30 casos", 1), ("11 casos", 1), ("26 casos", 1),
+                             ("2.026 casos", 1), ("2 026 casos", 1), ("2026,5 casos", 1), ("0,2026", 1), ("20266", 1),
+                             ("Calendário 2026-2027", 1), ("Calendário 2026-27", 1), ("Nota 17/2026", 1),
+                             ("Boletim 2026/11/30", 2),
+                             ("Boletim 2026-11-30", 0), ("Boletim 30/11/2026", 0)):  # dates, as without an address
+            with self.subTest(titulo=titulo):
+                self.assertEqual(gt.title_ungrounded(titulo, {SBP_NO_YEAR}, MAX_YEAR, SBP_2026_URL), left)
+
+    def test_addresses_that_give_a_year(self):
+        host = "https://www.sbp.com.br"
+        for path, year in (("/nauseas-atualizacao-2026/", "2026"), ("/nauseas-atualizacao-2026", "2026"),
+                           ("/atualizacao-2026", "2026"), ("/covid-19-atualizacao-2027/", "2027"),
+                           ("/2025/nauseas-atualizacao-2026?ver=2024#2023", "2026"), ("/x-atualizacao-2000", "2000")):
+            with self.subTest(path=path):
+                self.assertEqual(gt.url_year(host + path, MAX_YEAR), year)
+        for path in ("", "/", "/2026/", "/noticias/2026/dezembro/nauseas", "/atualizacao/2026", "/nauseas-2026",
+                     "/acoes-de-2026", "/acoes-em-2026", "/acoes-para-2026", "/informe-se-02-de-2026", "/diretriz-2026",
+                     "/reatualizacao-2026", "/nota-17-2026", "/agenda-2026-2027", "/atualizacao-2026-2027",
+                     "/atualizacao-2026-2", "/atualizacao-2026-nauseas", "/atualizacao-2026/nauseas", "/atualizacao-2026//",
+                     "/atualizacao-2026.pdf", "/Atualizacao-2026", "/atualiza%C3%A7%C3%A3o-2026", "/atualizacao_2026",
+                     "/atualizacao-02026", "/atualizacao-20261", "/atualizacao-26", "/atualizacao-1999", "/atualizacao-2028",
+                     "/nauseas?v=/atualizacao-2026", "/nauseas#/atualizacao-2026"):
+            with self.subTest(path=path):
+                self.assertIsNone(gt.url_year(host + path, MAX_YEAR))
+        for url in ("", "https://[sbp/atualizacao-2026"):
+            self.assertIsNone(gt.url_year(url, MAX_YEAR))
+
+    def test_no_date_in_an_address_grounds_its_day_or_month(self):
+        """Every order, separator, month form and year length, before and after the word: not a list of known cases."""
+        dates = [s.join(p) for s in ("-", "/", "") for m in ("11", "nov", "novembro") for y in ("2026", "26")
+                 for p in (("30", m, y), (y, m, "30"))]
+        dates += [f"30-de-{m}-de-2026" for m in ("nov", "novembro")]
+        for d in dates:
+            for path in (f"boletim-{d}", f"atualizacao-{d}", f"{d}-boletim", f"{d}/boletim", f"boletim-{d}-atualizacao"):
+                with self.subTest(path=path):
+                    url = f"https://www.sbp.com.br/{path}/"
+                    self.assertIsNone(gt.url_year(url, MAX_YEAR))
+                    for n in ("30 casos", "11 casos", "26 casos", "atualização 2026"):
+                        self.assertEqual(gt.title_ungrounded(n, {SBP_NO_YEAR}, MAX_YEAR, url), 1, n)
+            self.assertEqual(gt.url_year(f"https://www.sbp.com.br/{d}-atualizacao-2025", MAX_YEAR), "2025")
+
 
 class DoseTest(unittest.TestCase):
     def setUp(self):
@@ -495,12 +549,11 @@ class RunGateTest(tg.RunCase):
         self.assert_blocked(tg.item("alerta", 5, resultado="Foram 12 casos em 2026-11-20."),
                             "content: 1 number(s) other than a date in resultado")
 
-    def titled(self, *titles: str) -> dict:
+    def titled(self, *titles: str, url: str = tg.tier2_url("noticia", 5)) -> dict:
         """The search returns news item 5 under each of these titles; its fields that ground it on the first."""
-        url = tg.tier2_url("noticia", 5)
         found = [r for r in tg.RESULTS if r[0] != url] + [(url, t) for t in titles]
         self.search_ok = lambda **kw: tg.msg(tg.NOTES, searches=4, model="claude-haiku-5-5", results=found)
-        return {"tituloOriginal": titles[0]}
+        return {"tituloOriginal": titles[0], "url": url}
 
     def test_tier2_title_number_in_the_source_title_is_placed(self):
         for source, titulo in ((SBP_2026, TITULO_2026), (SBP_5_ANOS, TITULO_5_ANOS)):
@@ -521,6 +574,37 @@ class RunGateTest(tg.RunCase):
                                (TITULO_5_ANOS, [SBP_2026, SBP_5_ANOS])):  # only the other result's title has the 5
             with self.subTest(titulo=titulo, titles=titles):
                 self.assert_blocked(tg.item("noticia", 5, titulo=titulo, **self.titled(*titles)), why)
+
+    def test_tier2_title_year_at_the_end_of_the_address_is_placed(self):
+        ok = tg.item("diretriz", 5, titulo=TITULO_2026, **self.titled(SBP_NO_YEAR, url=SBP_2026_URL))
+        code, log, _ = self.run_items(self.base() + [ok])
+        self.assertEqual(code, 0)
+        self.assertNotIn("dropped", log[3])
+        self.assertIn("placed", log[3])
+        text = (self.out / "2026-11-30-resumo.md").read_text()
+        self.assertIn(f"## {TITULO_2026}\n", text)
+        self.assertIn(f"Fonte: <{SBP_2026_URL}>", text)
+
+    def test_tier2_title_number_the_address_does_not_give(self):
+        why = "content: 1 number(s) in titulo neither a date nor in the source title"
+        for titulo, url in (("Náuseas: atualização 2025", SBP_2026_URL), ("Boletim com 30 casos", SBP_2026_URL),
+                            (TITULO_2026, "https://www.sbp.com.br/novo-documento-nauseas-e-vomitos-em-pediatria/"),
+                            ("Boletim com 30 casos", "https://www.sbp.com.br/boletim-2026-11-30/"),
+                            ("Boletim com 30 casos", "https://www.sbp.com.br/boletim-30-11-2026/"),
+                            ("Boletim com 30 casos", "https://www.sbp.com.br/2026/11/30/boletim/")):
+            with self.subTest(titulo=titulo, url=url):
+                self.assert_blocked(tg.item("noticia", 5, titulo=titulo, **self.titled(SBP_NO_YEAR, url=url)), why)
+
+    def test_the_year_of_the_address_passes_no_dose_and_no_other_field(self):
+        source = self.titled(SBP_NO_YEAR, url=SBP_2026_URL)
+        for dose in ("2026 mg/kg/dia", "50 mg/24h", "5 mg/min", "2026 UI/semana"):
+            with self.subTest(dose=dose):
+                self.assert_blocked(tg.item("noticia", 5, titulo=f"Tratamento com {dose}", **source),
+                                    "content: dose in a tier 2 item (titulo)")
+        for f in ("tipo", "fonte", "porqueImporta", "oQueFoiFeito", "resultado", "limitacoes"):
+            with self.subTest(field=f):
+                self.assert_blocked(tg.item("noticia", 5, titulo=TITULO_2026, **source, **{f: "Atualização 2026."}),
+                                    f"content: 1 number(s) other than a date in {f}")
 
     def test_tier2_title_is_read_against_the_raw_source_title_not_the_models_copy(self):
         self.titled("Surto de COVID-19")
@@ -873,6 +957,18 @@ class CheckContentTest(unittest.TestCase):
         self.write(self.items())
         self.run_check()
         self.assertNotIn("note:", self.stdout.getvalue())
+
+    def test_tier2_title_year_the_address_gives_needs_no_note(self):
+        for titulo, url, noted in ((TITULO_2026, SBP_2026_URL, False), ("Náuseas: atualização 2025", SBP_2026_URL, True),
+                                   ("5 anos: atualização 2026", SBP_2026_URL, True),
+                                   (TITULO_2026, "https://www.sbp.com.br/nauseas/", True)):
+            self.write(self.items()[:2] + [tg.item("alerta", 4, titulo=titulo, url=url)])
+            for argv, links in (((), None), (("--online", "2026-11-30-resumo.md"), FakeCILinks(self.records))):
+                with self.subTest(titulo=titulo, url=url, argv=argv):
+                    self.assertEqual(self.run_check(*argv, links=links), (0, ""))
+                    self.assertEqual("number in a tier 2 titulo" in self.stdout.getvalue(), noted)
+        self.write(self.items()[:2] + [tg.item("alerta", 4, titulo="Tratamento com 2026 mg/kg/dia", url=SBP_2026_URL)])
+        self.assertIn("artigos[2]: content: dose in a tier 2 item (titulo)", self.run_check()[1])
 
     def test_tier2_title_dose_still_fails(self):
         self.write(self.items()[:2] + [tg.item("alerta", 4, titulo="Tratamento com 50 mg/kg/dia")])
